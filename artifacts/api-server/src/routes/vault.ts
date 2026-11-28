@@ -198,7 +198,7 @@ router.get("/vault/trash", requireAuth, async (req, res): Promise<void> => {
 // PHASE 5 (admin credit console request): entity view is now a metered
 // action (sylo.vault_entity_view) — charge-on-success, same two-step
 // pattern as every other integration point in services/credit-meter.ts.
-router.get("/vault/:id", requireAuth, requireVaultEntryOwnership("vault_entry.read", (_req, res) => { res.status(404).json({ error: "Vault entry not found" }); }), requireCreditBalance("sylo.vault_entity_view"), async (req, res): Promise<void> => {
+router.get("/vault/:id", requireAuth, requireVaultEntryOwnership("vault_entry.read", (_req, res) => { res.status(404).json({ error: "Vault entry not found" }); }), requireCreditBalance("sylo.vault_entity_view", { exemptRoles: ["admin", "operator"] }), async (req, res): Promise<void> => {
   const r = await getEntity(req.user!.userId, req.params.id);
   res.status(r.status).json(r.body);
 });

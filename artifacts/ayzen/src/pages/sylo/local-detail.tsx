@@ -6,7 +6,7 @@ import { NotFoundPage, InlineError } from "@/components/console";
 import type { LocalAccount } from "@/components/local-accounts";
 import { accountPath } from "@/lib/sylo-routes";
 import { Back, Card } from "./credit-ui";
-import { EntryDetail, day, money, roi } from "./entry-detail";
+import { EntryDetail, day, money, roi, OutOfCredits, isOutOfCredits } from "./entry-detail";
 
 interface Point { id: number; amount: number; notes: string | null; created_at: string }
 
@@ -32,6 +32,7 @@ export default function SyloLocalDetail() {
 
   if (q.error instanceof ApiError && q.error.status === 404) return <NotFoundPage embedded />;
   if (q.isPending) return <div className="stack" role="status"><Back href={back} label="Local accounts" /><div className="card"><div className="body">Loading…</div></div></div>;
+  if (isOutOfCredits(q.error)) return <OutOfCredits backHref={back} backLabel="Local accounts" />;
   if (q.error || !q.data) return <div className="stack"><Back href={back} label="Local accounts" /><InlineError error={q.error} onRetry={() => void q.refetch()} /></div>;
 
   const a = q.data;

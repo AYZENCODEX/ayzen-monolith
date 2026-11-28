@@ -34,7 +34,7 @@ router.post("/game-entries", requireAuth, async (req, res): Promise<void> => {
 // Must stay registered AFTER the literal "/game-entries" list route above,
 // same ordering rule as local-accounts.ts/kyc.ts, so Express doesn't try to
 // parse a literal path segment as :id.
-router.get("/game-entries/:id", requireAuth, requireGameEntryOwnership("game_entry.read", denyNotFound), requireCreditBalance("sylo.game_entry_view"), async (req, res): Promise<void> => {
+router.get("/game-entries/:id", requireAuth, requireGameEntryOwnership("game_entry.read", denyNotFound), requireCreditBalance("sylo.game_entry_view", { exemptRoles: ["admin", "operator"] }), async (req, res): Promise<void> => {
   const out = await getGameEntry(req.user!.userId, req.params.id);
   res.status(out.status).json(out.body);
 });

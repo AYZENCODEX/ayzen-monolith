@@ -6,7 +6,7 @@ import { NotFoundPage, InlineError } from "@/components/console";
 import type { KycEntry } from "@/components/kyc-entries";
 import { accountPath } from "@/lib/sylo-routes";
 import { Back } from "./credit-ui";
-import { EntryDetail, day, money, roi } from "./entry-detail";
+import { EntryDetail, day, money, roi, OutOfCredits, isOutOfCredits } from "./entry-detail";
 
 export default function SyloKycDetail() {
   const { id = "" } = useParams<{ id: string }>();
@@ -25,6 +25,7 @@ export default function SyloKycDetail() {
 
   if (q.error instanceof ApiError && q.error.status === 404) return <NotFoundPage embedded />;
   if (q.isPending) return <div className="stack" role="status"><Back href={back} label="KYC entries" /><div className="card"><div className="body">Loading…</div></div></div>;
+  if (isOutOfCredits(q.error)) return <OutOfCredits backHref={back} backLabel="KYC entries" />;
   if (q.error || !q.data) return <div className="stack"><Back href={back} label="KYC entries" /><InlineError error={q.error} onRetry={() => void q.refetch()} /></div>;
 
   const k = q.data;

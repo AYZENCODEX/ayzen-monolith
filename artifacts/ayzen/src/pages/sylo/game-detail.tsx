@@ -6,7 +6,7 @@ import { NotFoundPage, InlineError } from "@/components/console";
 import type { GameEntry } from "@/components/game-entries";
 import { accountPath } from "@/lib/sylo-routes";
 import { Back } from "./credit-ui";
-import { EntryDetail, day } from "./entry-detail";
+import { EntryDetail, day, OutOfCredits, isOutOfCredits } from "./entry-detail";
 
 export default function SyloGameDetail() {
   const { id = "" } = useParams<{ id: string }>();
@@ -25,6 +25,7 @@ export default function SyloGameDetail() {
 
   if (q.error instanceof ApiError && q.error.status === 404) return <NotFoundPage embedded />;
   if (q.isPending) return <div className="stack" role="status"><Back href={back} label="Game accounts" /><div className="card"><div className="body">Loading…</div></div></div>;
+  if (isOutOfCredits(q.error)) return <OutOfCredits backHref={back} backLabel="Game accounts" />;
   if (q.error || !q.data) return <div className="stack"><Back href={back} label="Game accounts" /><InlineError error={q.error} onRetry={() => void q.refetch()} /></div>;
 
   const e = q.data;
