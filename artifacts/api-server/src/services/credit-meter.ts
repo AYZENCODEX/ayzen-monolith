@@ -122,7 +122,7 @@ export const METERED_ACTIONS: Record<string, MeteredAction> = {
     key: "sylo.vault_entity_view",
     app: "sylo",
     label: "Vault entity view",
-    cost: 1,
+    cost: 0,
   },
   "sylo.credential_access": {
     key: "sylo.credential_access",
@@ -143,19 +143,19 @@ export const METERED_ACTIONS: Record<string, MeteredAction> = {
     key: "sylo.local_account_view",
     app: "sylo",
     label: "Local account view",
-    cost: 1,
+    cost: 0,
   },
   "sylo.kyc_entry_view": {
     key: "sylo.kyc_entry_view",
     app: "sylo",
     label: "KYC entity view",
-    cost: 1,
+    cost: 0,
   },
   "sylo.game_entry_view": {
     key: "sylo.game_entry_view",
     app: "sylo",
     label: "Game entity view",
-    cost: 1,
+    cost: 0,
   },
   "wisp.mail_view": {
     key: "wisp.mail_view",
