@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { QK, errorMessage, fmtAzn, syloSub, type PlanDef } from "@/lib/sylo-credit-api";
+import { QK, errorMessage, fmtAzn, fmtAznUsd, syloSub, type PlanDef } from "@/lib/sylo-credit-api";
 import { Head, Kpis } from "./credit-ui";
 
 const MONTHS = [1, 6, 12];
@@ -20,7 +20,7 @@ export default function SyloPlans() {
     mutationFn: (plan: string) => syloSub.buy({ plan, months }),
     onSuccess: async (r) => {
       setConfirm(null);
-      setMsg({ ok: true, text: `${r.plan === "ultra" ? "Ultra" : "Pro"} is active until ${new Date(r.expiresAt).toISOString().slice(0, 10)}. ${fmtAzn(r.aznSpent)} AZN spent.` });
+      setMsg({ ok: true, text: `${r.plan === "ultra" ? "Ultra" : "Pro"} is active until ${new Date(r.expiresAt).toISOString().slice(0, 10)}. ${fmtAznUsd(r.aznSpent)} spent.` });
       await Promise.all([qc.invalidateQueries({ queryKey: QK.sub }), qc.invalidateQueries({ queryKey: QK.summary })]);
     },
     onError: (e) => { setConfirm(null); setMsg({ ok: false, short: /Add AZN/.test(errorMessage(e, "")), text: errorMessage(e, "Couldn’t buy this plan. Nothing was charged.") }); },
@@ -33,7 +33,7 @@ export default function SyloPlans() {
       <Head eyebrow="Credit · Subscription" title="Plans" sub="Pay with your AZN balance. 1 AZN = $0.01." />
       <Kpis items={[
         ["Current plan", m ? (active ? m.plan.toUpperCase() : "Free") : "…", active && m?.expiresAt ? `until ${new Date(m.expiresAt).toISOString().slice(0, 10)}` : undefined],
-        ["AZN balance", m ? fmtAzn(m.aznBalance) : "…", <Link href="/vault/credit" key="b" className="mono">Add AZN ›</Link>],
+        ["AZN balance", m ? fmtAznUsd(m.aznBalance) : "…", <Link href="/vault/credit" key="b" className="mono">Add AZN ›</Link>],
       ]} />
 
       <div className="seg" role="tablist" aria-label="Billing period">
@@ -56,13 +56,13 @@ export default function SyloPlans() {
               <header><h3>{p.label}</h3><span>{current ? "current" : p.id === "ultra" ? "best value" : ""}</span></header>
               <div className="body">
                 <div className="price"><b className="num">{fmtAzn(t.azn)}</b><span className="mono">AZN</span></div>
-                <div className="hint">${t.usd} · {fmtAzn(t.perMonthAzn)} AZN / month</div>
+                <div className="hint"><b style={{ color: "var(--tx)" }}>${t.usd}</b> · {fmtAzn(t.perMonthAzn)} AZN / month</div>
                 {t.wasAzn ? (
                   <div className="save"><s className="num">{fmtAzn(t.wasAzn)} AZN</s> <span className="pill ok">Save {fmtAzn(t.saveAzn)} AZN (${t.wasUsd! - t.usd})</span></div>
                 ) : <div className="save">&nbsp;</div>}
                 <button type="button" className="btn p" style={{ width: "100%", marginTop: 14 }} disabled={buy.isPending}
                   onClick={() => (confirm === p.id ? buy.mutate(p.id) : (setMsg(null), setConfirm(p.id)))}>
-                  {buy.isPending && confirm === p.id ? "Processing…" : confirm === p.id ? `Confirm · pay ${fmtAzn(t.azn)} AZN` : current ? `Extend ${label(months)}` : `Get ${p.label} · ${label(months)}`}
+                  {buy.isPending && confirm === p.id ? "Processing…" : confirm === p.id ? `Confirm · pay ${fmtAznUsd(t.azn)}` : current ? `Extend ${label(months)}` : `Get ${p.label} · ${label(months)}`}
                 </button>
                 {confirm === p.id && <button type="button" className="btn g" style={{ width: "100%", marginTop: 8 }} onClick={() => setConfirm(null)}>Cancel</button>}
               </div>

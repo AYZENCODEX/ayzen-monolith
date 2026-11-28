@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { Router } from "express";
 import {
-  db, creditsTable, creditTransactionsTable, settingsTable,
+  db, creditsTable, creditTransactionsTable, settingsTable, usersTable,
   syloPaymentMethodsTable, syloCreditPricingTable, syloCreditOrdersTable,
 } from "@workspace/db";
 import { and, desc, eq, gte, like, sql } from "drizzle-orm";
@@ -55,7 +55,7 @@ export async function getPricing() {
   };
 }
 
-async function getPayTo() {
+export async function getPayTo() {
   const [s] = await db.select().from(settingsTable).limit(1);
   return {
     bkash: s?.bkashNumber || process.env["BKASH_NUMBER"] || null,
@@ -106,7 +106,6 @@ router.get("/sylo/credit/summary", requireAuth, async (req, res): Promise<void> 
   res.json({
     aznBalance: credits.aznBalance, creditBalance: credits.balance,
     pricing, payTo, pendingOrders: pending?.n ?? 0,
-    gateway: !!process.env["COINGATE_API_TOKEN"],
   });
 });
 
@@ -284,10 +283,13 @@ router.put("/admin/sylo/credit/pricing", requireAdmin, async (req, res): Promise
   res.json({ ok: true, pricing: { priceUsd: usd, priceBdt: bdt, minAzn: min } });
 });
 
-router.get("/admin/sylo/credit/orders", requireAdmin, async (_req, res): Promise<void> => {
-  const rows = await db.select().from(syloCreditOrdersTable).where(eq(syloCreditOrdersTable.status, "pending"))
-    .orderBy(desc(syloCreditOrdersTable.createdAt)).limit(200);
-  res.json({ orders: rows.map(orderJson) });
+router.get("/admin/sylo/credit/orders", requireAdmin, async (req, res): Promise<void> => {
+  const st = typeof req.query["status"] === "string" ? req.query["status"] : "pending";
+  const where = ["pending", "approved", "rejected"].includes(st) ? eq(syloCreditOrdersTable.status, st) : undefined;
+  const rows = await db.select({ o: syloCreditOrdersTable, username: usersTable.username }).from(syloCreditOrdersTable)
+    .leftJoin(usersTable, eq(usersTable.id, syloCreditOrdersTable.userId))
+    .where(where).orderBy(desc(syloCreditOrdersTable.createdAt)).limit(200);
+  res.json({ orders: rows.map((r) => ({ ...orderJson(r.o), username: r.username })) });
 });
 
 /** Flip a pending order to approved and credit its AZN, atomically. Returns the order, or null if it was missing / already handled. */

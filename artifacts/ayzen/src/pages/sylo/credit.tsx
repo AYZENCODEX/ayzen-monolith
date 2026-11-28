@@ -52,19 +52,6 @@ export default function SyloCredit() {
     onError: (e) => setError(errorMessage(e, "Couldn’t place the order. Nothing was charged. Try again.")),
   });
 
-  const checkout = useMutation({
-    mutationFn: () => syloCredit.checkout(azn),
-    onSuccess: ({ paymentUrl }) => { window.location.href = paymentUrl; },
-    onError: (e) => setError(errorMessage(e, "Couldn’t open the payment page. Nothing was charged.")),
-  });
-  const online = () => {
-    setError(null);
-    if (!pricing) return;
-    if (!valid) return setError("Enter how many AZN to buy.");
-    if (azn < pricing.minAzn) return setError(`The minimum order is ${fmtAzn(pricing.minAzn)} AZN.`);
-    checkout.mutate();
-  };
-
   const submit = () => {
     setError(null);
     if (!pricing) return;
@@ -82,7 +69,7 @@ export default function SyloCredit() {
     <div className="stack t-moss">
       <Head eyebrow="Credit" title="Buy AZN" sub="AZN powers Sylo actions. Buy it with bKash, Nagad, Binance or a wallet." />
       <Kpis items={[
-        ["AZN balance", s ? fmtAzn(s.aznBalance) : "…", "available to spend"],
+        ["AZN balance", s ? fmtAzn(s.aznBalance) : "…", s ? `≈ ${fmtUsd(s.aznBalance * (pricing?.priceUsd ?? 0.01))}` : "available to spend"],
         ["Price per AZN", pricing ? fmtUsd(pricing.priceUsd) : "…", pricing ? `${fmtBdt(pricing.priceBdt)} in BDT` : undefined],
         ["Minimum order", pricing ? `${fmtAzn(pricing.minAzn)} AZN` : "…"],
         ["Pending orders", s ? s.pendingOrders : "…", <Link href="/vault/credit/orders" className="mono" key="o">View orders ›</Link>],
@@ -106,15 +93,6 @@ export default function SyloCredit() {
           <dt>In BDT</dt><dd className="num">{totals ? fmtBdt(totals.bdt) : "—"}</dd>
         </dl>
       </Card>
-
-      {summary.data?.gateway && (
-        <Card title="Pay online" note="instant">
-          <p style={{ margin: "0 0 12px", color: "var(--mu)" }}>Pay with crypto on a secure checkout page. AZN is added automatically as soon as the payment confirms, no transaction ID needed.</p>
-          <button type="button" className="btn p" disabled={checkout.isPending} onClick={online}>
-            {checkout.isPending ? "Opening checkout…" : totals ? `Pay ${fmtUsd(totals.usd)} online` : "Pay online"}
-          </button>
-        </Card>
-      )}
 
       <Card title="Pay with" note={<Link href="/vault/credit/payment-methods/new">+ Add</Link>} flush>
         <ListState pending={methods.isPending} error={methods.error} retry={() => void methods.refetch()} empty={list.length === 0}

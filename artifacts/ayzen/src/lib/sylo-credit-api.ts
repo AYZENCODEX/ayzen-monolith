@@ -25,7 +25,6 @@ export interface Summary {
   pricing: Pricing;
   payTo: { bkash: string | null; nagad: string | null; binance: string | null; network: string };
   pendingOrders: number;
-  gateway?: boolean;
 }
 export interface PaymentMethod {
   id: number; kind: PayKind; label: string | null; account: string; network: string | null; isDefault: boolean; createdAt: string;
@@ -55,8 +54,6 @@ export const syloCredit = {
   buy: (b: { aznAmount: number; paymentMethodId: number; referenceId: string }) =>
     customFetch<{ order: Order; message: string }>(`${base}/orders`, { method: "POST", ...json(b) }),
   usage: () => customFetch<Usage>(`${base}/usage`),
-  checkout: (aznAmount: number) =>
-    customFetch<{ orderId: number; paymentUrl: string }>(`${base}/gateway/checkout`, { method: "POST", ...json({ aznAmount }) }),
 };
 
 export interface PlanTier { months: number; usd: number; wasUsd: number | null; azn: number; wasAzn: number | null; saveAzn: number; perMonthAzn: number }
@@ -84,6 +81,8 @@ export function errorMessage(e: unknown, fallback: string): string {
   return typeof data?.error === "string" && data.error ? data.error : fallback;
 }
 
+/** AZN with its dollar value, e.g. "300 AZN · $3". */
+export const fmtAznUsd = (n: number, priceUsd = 0.01) => `${n.toLocaleString("en-US", { maximumFractionDigits: 4 })} AZN · $${(n * priceUsd).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 export const fmtAzn = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 4 });
 export const fmtUsd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 export const fmtBdt = (n: number) => `৳${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
