@@ -3,7 +3,7 @@
  * and /vault/kyc/data/new  (Data entity)
  *
  * Create-as-a-page for Entity, Local, KYC, Game and KYC Data entities. Mobile
- * first: one scrolling form, a sticky Cancel / Save bar, no modal. Fields come
+ * first: grouped tabs (platform → Main/Info/Recovery), Back/Next, a sticky Cancel / Save bar, no modal. Fields come
  * from the same config/fields/* definitions as the existing dialogs and every
  * kind posts the exact payload its dialog posts, so the API sees no difference.
  */
@@ -24,7 +24,7 @@ import { LOCAL_ACCOUNT_DEFAULT_CATEGORIES, getLocalAccountPlatformMeta } from "@
 import { accountPath, isAccountSection, type AccountSection } from "@/lib/sylo-routes";
 
 type Values = Record<string, any>;
-interface Section { title: string; note?: string; fields: FieldDef[]; chips?: { key: string; options: string[]; required?: boolean } }
+interface Section { group: string; sub?: string; title?: string; note?: string; fields: FieldDef[]; chips?: { key: string; options: string[]; required?: boolean } }
 interface Kind {
   eyebrow: string; title: string; sub: string; cta: string; listLabel: string; listHref: string; tone: string;
   sections: Section[]; initial: Values;
@@ -43,15 +43,24 @@ const ENTITY_HEAD: FieldDef[] = [
   { key: "score", label: "Score (0–10)", type: "number", placeholder: "5" },
   { key: "tags", label: "Tags (comma separated)", type: "text", placeholder: "priority, airdrop" },
 ];
+const SUB_LABEL: Record<string, string> = { main: "Main", info: "Info", recovery: "Recovery" };
+/** Split a platform's fields into Main / Info / Recovery sections (empty ones dropped). */
+const split = (group: string, fields: FieldDef[], note?: string): Section[] =>
+  ["main", "info", "recovery"]
+    .map((sub) => ({ group, sub: SUB_LABEL[sub], note, fields: fields.filter((f) => f.subtab === sub) }))
+    .filter((x) => x.fields.length);
 const platform = (tab: string) => pick(ENTITY_FIELDS, (f) => f.tab === tab);
+const EMAIL_FIELDS = only(ENTITY_FIELDS, ["email", "emailPassword", "email2fa", "emailBackupCode", "emailRecovery", "emailRecoveryPassword", "recovery2fa", "recoveryBackupCode"]);
 const ENTITY_SECTIONS: Section[] = [
-  { title: "Entity", fields: ENTITY_HEAD },
-  { title: "Email", fields: [...only(ENTITY_FIELDS, ["email", "emailPassword", "email2fa", "emailBackupCode", "emailRecovery", "emailRecoveryPassword", "recovery2fa", "recoveryBackupCode"])] },
-  { title: "Twitter", note: "optional", fields: platform("twitter") },
-  { title: "Discord", note: "optional", fields: platform("discord") },
-  { title: "Telegram", note: "optional", fields: platform("telegram") },
-  { title: "Wallet", note: "optional", fields: only(ENTITY_FIELDS, ["walletAddresses", "backupCodes"]) },
+  { group: "Entity", fields: ENTITY_HEAD },
+  { group: "Email", sub: "Main", fields: only(ENTITY_FIELDS, ["email", "emailPassword", "email2fa", "emailBackupCode"]) },
+  { group: "Email", sub: "Recovery", fields: only(ENTITY_FIELDS, ["emailRecovery", "emailRecoveryPassword", "recovery2fa", "recoveryBackupCode"]) },
+  ...split("Twitter", platform("twitter")),
+  ...split("Discord", platform("discord")),
+  ...split("Telegram", platform("telegram")),
+  { group: "Wallet", fields: only(ENTITY_FIELDS, ["walletAddresses", "backupCodes"]) },
 ];
+void EMAIL_FIELDS;
 const newKey = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 /* ── KYC ─────────────────────────────────────────────────────────────── */
@@ -84,10 +93,10 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
     eyebrow: "Local · Add", title: "Add account", sub: "Pick a platform, then add credentials, dates and value.", cta: "Save account",
     listLabel: "Local accounts", listHref: accountPath("local", "management"), tone: "patina",
     sections: [
-      { title: "Platform", fields: [{ key: "followers", label: "Metric", type: "text", placeholder: "e.g. 1200" }], chips: { key: "category", options: LOCAL_ACCOUNT_DEFAULT_CATEGORIES.map((c) => c.name), required: true } },
-      { title: "Credentials", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "creds") },
-      { title: "Dates & label", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "dates") },
-      { title: "Value", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "value") },
+      { group: "Platform", fields: [{ key: "followers", label: "Metric", type: "text", placeholder: "e.g. 1200" }], chips: { key: "category", options: LOCAL_ACCOUNT_DEFAULT_CATEGORIES.map((c) => c.name), required: true } },
+      { group: "Credentials", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "creds") },
+      { group: "Dates", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "dates") },
+      { group: "Value", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "value") },
     ],
     initial: { category: "", ...blank(LOCAL_ACCOUNT_FIELDS), followers: "", notes: "", score: "5" },
     validate: (v) => (v.category ? null : "Pick a platform."),
@@ -110,11 +119,9 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
     eyebrow: "KYC · Add", title: "Add KYC entry", sub: "Pick the exchange, then account details and seller.", cta: "Save entry",
     listLabel: "KYC entries", listHref: accountPath("kyc", "management"), tone: "copper",
     sections: [
-      { title: "Exchange", fields: [], chips: { key: "category", options: KYC_CATEGORIES.map((c) => c.name), required: true } },
-      { title: "Account · Main", fields: kycOf("account", "main") },
-      { title: "Account · Info", fields: kycOf("account", "info") },
-      { title: "Account · Recovery", note: "optional", fields: kycOf("account", "recovery") },
-      { title: "Seller", fields: kycOf("kyc", "seller") },
+      { group: "Exchange", fields: [], chips: { key: "category", options: KYC_CATEGORIES.map((c) => c.name), required: true } },
+      ...split("Account", kycOf("account", "main").concat(kycOf("account", "info"), kycOf("account", "recovery"))),
+      { group: "Seller", fields: kycOf("kyc", "seller") },
     ],
     initial: { category: "", ...blank(KYC_FIELDS), dataEntityId: null, paid: false },
     validate: (v) => (v.category ? null : "Pick an exchange."),
@@ -125,10 +132,10 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
     eyebrow: "Game · Add", title: "Add game account", sub: "Pick the platform, then account, email and info.", cta: "Save account",
     listLabel: "Game accounts", listHref: accountPath("game", "management"), tone: "slate",
     sections: [
-      { title: "Platform", fields: [], chips: { key: "category", options: GAME_CATEGORIES.map((c) => c.name), required: true } },
-      { title: "Account", fields: pick(GAME_FIELDS, (f) => f.tab === "account") },
-      { title: "Email", fields: pick(GAME_FIELDS, (f) => f.tab === "email") },
-      { title: "Info", fields: pick(GAME_FIELDS, (f) => f.tab === "info" && f.key !== "tags").concat({ key: "tags", label: "Tags (comma separated)", type: "text", placeholder: "inventory, prime" }) },
+      { group: "Platform", fields: [], chips: { key: "category", options: GAME_CATEGORIES.map((c) => c.name), required: true } },
+      { group: "Account", fields: pick(GAME_FIELDS, (f) => f.tab === "account") },
+      { group: "Email", fields: pick(GAME_FIELDS, (f) => f.tab === "email") },
+      { group: "Info", fields: pick(GAME_FIELDS, (f) => f.tab === "info" && f.key !== "tags").concat({ key: "tags", label: "Tags (comma separated)", type: "text", placeholder: "inventory, prime" }) },
     ],
     initial: { category: "", ...blank(GAME_FIELDS), tags: "" },
     validate: (v) => (v.category ? null : "Pick a platform."),
@@ -142,9 +149,9 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
     eyebrow: "KYC · Data entity · Add", title: "Add data entity", sub: "Identity details a KYC entry can link to.", cta: "Save data entity",
     listLabel: "Data entity", listHref: "/vault/kyc/data/overview", tone: "copper",
     sections: [
-      { title: "Identity", fields: pick(KYC_DATA_FIELDS, (f) => f.type !== "image" && f.key !== "notes") },
-      { title: "Photos", note: "image URLs", fields: pick(KYC_DATA_FIELDS, (f) => f.type === "image").map((f) => ({ ...f, type: "text" as const, placeholder: "https://…" })) },
-      { title: "Notes", fields: pick(KYC_DATA_FIELDS, (f) => f.key === "notes") },
+      { group: "Identity", fields: pick(KYC_DATA_FIELDS, (f) => f.type !== "image" && f.key !== "notes") },
+      { group: "Photos", note: "image URLs", fields: pick(KYC_DATA_FIELDS, (f) => f.type === "image").map((f) => ({ ...f, type: "text" as const, placeholder: "https://…" })) },
+      { group: "Notes", fields: pick(KYC_DATA_FIELDS, (f) => f.key === "notes") },
     ],
     initial: blank(KYC_DATA_FIELDS),
     submit: (v) => customFetch("/api/kyc-data-entities", { method: "POST", body: JSON.stringify(v) }),
@@ -211,11 +218,25 @@ function Form({ kindKey }: { kindKey: AccountSection | "kyc-data" }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const idem = useRef(newKey());
+  const [step, setStep] = useState(0);
   const set = useMemo(() => (k: string, v: any) => setValues((p) => ({ ...p, [k]: v })), []);
+  const secs = kind.sections;
+  const cur = secs[step];
+  const groups = useMemo(() => Array.from(new Set(secs.map((x) => x.group))), [secs]);
+  const subs = secs.map((x, i) => ({ x, i })).filter((o) => o.x.group === cur.group);
+  const filled = (list: Section[]) => list.reduce((n, sec) => {
+    let c = sec.fields.filter((f) => f.type !== "toggle" && String(values[f.key] ?? "").trim() !== "" && !(f.key === "score" && values[f.key] === "5")).length;
+    if (sec.chips && values[sec.chips.key]) c++;
+    return n + c;
+  }, 0);
+  const dots = (i: number) => {
+    const sec = secs[i];
+    return sec.fields.some((f) => f.required && !String(values[f.key] ?? "").trim()) || (sec.chips?.required && !values[sec.chips.key]);
+  };
 
   const save = async () => {
     const problem = kind.validate?.(values) ?? null;
-    if (problem) { setError(problem); return; }
+    if (problem) { setError(problem); const j = secs.findIndex((_, i) => dots(i)); setStep(j >= 0 ? j : 0); return; }
     setError(null);
     setSaving(true);
     try {
@@ -230,32 +251,69 @@ function Form({ kindKey }: { kindKey: AccountSection | "kyc-data" }) {
     }
   };
 
+  const go = (i: number) => { setStep(i); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const last = step === secs.length - 1;
+  const heading = cur.sub ? `${cur.group} · ${cur.sub}` : cur.group;
+
   return (
     <div className={`stack t-${kind.tone}`}>
       <Link href={kind.listHref} className="back">‹ {kind.listLabel}</Link>
       <div className="ph"><div><div className="eb">{kind.eyebrow}</div><h1>{kind.title}</h1><p>{kind.sub}</p></div></div>
 
-      {kind.sections.map((s) => (
-        <div className="mb" key={s.title}>
-          <section className="card">
-            <header><h3>{s.title}</h3><span>{s.note ?? ""}</span></header>
-            <div className="body">
-              {s.chips && (
-                <div role="radiogroup" aria-label={s.title} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: s.fields.length ? 14 : 0 }}>
-                  {s.chips.options.map((o) => (
-                    <button type="button" role="radio" aria-checked={values[s.chips!.key] === o} key={o}
-                      className={`chip ${values[s.chips!.key] === o ? "on" : ""}`} onClick={() => set(s.chips!.key, o)}>{o}</button>
-                  ))}
-                </div>
-              )}
-              <Fields fields={s.fields} values={values} set={set} />
-              {s.title === "Platform" && kindKey === "local" && values.category && (
-                <div className="hint" style={{ marginTop: -6 }}>{getLocalAccountPlatformMeta(values.category).tips.join(" · ")}</div>
-              )}
-            </div>
-          </section>
+      {groups.length > 1 && (
+        <div className="gtabs" role="tablist" aria-label="Sections">
+          {groups.map((g) => {
+            const list = secs.filter((x) => x.group === g);
+            const n = filled(list);
+            const need = list.some((x) => secs.indexOf(x) >= 0 && dots(secs.indexOf(x)));
+            return (
+              <button key={g} type="button" role="tab" aria-selected={cur.group === g} className={`gtab ${cur.group === g ? "on" : ""}`}
+                onClick={() => go(secs.indexOf(list[0]))}>
+                {g}{n > 0 ? <em>{n}</em> : need ? <i className="req-dot" aria-label="required" /> : null}
+              </button>
+            );
+          })}
         </div>
-      ))}
+      )}
+
+      {subs.length > 1 && (
+        <div className="seg" role="tablist" aria-label={`${cur.group} sections`}>
+          {subs.map(({ x, i }) => {
+            const n = filled([x]);
+            return (
+              <button key={i} type="button" role="tab" aria-selected={i === step} className={i === step ? "on" : ""} onClick={() => go(i)}>
+                {x.sub}{n > 0 && <em>{n}</em>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mb">
+        <section className="card" key={step}>
+          <header><h3>{heading}</h3><span>{cur.note ?? `${step + 1} / ${secs.length}`}</span></header>
+          <div className="body">
+            {cur.chips && (
+              <div role="radiogroup" aria-label={cur.group} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: cur.fields.length ? 14 : 0 }}>
+                {cur.chips.options.map((o) => (
+                  <button type="button" role="radio" aria-checked={values[cur.chips!.key] === o} key={o}
+                    className={`chip ${values[cur.chips!.key] === o ? "on" : ""}`} onClick={() => set(cur.chips!.key, o)}>{o}</button>
+                ))}
+              </div>
+            )}
+            <Fields fields={cur.fields} values={values} set={set} />
+            {cur.group === "Platform" && kindKey === "local" && values.category && (
+              <div className="hint" style={{ marginTop: -6 }}>{getLocalAccountPlatformMeta(values.category).tips.join(" · ")}</div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <div className="stepnav">
+        <button type="button" className="btn" disabled={step === 0} onClick={() => go(step - 1)}>‹ Back</button>
+        <span className="stepdots" aria-hidden>{secs.map((_, i) => <i key={i} className={i === step ? "on" : i < step ? "done" : ""} />)}</span>
+        <button type="button" className="btn" disabled={last} onClick={() => go(step + 1)}>Next ›</button>
+      </div>
 
       {error && <div className="note" role="alert"><b>{error}</b></div>}
 
