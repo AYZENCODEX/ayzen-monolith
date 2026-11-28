@@ -22,7 +22,7 @@ export interface GatewayDispatcherDeps {
   links: TelegramLinkService;
   adapters: Readonly<Record<string, TelegramCommandAdapter>>;
   /** Sends a plain-text message to a chat; resolves false when delivery failed. */
-  sendReply: (botKey: string, chatId: string, text: string) => Promise<boolean>;
+  sendReply: (botKey: string, chatId: string, text: string, replyMarkup?: unknown) => Promise<boolean>;
   getFailures: () => Promise<unknown[]>;
   adminOwnerId: () => string | undefined;
 }
@@ -150,7 +150,8 @@ export function createGatewayDispatcher(deps: GatewayDispatcherDeps) {
 
         let replied = false;
         const replyText = friendlyReply(descriptor.displayName, result, command);
-        if (replyText && chatId) replied = await deps.sendReply(botKey, chatId, replyText);
+        const markup = result.body.replyMarkup;
+        if (replyText && chatId) replied = markup ? await deps.sendReply(botKey, chatId, replyText, markup) : await deps.sendReply(botKey, chatId, replyText);
         // Telegram retries non-2xx webhook deliveries; once the user has been told, acknowledge.
         return replied && result.status >= 400 && result.status < 500 ? { status: 200, body: result.body } : result;
       } catch (error) {
