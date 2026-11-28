@@ -283,3 +283,14 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
 .sx .stepdots i{width:6px;height:6px;border-radius:3px;background:var(--line2)}
 .sx .stepdots i.done{background:var(--di)}
 .sx .stepdots i.on{width:18px;background:var(--ac)}
+
+/* detail rows: label above value on phones, copy + live 2FA */
+.sx .drow{padding:13px 18px;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.sx .drow .dl{width:130px;flex:none;color:var(--di);font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;padding-top:3px}
+.sx .drow .g{min-width:0;flex:1}
+.sx .cpy{background:none;border:0;color:var(--ac);font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;padding:4px 6px;margin-left:2px}
+.sx .totp{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sx .totp b{font-size:22px;letter-spacing:.14em;color:var(--ac)}
+.sx .totp small{color:var(--di)}
+.sx .totp .ring{width:18px;height:18px;border-radius:50%;background:conic-gradient(var(--ac) var(--p),var(--line2) 0)}
+@media(max-width:600px){.sx .drow{flex-direction:column;gap:4px}.sx .drow .dl{width:auto;padding:0}}

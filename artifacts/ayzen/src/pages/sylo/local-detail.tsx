@@ -51,7 +51,7 @@ export default function SyloLocalDetail() {
         ["Last login", day(a.account_last_login_date) ?? "—"],
       ]}
       sections={[
-        { title: "Credentials", rows: [
+        { title: "Credentials", group: "Credentials", rows: [
           { label: "Username", value: a.username }, { label: "Email", value: a.email },
           { label: "Password", value: a.password, secret: true },
           { label: "Recovery email", value: a.recovery_email },

@@ -43,11 +43,11 @@ export default function SyloKycDetail() {
         ["Last login", day(k.last_login_at) ?? "—"],
       ]}
       sections={[
-        { title: "Identity", rows: [
+        { title: "Identity", group: "Identity", rows: [
           { label: "Name", value: k.name }, { label: "Father", value: k.father_name },
           { label: "NID", value: k.nid_number, secret: true }, { label: "Birth date", value: day(k.birth_date) },
         ] },
-        { title: "Credentials", rows: [
+        { title: "Credentials", group: "Credentials", rows: [
           { label: "Username", value: k.username }, { label: "Password", value: k.account_password, secret: true },
           { label: "2FA", value: k.account_2fa, secret: true }, { label: "Backup code", value: k.account_backup_code, secret: true },
           { label: "Email", value: k.email }, { label: "Email pass", value: k.email_password, secret: true },
