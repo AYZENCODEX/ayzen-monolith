@@ -5,12 +5,33 @@ import { customFetch, ApiError } from "@workspace/api-client-react";
 import { NotFoundPage, InlineError } from "@/components/console";
 import { accountPath } from "@/lib/sylo-routes";
 import { Back, Card } from "./credit-ui";
-import { EntryDetail, Reveal, day, OutOfCredits, isOutOfCredits } from "./entry-detail";
+import { ENTITY_FIELDS } from "@/config/fields/entity-create";
+import { EntryDetail, day, OutOfCredits, isOutOfCredits, type DetailRow, type DetailSection } from "./entry-detail";
 
 interface Entity {
   id: number; projectName: string; entitySerial?: string | null; email?: string | null; status?: string | null;
   twitterUsername?: string | null; discordUsername?: string | null; telegramUsername?: string | null;
   walletAddresses?: string[]; backupCodes?: string[]; notes?: string | null; createdAt: string; updatedAt?: string;
+  [k: string]: unknown;
+}
+
+const GROUPS: [tab: string, label: string][] = [["account", "Email"], ["twitter", "Twitter"], ["discord", "Discord"], ["telegram", "Telegram"]];
+const SUBS: Record<string, string> = { main: "Main", info: "Info", recovery: "Recovery" };
+const isSecretKey = (f: { type: string; key: string }) => f.type === "password" || /2fa|backup/i.test(f.key);
+
+/** Every platform field the record carries, grouped Platform → Main / Info / Recovery from the create-form config. */
+function platformSections(e: Entity): DetailSection[] {
+  const out: DetailSection[] = [];
+  for (const [tab, label] of GROUPS) {
+    for (const sub of ["main", "info", "recovery"]) {
+      const rows: DetailRow[] = ENTITY_FIELDS.filter((f) => f.tab === tab && f.subtab === sub && f.type !== "toggle").map((f) => {
+        const v = e[f.key];
+        return { label: f.label, value: v === null || v === undefined || v === "" ? null : String(v), secret: isSecretKey(f), totp: /2fa$/i.test(f.key) };
+      });
+      out.push({ title: `${label} · ${SUBS[sub]}`, group: label, rows });
+    }
+  }
+  return out;
 }
 
 export default function SyloEntityDetail() {
@@ -47,25 +68,17 @@ export default function SyloEntityDetail() {
         ["Wallets", String(wallets.length)], ["Backup codes", String(codes.length)],
         ["Added", day(e.createdAt) ?? "—"], ["Updated", day(e.updatedAt) ?? "—"],
       ]}
-      sections={[
-        { title: "Handles", rows: [
-          { label: "Email", value: e.email }, { label: "Twitter", value: e.twitterUsername },
-          { label: "Discord", value: e.discordUsername }, { label: "Telegram", value: e.telegramUsername },
-        ] },
-        { title: "Notes", rows: [{ label: "Notes", value: e.notes }] },
+      quick={[
+        { label: "Email", value: e.email }, { label: "Twitter", value: e.twitterUsername },
+        { label: "Discord", value: e.discordUsername }, { label: "Telegram", value: e.telegramUsername },
+        ...platformSections(e).flatMap((x) => x.rows).filter((r) => r.totp && r.value).map((r, i) => ({ ...r, label: `${r.label} #${i + 1}` })),
       ]}
-      extra={<>
-        {wallets.length > 0 && (
-          <Card title="Wallet addresses" note={String(wallets.length)} flush>
-            {wallets.map((w, i) => <div className="row" key={i} style={{ padding: "14px 18px" }}><div className="g"><span className="mono" style={{ color: "var(--tx)", overflowWrap: "anywhere" }}>{w}</span></div></div>)}
-          </Card>
-        )}
-        {codes.length > 0 && (
-          <Card title="Backup codes" note={String(codes.length)} flush>
-            {codes.map((c, i) => <div className="row" key={i} style={{ padding: "14px 18px" }}><div className="g"><Reveal value={c} /></div></div>)}
-          </Card>
-        )}
-      </>}
+      sections={[
+        ...platformSections(e),
+        { title: "Wallet addresses", group: "Wallet", note: String(wallets.length), rows: wallets.map((w, i) => ({ label: `Address ${i + 1}`, value: w })) },
+        { title: "Backup codes", group: "Wallet", note: String(codes.length), rows: codes.map((c, i) => ({ label: `Code ${i + 1}`, value: c, secret: true })) },
+        { title: "Notes", group: "Notes", rows: [{ label: "Notes", value: e.notes }] },
+      ]}
       onDelete={() => del.mutate()} deleting={del.isPending}
       deleteError={del.error ? "Couldn’t delete this entity. Try again." : null}
     />

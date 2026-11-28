@@ -111,6 +111,13 @@ const SyloCreditOrder   = lazy(() => import("@/pages/sylo/credit-order-detail"))
 const SyloCreditMethods = lazy(() => import("@/pages/sylo/credit-payment-methods"));
 const SyloCreditMethodNew = lazy(() => import("@/pages/sylo/credit-payment-method-new"));
 const SyloCreditUsage   = lazy(() => import("@/pages/sylo/credit-usage"));
+const SyloPlans         = lazy(() => import("@/pages/sylo/plans"));
+const PortalOverview    = lazy(() => import("@/pages/sylo-admin/portal").then((m) => ({ default: m.PortalOverview })));
+const PortalOrders      = lazy(() => import("@/pages/sylo-admin/portal").then((m) => ({ default: m.PortalOrders })));
+const PortalSubs        = lazy(() => import("@/pages/sylo-admin/portal").then((m) => ({ default: m.PortalSubs })));
+const PortalUsers       = lazy(() => import("@/pages/sylo-admin/portal").then((m) => ({ default: m.PortalUsers })));
+const PortalPricing     = lazy(() => import("@/pages/sylo-admin/portal").then((m) => ({ default: m.PortalPricing })));
+const PortalFees        = lazy(() => import("@/pages/sylo-admin/portal").then((m) => ({ default: m.PortalFees })));
 const VaultHubRedirect  = lazy(() => import("@/pages/sylo/redirects"));
 const VaultEntityDetail = lazy(() => import("@/pages/user/vault-entity-detail"));
 const VaultEntityAccess = lazy(() => import("@/pages/user/vault-entity-access"));
@@ -300,6 +307,14 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/vault/credit/payment-methods/new",     component: SyloCreditMethodNew },
   { path: "/vault/credit/payment-methods",         component: SyloCreditMethods },
   { path: "/vault/credit/usage",                   component: SyloCreditUsage },
+  { path: "/vault/credit/plans",                   component: SyloPlans },
+  // Sylo admin portal (own shell; admin only). Under /admin/vault so the Sylo host's route scope already covers it.
+  { path: "/admin/vault/portal",                   component: PortalOverview, adminOnly: true },
+  { path: "/admin/vault/portal/orders",            component: PortalOrders,   adminOnly: true },
+  { path: "/admin/vault/portal/subscriptions",     component: PortalSubs,     adminOnly: true },
+  { path: "/admin/vault/portal/users",             component: PortalUsers,    adminOnly: true },
+  { path: "/admin/vault/portal/pricing",           component: PortalPricing,  adminOnly: true },
+  { path: "/admin/vault/portal/fees",              component: PortalFees,     adminOnly: true },
   { path: "/wallet/settings",      component: ModuleSettings },
   { path: "/finance/settings",     component: ModuleSettings },
   { path: "/marketplace/settings", component: ModuleSettings },

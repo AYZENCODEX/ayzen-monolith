@@ -4,12 +4,67 @@
  * (credentials with Reveal, stats, dates, extras) and a danger zone.
  * The legacy page with mail / 2FA / edit tooling stays at …/manage.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Back, Card, Head, Kpis } from "./credit-ui";
+import { generateTOTP } from "@/lib/totp";
 
-export interface DetailRow { label: string; value: ReactNode; secret?: boolean }
-export interface DetailSection { title: string; note?: ReactNode; rows: DetailRow[] }
+export interface DetailRow { label: string; value: ReactNode; secret?: boolean; totp?: boolean }
+/** `group` puts the card on its own tab (default "Details"). */
+export interface DetailSection { title: string; note?: ReactNode; rows: DetailRow[]; group?: string }
+const isTotp = (r: DetailRow) => typeof r.value === "string" && (r.totp ?? (!!r.secret && /2fa|otp/i.test(r.label) && !/backup/i.test(r.label)));
+const has = (r: DetailRow) => r.value !== null && r.value !== undefined && r.value !== "";
+
+/** Pull the base32 secret out of a raw secret or an otpauth:// URI. */
+const secretOf = (v: string) => { const m = /secret=([^&\s]+)/i.exec(v); return (m ? m[1] : v).replace(/\s+/g, ""); };
+
+export function Copy({ value }: { value: string }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <button type="button" className="cpy" aria-label="Copy" onClick={() => {
+      try { void navigator.clipboard.writeText(value).then(() => { setOk(true); setTimeout(() => setOk(false), 1200); }); } catch { /* clipboard blocked */ }
+    }}>{ok ? "Copied" : "Copy"}</button>
+  );
+}
+
+/** Live 6-digit code from a stored 2FA secret, refreshed every 30s with a countdown. */
+export function Totp({ secret }: { secret: string }) {
+  const [code, setCode] = useState("------");
+  const [left, setLeft] = useState(30);
+  useEffect(() => {
+    let dead = false;
+    const sec = secretOf(secret);
+    const tick = async () => {
+      setLeft(30 - (Math.floor(Date.now() / 1000) % 30));
+      const c = await generateTOTP(sec);
+      if (!dead) setCode(c);
+    };
+    void tick();
+    const t = setInterval(() => void tick(), 1000);
+    return () => { dead = true; clearInterval(t); };
+  }, [secret]);
+  const bad = code === "------";
+  return (
+    <span className="totp">
+      <b className="mono" aria-live="off">{bad ? "Invalid secret" : `${code.slice(0, 3)} ${code.slice(3)}`}</b>
+      {!bad && <><i className="ring" style={{ ["--p" as string]: `${(left / 30) * 100}%` }} aria-hidden /><small className="mono">{left}s</small><Copy value={code} /></>}
+    </span>
+  );
+}
+
+function RowView({ r }: { r: DetailRow }) {
+  const str = typeof r.value === "string" ? r.value : null;
+  return (
+    <div className="row drow">
+      <span className="dl">{r.label}</span>
+      <div className="g">
+        {str && isTotp(r) ? <Totp secret={str} />
+          : r.secret && str ? <><Reveal value={str} /> <Copy value={str} /></>
+          : <><span className="mono" style={{ color: "var(--tx)", overflowWrap: "anywhere" }}>{r.value}</span>{str && <> <Copy value={str} /></>}</>}
+      </div>
+    </div>
+  );
+}
 
 /** Opening one record costs credit (admin-priced). When the balance is too low, say so plainly and link to the store. */
 export function isOutOfCredits(e: unknown): boolean {
@@ -44,43 +99,56 @@ export function Reveal({ value }: { value: string }) {
 export function EntryDetail(props: {
   backHref: string; backLabel: string; eyebrow: string; title: string; sub?: string;
   badge?: ReactNode; manageHref: string; manageLabel?: string; kpis: [string, ReactNode, ReactNode?][];
-  sections: DetailSection[]; extra?: ReactNode;
+  sections: DetailSection[]; extra?: ReactNode; extraLabel?: string; quick?: DetailRow[];
   onDelete: () => void; deleting: boolean; deleteError?: string | null; tone?: string;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const [tab, setTab] = useState("Quick");
+  const sections = props.sections.map((s) => ({ ...s, rows: s.rows.filter(has) })).filter((s) => s.rows.length);
+  const groups = Array.from(new Set(sections.map((s) => s.group ?? "Details")));
+  const all = sections.flatMap((s) => s.rows);
+  const quick = props.quick?.filter(has) ?? [...all.filter((r) => !r.secret).slice(0, 5), ...all.filter(isTotp)];
+  const tabs = ["Quick", ...groups, "Manage"];
+  const cur = tabs.includes(tab) ? tab : "Quick";
   return (
     <div className={`stack ${props.tone ?? "t-patina"}`}>
       <Back href={props.backHref} label={props.backLabel} />
       <Head eyebrow={props.eyebrow} title={props.title} sub={props.sub}
         acts={<>{props.badge}<Link href={props.manageHref} className="btn p">{props.manageLabel ?? "Edit & mail / 2FA"}</Link></>} />
-      <Kpis items={props.kpis} />
-      {props.sections.map((s) => {
-        const rows = s.rows.filter((r) => r.value !== null && r.value !== undefined && r.value !== "");
-        if (rows.length === 0) return null;
-        return (
-          <Card key={s.title} title={s.title} note={s.note} flush>
-            {rows.map((r) => (
-              <div className="row" key={r.label} style={{ padding: "14px 18px" }}>
-                <span className="mono" style={{ width: 130, flex: "none", color: "var(--di)", fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase" }}>{r.label}</span>
-                <div className="g">
-                  {r.secret && typeof r.value === "string" ? <Reveal value={r.value} /> : <span className="mono" style={{ color: "var(--tx)", overflowWrap: "anywhere" }}>{r.value}</span>}
-                </div>
-              </div>
-            ))}
+
+      <div className="gtabs" role="tablist" aria-label="Record sections">
+        {tabs.map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={cur === t} className={`gtab ${cur === t ? "on" : ""}`} onClick={() => setTab(t)}>{t === "Manage" && props.extraLabel ? props.extraLabel : t}</button>
+        ))}
+      </div>
+
+      {cur === "Quick" && (
+        <>
+          <Kpis items={props.kpis} />
+          {quick.length > 0 && <Card title="At a glance" note="quick view" flush>{quick.map((r) => <RowView key={r.label} r={r} />)}</Card>}
+          {quick.length === 0 && <Card title="At a glance"><span style={{ color: "var(--mu)" }}>Nothing filled in yet. Use Edit to add details.</span></Card>}
+        </>
+      )}
+
+      {groups.includes(cur) && sections.filter((s) => (s.group ?? "Details") === cur).map((s) => (
+        <Card key={s.title} title={s.title} note={s.note} flush>{s.rows.map((r) => <RowView key={r.label} r={r} />)}</Card>
+      ))}
+
+      {cur === "Manage" && (
+        <>
+          {props.extra}
+          <Card title="Danger zone" flush>
+            <div className="row" style={{ padding: "14px 18px" }}>
+              <div className="g"><b>Delete this entry</b><span>{confirm ? "This cannot be undone. Press again to confirm." : "Removes it from your vault."}</span></div>
+              <button type="button" className="btn" disabled={props.deleting}
+                onClick={() => (confirm ? props.onDelete() : setConfirm(true))}>
+                {props.deleting ? "Deleting…" : confirm ? "Confirm delete" : "Delete"}
+              </button>
+            </div>
+            {props.deleteError && <div className="note" role="alert" style={{ margin: "0 18px 14px" }}>{props.deleteError}</div>}
           </Card>
-        );
-      })}
-      {props.extra}
-      <Card title="Danger zone" flush>
-        <div className="row" style={{ padding: "14px 18px" }}>
-          <div className="g"><b>Delete this entry</b><span>{confirm ? "This cannot be undone. Press again to confirm." : "Removes it from your vault."}</span></div>
-          <button type="button" className="btn" disabled={props.deleting}
-            onClick={() => (confirm ? props.onDelete() : setConfirm(true))}>
-            {props.deleting ? "Deleting…" : confirm ? "Confirm delete" : "Delete"}
-          </button>
-        </div>
-        {props.deleteError && <div className="note" role="alert" style={{ margin: "0 18px 14px" }}>{props.deleteError}</div>}
-      </Card>
+        </>
+      )}
     </div>
   );
 }

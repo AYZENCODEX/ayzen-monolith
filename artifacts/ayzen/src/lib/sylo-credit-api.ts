@@ -56,12 +56,23 @@ export const syloCredit = {
   usage: () => customFetch<Usage>(`${base}/usage`),
 };
 
+export interface PlanTier { months: number; usd: number; wasUsd: number | null; azn: number; wasAzn: number | null; saveAzn: number; perMonthAzn: number }
+export interface PlanDef { id: "pro" | "ultra"; label: string; tiers: PlanTier[] }
+export const syloSub = {
+  plans: () => customFetch<{ aznPriceUsd: number; plans: PlanDef[] }>("/api/sylo/subscription/plans"),
+  mine: () => customFetch<{ plan: string; expiresAt: string | null; aznBalance: number }>("/api/sylo/subscription"),
+  buy: (b: { plan: string; months: number }) =>
+    customFetch<{ ok: true; plan: string; months: number; aznSpent: number; expiresAt: string; aznBalance: number }>("/api/sylo/subscription/buy", { method: "POST", body: JSON.stringify(b) }),
+};
+
 export const QK = {
   summary: ["sylo-credit", "summary"] as const,
   methods: ["sylo-credit", "methods"] as const,
   orders: ["sylo-credit", "orders"] as const,
   order: (id: string | number) => ["sylo-credit", "order", String(id)] as const,
   usage: ["sylo-credit", "usage"] as const,
+  plans: ["sylo-sub", "plans"] as const,
+  sub: ["sylo-sub", "mine"] as const,
 };
 
 /** Server 4xx bodies carry a user-safe `error` string; anything else gets generic copy. */
@@ -70,6 +81,8 @@ export function errorMessage(e: unknown, fallback: string): string {
   return typeof data?.error === "string" && data.error ? data.error : fallback;
 }
 
+/** AZN with its dollar value, e.g. "300 AZN · $3". */
+export const fmtAznUsd = (n: number, priceUsd = 0.01) => `${n.toLocaleString("en-US", { maximumFractionDigits: 4 })} AZN · $${(n * priceUsd).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 export const fmtAzn = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 4 });
 export const fmtUsd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 export const fmtBdt = (n: number) => `৳${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

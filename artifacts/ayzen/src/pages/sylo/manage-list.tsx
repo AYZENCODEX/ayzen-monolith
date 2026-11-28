@@ -18,6 +18,7 @@ import { AccountFormDialog, AddCategoryDialog, type Category } from "@/component
 import { LOCAL_ACCOUNT_DEFAULT_CATEGORIES } from "@/config/vault-local";
 import { KycDialog } from "@/components/kyc-entries";
 import { GameDialog } from "@/components/game-entries";
+import { Totp } from "./entry-detail";
 
 interface Row { id: number; name: string; sub: string; cat: string; tag?: string; href: string; raw?: any; banned?: boolean }
 interface Cfg {
@@ -60,6 +61,11 @@ function quickRows(section: AccountSection, r: any): [string, string | null][] {
   }
 }
 
+const TOTP_KEYS: [string, string][] = [
+  ["twofa", "2FA"], ["recovery_email_twofa", "Recovery 2FA"], ["account_2fa", "2FA"], ["email_2fa", "Email 2FA"],
+  ["account2fa", "2FA"], ["email2fa", "Email 2FA"], ["twitter2fa", "Twitter 2FA"], ["discord2fa", "Discord 2FA"], ["telegram2fa", "Telegram 2FA"],
+];
+
 function QuickView({ section, row, onClose, onEdit }: { section: AccountSection; row: Row; onClose: () => void; onEdit: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -67,6 +73,7 @@ function QuickView({ section, row, onClose, onEdit }: { section: AccountSection;
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const rows = quickRows(section, row.raw).filter(([, val]) => val);
+  const codes = TOTP_KEYS.map(([k, label]) => [label, row.raw?.[k]] as [string, unknown]).filter((x): x is [string, string] => typeof x[1] === "string" && x[1].trim() !== "");
   return (
     <>
       <div className="scrim" onClick={onClose} aria-hidden="true" />
@@ -79,7 +86,13 @@ function QuickView({ section, row, onClose, onEdit }: { section: AccountSection;
             <span className="mono" style={{ color: "var(--tx)", overflowWrap: "anywhere" }}>{val}</span>
           </div>
         ))}
-        <p style={{ margin: "12px 0 0", color: "var(--di)", fontSize: 12 }}>Passwords and codes aren’t shown here — open the full page to reveal them.</p>
+        {codes.map(([k, sec]) => (
+          <div className="row" key={k} style={{ padding: "10px 0" }}>
+            <span className="mono" style={{ width: 110, flex: "none", color: "var(--di)", fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase" }}>{k}</span>
+            <Totp secret={sec} />
+          </div>
+        ))}
+        <p style={{ margin: "12px 0 0", color: "var(--di)", fontSize: 12 }}>Passwords aren’t shown here — open the full page to reveal them.</p>
         <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
           <Link href={row.href} className="btn p">Open full page</Link>
           {section === "entity"
@@ -215,6 +228,7 @@ export function ManageList({ section }: { section: AccountSection }) {
               {r.tag && <span className="pill warn">{r.tag}</span>}
               <span className="pill">{r.cat}</span>
             </Link>
+            <button type="button" className="btn sm" aria-label={`Quick view ${r.name}`} onClick={() => setQuick(r)}>Quick</button>
             <button type="button" className="btn sm g" aria-expanded={open === r.id} aria-label={`Actions for ${r.name}`}
               onClick={() => { setOpen(open === r.id ? null : r.id); setConfirmDel(null); }}>⋯</button>
           </div>

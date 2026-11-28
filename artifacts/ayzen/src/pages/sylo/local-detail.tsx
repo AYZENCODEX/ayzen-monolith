@@ -51,20 +51,22 @@ export default function SyloLocalDetail() {
         ["Last login", day(a.account_last_login_date) ?? "—"],
       ]}
       sections={[
-        { title: "Credentials", rows: [
+        { title: "Main", group: "Account", rows: [
           { label: "Username", value: a.username }, { label: "Email", value: a.email },
           { label: "Password", value: a.password, secret: true },
+          { label: "2FA", value: a.twofa, secret: true },
+        ] },
+        { title: "Info", group: "Account", rows: [
+          { label: "Label", value: a.label },
+          { label: "Created", value: day(a.account_create_date) }, { label: "Bought", value: day(a.account_buy_date) },
+          { label: "Last login", value: day(a.account_last_login_date) }, { label: "Notes", value: a.notes },
+        ] },
+        { title: "Recovery", group: "Account", rows: [
           { label: "Recovery email", value: a.recovery_email },
           { label: "Recovery pass", value: a.recovery_email_password, secret: true },
-          { label: "2FA", value: a.twofa, secret: true },
           { label: "Recovery 2FA", value: a.recovery_email_twofa, secret: true },
           { label: "Backups", value: a.backup_codes, secret: true },
         ] },
-        { title: "Dates", rows: [
-          { label: "Created", value: day(a.account_create_date) }, { label: "Bought", value: day(a.account_buy_date) },
-          { label: "Last login", value: day(a.account_last_login_date) },
-        ] },
-        { title: "Notes", rows: [{ label: "Notes", value: a.notes }] },
       ]}
       extra={entries.length > 0 ? (
         <Card title="Points" note="log" flush>

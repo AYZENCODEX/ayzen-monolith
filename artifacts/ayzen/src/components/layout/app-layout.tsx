@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { Link, useLocation } from "wouter";
 import { SyloShell } from "@/components/sylo/shell/sylo-shell";
+import { SyloAdminShell } from "@/components/sylo/admin/sylo-admin-shell";
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
@@ -189,6 +190,9 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   // Every /vault route (Sylo) lives in the Sylo shell: tree rail, top bar and a
   // bottom tab bar on mobile. See components/sylo/shell.
+  if (location === "/admin/vault/portal" || location.startsWith("/admin/vault/portal/")) {
+    return <SyloAdminShell>{children}</SyloAdminShell>;
+  }
   if (location === "/vault" || location.startsWith("/vault/")) {
     return <SyloShell>{children}</SyloShell>;
   }

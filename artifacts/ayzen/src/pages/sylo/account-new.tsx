@@ -61,6 +61,14 @@ const ENTITY_SECTIONS: Section[] = [
   { group: "Wallet", fields: only(ENTITY_FIELDS, ["walletAddresses", "backupCodes"]) },
 ];
 void EMAIL_FIELDS;
+/** Platform mail inputs mirror into the Email group so the mail only has to be typed once. */
+const MAIL_SYNC: Record<string, string> = Object.assign({},
+  Object.fromEntries(["twitter", "discord"].flatMap((p) => [
+    [`${p}Email`, "email"], [`${p}EmailPassword`, "emailPassword"], [`${p}Email2fa`, "email2fa"], [`${p}EmailBackupCode`, "emailBackupCode"],
+    [`${p}EmailRecovery`, "emailRecovery"], [`${p}EmailRecoveryPassword`, "emailRecoveryPassword"], [`${p}Recovery2fa`, "recovery2fa"], [`${p}RecoveryBackupCode`, "recoveryBackupCode"],
+  ])),
+  { telegramLinkedEmail: "email", telegramLinkedEmailPassword: "emailPassword", telegramEmail2fa: "email2fa", telegramEmailBackupCode: "emailBackupCode", telegramRecovery2fa: "recovery2fa", telegramRecoveryBackupCode: "recoveryBackupCode" },
+);
 const newKey = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 /* ── KYC ─────────────────────────────────────────────────────────────── */
@@ -94,8 +102,9 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
     listLabel: "Local accounts", listHref: accountPath("local", "management"), tone: "patina",
     sections: [
       { group: "Platform", fields: [{ key: "followers", label: "Metric", type: "text", placeholder: "e.g. 1200" }], chips: { key: "category", options: LOCAL_ACCOUNT_DEFAULT_CATEGORIES.map((c) => c.name), required: true } },
-      { group: "Credentials", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "creds") },
-      { group: "Dates", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "dates") },
+      { group: "Account", sub: "Main", fields: only(LOCAL_ACCOUNT_FIELDS, ["username", "password", "email", "twofa"]) },
+      { group: "Account", sub: "Info", fields: only(LOCAL_ACCOUNT_FIELDS, ["label", "account_create_date", "account_buy_date", "account_last_login_date"]) },
+      { group: "Account", sub: "Recovery", note: "optional", fields: only(LOCAL_ACCOUNT_FIELDS, ["recovery_email", "recovery_email_password", "recovery_email_twofa", "backup_codes"]) },
       { group: "Value", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "value") },
     ],
     initial: { category: "", ...blank(LOCAL_ACCOUNT_FIELDS), followers: "", notes: "", score: "5" },
@@ -219,7 +228,13 @@ function Form({ kindKey }: { kindKey: AccountSection | "kyc-data" }) {
   const [error, setError] = useState<string | null>(null);
   const idem = useRef(newKey());
   const [step, setStep] = useState(0);
-  const set = useMemo(() => (k: string, v: any) => setValues((p) => ({ ...p, [k]: v })), []);
+  const set = useMemo(() => (k: string, v: any) => setValues((p) => {
+    const next = { ...p, [k]: v };
+    // Mirror platform mail → Email group unless the user already typed something different there.
+    const t = kindKey === "entity" ? MAIL_SYNC[k] : undefined;
+    if (t && (p[t] === "" || p[t] == null || p[t] === p[k])) next[t] = v;
+    return next;
+  }), [kindKey]);
   const secs = kind.sections;
   const cur = secs[step];
   const groups = useMemo(() => Array.from(new Set(secs.map((x) => x.group))), [secs]);

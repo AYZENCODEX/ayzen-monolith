@@ -69,7 +69,7 @@ export default function SyloCredit() {
     <div className="stack t-moss">
       <Head eyebrow="Credit" title="Buy AZN" sub="AZN powers Sylo actions. Buy it with bKash, Nagad, Binance or a wallet." />
       <Kpis items={[
-        ["AZN balance", s ? fmtAzn(s.aznBalance) : "…", "available to spend"],
+        ["AZN balance", s ? fmtAzn(s.aznBalance) : "…", s ? `≈ ${fmtUsd(s.aznBalance * (pricing?.priceUsd ?? 0.01))}` : "available to spend"],
         ["Price per AZN", pricing ? fmtUsd(pricing.priceUsd) : "…", pricing ? `${fmtBdt(pricing.priceBdt)} in BDT` : undefined],
         ["Minimum order", pricing ? `${fmtAzn(pricing.minAzn)} AZN` : "…"],
         ["Pending orders", s ? s.pendingOrders : "…", <Link href="/vault/credit/orders" className="mono" key="o">View orders ›</Link>],

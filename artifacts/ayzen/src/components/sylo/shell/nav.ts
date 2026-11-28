@@ -60,7 +60,7 @@ export const NAV: NavGroup[] = [
     key: "credit", label: "Credit", tone: "moss", href: "/vault/credit", match: ["="],
     kids: [
       { key: "orders", label: "Order", href: "/vault/credit/orders", tone: "moss", match: ["/vault/credit/orders"] },
-      { key: "subscription", label: "Subscription", href: "/subscription", tone: "moss", match: ["/subscription"] },
+      { key: "subscription", label: "Subscription", href: "/vault/credit/plans", tone: "moss", match: ["/vault/credit/plans", "/subscription"] },
       { key: "payment-methods", label: "Payment method", href: "/vault/credit/payment-methods", tone: "moss", match: ["/vault/credit/payment-methods"] },
       { key: "usage", label: "Usage", href: "/vault/credit/usage", tone: "moss", match: ["/vault/credit/usage"] },
     ],
@@ -109,7 +109,7 @@ export const MORE_ITEMS: { label: string; href: string; group: string }[] = [
   { label: "Credit · Orders", href: "/vault/credit", group: "credit" },
   { label: "Credit · Payment methods", href: "/vault/credit/payment-methods", group: "credit" },
   { label: "Credit · Usage", href: "/vault/credit/usage", group: "credit" },
-  { label: "Subscription", href: "/subscription", group: "credit" },
+  { label: "Subscription", href: "/vault/credit/plans", group: "credit" },
   { label: "Zynth AI", href: "/assistant", group: "zynth" },
 ];
 
