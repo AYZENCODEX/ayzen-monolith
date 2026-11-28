@@ -294,3 +294,10 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
 .sx .totp small{color:var(--di)}
 .sx .totp .ring{width:18px;height:18px;border-radius:50%;background:conic-gradient(var(--ac) var(--p),var(--line2) 0)}
 @media(max-width:600px){.sx .drow{flex-direction:column;gap:4px}.sx .drow .dl{width:auto;padding:0}}
+/* plans */
+.sx .plans{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.sx .plan.hot{border-color:var(--ac)}
+.sx .plan .price{display:flex;align-items:baseline;gap:8px;margin:4px 0 2px}
+.sx .plan .price b{font:600 40px var(--head);color:var(--tx)}
+.sx .plan .save{min-height:28px;margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--di)}
+@media(max-width:700px){.sx .plans{grid-template-columns:1fr}}

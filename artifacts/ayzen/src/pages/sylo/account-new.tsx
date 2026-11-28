@@ -102,8 +102,9 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
     listLabel: "Local accounts", listHref: accountPath("local", "management"), tone: "patina",
     sections: [
       { group: "Platform", fields: [{ key: "followers", label: "Metric", type: "text", placeholder: "e.g. 1200" }], chips: { key: "category", options: LOCAL_ACCOUNT_DEFAULT_CATEGORIES.map((c) => c.name), required: true } },
-      { group: "Credentials", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "creds") },
-      { group: "Dates", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "dates") },
+      { group: "Account", sub: "Main", fields: only(LOCAL_ACCOUNT_FIELDS, ["username", "password", "email", "twofa"]) },
+      { group: "Account", sub: "Info", fields: only(LOCAL_ACCOUNT_FIELDS, ["label", "account_create_date", "account_buy_date", "account_last_login_date"]) },
+      { group: "Account", sub: "Recovery", note: "optional", fields: only(LOCAL_ACCOUNT_FIELDS, ["recovery_email", "recovery_email_password", "recovery_email_twofa", "backup_codes"]) },
       { group: "Value", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "value") },
     ],
     initial: { category: "", ...blank(LOCAL_ACCOUNT_FIELDS), followers: "", notes: "", score: "5" },

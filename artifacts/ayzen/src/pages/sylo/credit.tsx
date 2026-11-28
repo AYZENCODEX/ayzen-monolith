@@ -52,6 +52,19 @@ export default function SyloCredit() {
     onError: (e) => setError(errorMessage(e, "Couldn’t place the order. Nothing was charged. Try again.")),
   });
 
+  const checkout = useMutation({
+    mutationFn: () => syloCredit.checkout(azn),
+    onSuccess: ({ paymentUrl }) => { window.location.href = paymentUrl; },
+    onError: (e) => setError(errorMessage(e, "Couldn’t open the payment page. Nothing was charged.")),
+  });
+  const online = () => {
+    setError(null);
+    if (!pricing) return;
+    if (!valid) return setError("Enter how many AZN to buy.");
+    if (azn < pricing.minAzn) return setError(`The minimum order is ${fmtAzn(pricing.minAzn)} AZN.`);
+    checkout.mutate();
+  };
+
   const submit = () => {
     setError(null);
     if (!pricing) return;
@@ -93,6 +106,15 @@ export default function SyloCredit() {
           <dt>In BDT</dt><dd className="num">{totals ? fmtBdt(totals.bdt) : "—"}</dd>
         </dl>
       </Card>
+
+      {summary.data?.gateway && (
+        <Card title="Pay online" note="instant">
+          <p style={{ margin: "0 0 12px", color: "var(--mu)" }}>Pay with crypto on a secure checkout page. AZN is added automatically as soon as the payment confirms, no transaction ID needed.</p>
+          <button type="button" className="btn p" disabled={checkout.isPending} onClick={online}>
+            {checkout.isPending ? "Opening checkout…" : totals ? `Pay ${fmtUsd(totals.usd)} online` : "Pay online"}
+          </button>
+        </Card>
+      )}
 
       <Card title="Pay with" note={<Link href="/vault/credit/payment-methods/new">+ Add</Link>} flush>
         <ListState pending={methods.isPending} error={methods.error} retry={() => void methods.refetch()} empty={list.length === 0}

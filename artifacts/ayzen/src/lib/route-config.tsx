@@ -111,6 +111,7 @@ const SyloCreditOrder   = lazy(() => import("@/pages/sylo/credit-order-detail"))
 const SyloCreditMethods = lazy(() => import("@/pages/sylo/credit-payment-methods"));
 const SyloCreditMethodNew = lazy(() => import("@/pages/sylo/credit-payment-method-new"));
 const SyloCreditUsage   = lazy(() => import("@/pages/sylo/credit-usage"));
+const SyloPlans         = lazy(() => import("@/pages/sylo/plans"));
 const VaultHubRedirect  = lazy(() => import("@/pages/sylo/redirects"));
 const VaultEntityDetail = lazy(() => import("@/pages/user/vault-entity-detail"));
 const VaultEntityAccess = lazy(() => import("@/pages/user/vault-entity-access"));
@@ -300,6 +301,7 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/vault/credit/payment-methods/new",     component: SyloCreditMethodNew },
   { path: "/vault/credit/payment-methods",         component: SyloCreditMethods },
   { path: "/vault/credit/usage",                   component: SyloCreditUsage },
+  { path: "/vault/credit/plans",                   component: SyloPlans },
   { path: "/wallet/settings",      component: ModuleSettings },
   { path: "/finance/settings",     component: ModuleSettings },
   { path: "/marketplace/settings", component: ModuleSettings },

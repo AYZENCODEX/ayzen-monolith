@@ -81,6 +81,8 @@ import subscriptionsRouter from "./subscriptions";
 import paymentsRouter from "./payments";
 import creditsRouter from "./credits";
 import syloCreditRouter from "./sylo-credit";
+import syloSubscriptionRouter from "./sylo-subscription";
+import syloGatewayRouter from "./sylo-gateway";
 // PHASE 5 — admin credit console: view/reprice/enable-disable metered
 // actions + usage stats. Mounted right next to creditsRouter since it's
 // the admin-facing surface on top of the same credits/credit_transactions
@@ -206,6 +208,8 @@ router.use(subscriptionsRouter);
 router.use(paymentsRouter);
 router.use(creditsRouter);
 router.use(syloCreditRouter);
+router.use(syloSubscriptionRouter);
+router.use(syloGatewayRouter);
 router.use(adminCreditConsoleRouter);
 router.use(telemetryStreamRouter);
 router.use(localAccountsRouter);

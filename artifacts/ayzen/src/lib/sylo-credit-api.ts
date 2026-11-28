@@ -25,6 +25,7 @@ export interface Summary {
   pricing: Pricing;
   payTo: { bkash: string | null; nagad: string | null; binance: string | null; network: string };
   pendingOrders: number;
+  gateway?: boolean;
 }
 export interface PaymentMethod {
   id: number; kind: PayKind; label: string | null; account: string; network: string | null; isDefault: boolean; createdAt: string;
@@ -54,6 +55,17 @@ export const syloCredit = {
   buy: (b: { aznAmount: number; paymentMethodId: number; referenceId: string }) =>
     customFetch<{ order: Order; message: string }>(`${base}/orders`, { method: "POST", ...json(b) }),
   usage: () => customFetch<Usage>(`${base}/usage`),
+  checkout: (aznAmount: number) =>
+    customFetch<{ orderId: number; paymentUrl: string }>(`${base}/gateway/checkout`, { method: "POST", ...json({ aznAmount }) }),
+};
+
+export interface PlanTier { months: number; usd: number; wasUsd: number | null; azn: number; wasAzn: number | null; saveAzn: number; perMonthAzn: number }
+export interface PlanDef { id: "pro" | "ultra"; label: string; tiers: PlanTier[] }
+export const syloSub = {
+  plans: () => customFetch<{ aznPriceUsd: number; plans: PlanDef[] }>("/api/sylo/subscription/plans"),
+  mine: () => customFetch<{ plan: string; expiresAt: string | null; aznBalance: number }>("/api/sylo/subscription"),
+  buy: (b: { plan: string; months: number }) =>
+    customFetch<{ ok: true; plan: string; months: number; aznSpent: number; expiresAt: string; aznBalance: number }>("/api/sylo/subscription/buy", { method: "POST", body: JSON.stringify(b) }),
 };
 
 export const QK = {
@@ -62,6 +74,8 @@ export const QK = {
   orders: ["sylo-credit", "orders"] as const,
   order: (id: string | number) => ["sylo-credit", "order", String(id)] as const,
   usage: ["sylo-credit", "usage"] as const,
+  plans: ["sylo-sub", "plans"] as const,
+  sub: ["sylo-sub", "mine"] as const,
 };
 
 /** Server 4xx bodies carry a user-safe `error` string; anything else gets generic copy. */

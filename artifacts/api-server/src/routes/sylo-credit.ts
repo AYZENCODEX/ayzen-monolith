@@ -46,7 +46,7 @@ const idParam = (v: string | string[] | undefined): number => {
   return Number.isSafeInteger(n) && n > 0 ? n : NaN;
 };
 
-async function getPricing() {
+export async function getPricing() {
   const [row] = await db.select().from(syloCreditPricingTable).where(eq(syloCreditPricingTable.id, 1));
   return {
     priceUsd: num(row?.priceUsd ?? 0.01),
@@ -65,7 +65,7 @@ async function getPayTo() {
   };
 }
 
-async function getOrCreateCredits(userId: number) {
+export async function getOrCreateCredits(userId: number) {
   const [row] = await db.select().from(creditsTable).where(eq(creditsTable.userId, userId));
   if (row) return row;
   const [created] = await db.insert(creditsTable).values({ userId }).onConflictDoNothing().returning();
@@ -74,7 +74,7 @@ async function getOrCreateCredits(userId: number) {
   return again;
 }
 
-function orderNo(): string {
+export function orderNo(): string {
   const d = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   return `SYL-${d}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 }
@@ -106,6 +106,7 @@ router.get("/sylo/credit/summary", requireAuth, async (req, res): Promise<void> 
   res.json({
     aznBalance: credits.aznBalance, creditBalance: credits.balance,
     pricing, payTo, pendingOrders: pending?.n ?? 0,
+    gateway: !!process.env["COINGATE_API_TOKEN"],
   });
 });
 
@@ -289,12 +290,10 @@ router.get("/admin/sylo/credit/orders", requireAdmin, async (_req, res): Promise
   res.json({ orders: rows.map(orderJson) });
 });
 
-router.post("/admin/sylo/credit/orders/:id/approve", requireAdmin, async (req, res): Promise<void> => {
-  const id = idParam(req.params.id);
-  if (Number.isNaN(id)) { res.status(404).json({ error: "Not found" }); return; }
-  const note = typeof req.body?.note === "string" ? req.body.note.slice(0, 500) : null;
+/** Flip a pending order to approved and credit its AZN, atomically. Returns the order, or null if it was missing / already handled. */
+export async function approveOrder(id: number, note: string | null) {
   const done = await db.transaction(async (tx) => {
-    // Flip pending -> approved atomically so a double click can never credit twice.
+    // Flip pending -> approved atomically so a double click (or a repeated webhook) can never credit twice.
     const [o] = await tx.update(syloCreditOrdersTable)
       .set({ status: "approved", approvedAt: new Date(), adminNote: note, updatedAt: new Date() })
       .where(and(eq(syloCreditOrdersTable.id, id), eq(syloCreditOrdersTable.status, "pending"))).returning();
@@ -305,13 +304,21 @@ router.post("/admin/sylo/credit/orders/:id/approve", requireAdmin, async (req, r
     await tx.insert(creditTransactionsTable).values({
       userId: o.userId, type: "sylo_azn_purchase", method: o.payKind, credits: 0, aznAmount: num(o.aznAmount),
       amountBDT: o.payKind === "bkash" || o.payKind === "nagad" ? num(o.totalBdt) : null,
-      amountUSDT: o.payKind === "binance" || o.payKind === "wallet" ? num(o.totalUsd) : null,
+      amountUSDT: o.payKind === "bkash" || o.payKind === "nagad" ? null : num(o.totalUsd),
       referenceId: o.referenceId, status: "approved", approvedAt: new Date(), notes: `Sylo order ${o.orderNo}`,
     });
     return o;
   });
+  if (done) broadcastEvent("credits_updated", { userId: done.userId, azn: num(done.aznAmount) });
+  return done;
+}
+
+router.post("/admin/sylo/credit/orders/:id/approve", requireAdmin, async (req, res): Promise<void> => {
+  const id = idParam(req.params.id);
+  if (Number.isNaN(id)) { res.status(404).json({ error: "Not found" }); return; }
+  const note = typeof req.body?.note === "string" ? req.body.note.slice(0, 500) : null;
+  const done = await approveOrder(id, note);
   if (!done) { res.status(409).json({ error: "Order not found or already processed." }); return; }
-  broadcastEvent("credits_updated", { userId: done.userId, azn: num(done.aznAmount) });
   res.json({ ok: true });
 });
 
