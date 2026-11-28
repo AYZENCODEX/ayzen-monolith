@@ -5,7 +5,7 @@ import { customFetch, ApiError } from "@workspace/api-client-react";
 import { NotFoundPage, InlineError } from "@/components/console";
 import { accountPath } from "@/lib/sylo-routes";
 import { Back, Card } from "./credit-ui";
-import { EntryDetail, Reveal, day } from "./entry-detail";
+import { EntryDetail, Reveal, day, OutOfCredits, isOutOfCredits } from "./entry-detail";
 
 interface Entity {
   id: number; projectName: string; entitySerial?: string | null; email?: string | null; status?: string | null;
@@ -30,6 +30,7 @@ export default function SyloEntityDetail() {
 
   if (q.error instanceof ApiError && q.error.status === 404) return <NotFoundPage embedded />;
   if (q.isPending) return <div className="stack" role="status"><Back href={back} label="Entities" /><div className="card"><div className="body">Loading…</div></div></div>;
+  if (isOutOfCredits(q.error)) return <OutOfCredits backHref={back} backLabel="Entities" />;
   if (q.error || !q.data) return <div className="stack"><Back href={back} label="Entities" /><InlineError error={q.error} onRetry={() => void q.refetch()} /></div>;
 
   const e = q.data;

@@ -31,7 +31,7 @@ router.post("/kyc-entries", requireAuth, async (req, res): Promise<void> => {
 });
 
 // ─── GET /kyc-entries/:id — fetch single KYC entity ───────────────────────────
-router.get("/kyc-entries/:id", requireAuth, requireKycEntryOwnership("kyc_entry.read", denyNotFound), requireCreditBalance("sylo.kyc_entry_view"), async (req, res): Promise<void> => {
+router.get("/kyc-entries/:id", requireAuth, requireKycEntryOwnership("kyc_entry.read", denyNotFound), requireCreditBalance("sylo.kyc_entry_view", { exemptRoles: ["admin", "operator"] }), async (req, res): Promise<void> => {
   const out = await getKycEntry(req.user!.userId, req.params.id);
   (out.status === 200 ? res : res.status(out.status)).json(out.body);
 });

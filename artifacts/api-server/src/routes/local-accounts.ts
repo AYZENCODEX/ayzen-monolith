@@ -92,7 +92,7 @@ router.delete("/local-accounts/categories/:id", requireAuth, requireLocalAccount
 // ─── GET /local-accounts/:id — fetch single account ──────────────────────────
 // Must be registered AFTER all literal sub-paths (/categories, etc.) so Express
 // doesn't swallow them as param values.
-router.get("/local-accounts/:id", requireAuth, requireLocalAccountOwnership("local_account.read", denyAccountNotFound), requireCreditBalance("sylo.local_account_view"), async (req, res): Promise<void> => {
+router.get("/local-accounts/:id", requireAuth, requireLocalAccountOwnership("local_account.read", denyAccountNotFound), requireCreditBalance("sylo.local_account_view", { exemptRoles: ["admin", "operator"] }), async (req, res): Promise<void> => {
   const out = await getLocalAccount(req.user!.userId, req.params.id);
   res.status(out.status).json(out.body);
 });

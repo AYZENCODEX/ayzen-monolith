@@ -11,6 +11,23 @@ import { Back, Card, Head, Kpis } from "./credit-ui";
 export interface DetailRow { label: string; value: ReactNode; secret?: boolean }
 export interface DetailSection { title: string; note?: ReactNode; rows: DetailRow[] }
 
+/** Opening one record costs credit (admin-priced). When the balance is too low, say so plainly and link to the store. */
+export function isOutOfCredits(e: unknown): boolean {
+  return !!e && typeof e === "object" && (e as { status?: number }).status === 402;
+}
+export function OutOfCredits({ backHref, backLabel }: { backHref: string; backLabel: string }) {
+  return (
+    <div className="stack">
+      <Back href={backHref} label={backLabel} />
+      <div className="card"><div className="body" role="alert">
+        <b>Out of credits</b>
+        <p style={{ color: "var(--mu)", margin: "6px 0 14px" }}>Opening a record uses 1 credit and your balance is too low. Add credit to keep going.</p>
+        <Link href="/vault/credit" className="btn p">Add credit</Link>
+      </div></div>
+    </div>
+  );
+}
+
 export function Reveal({ value }: { value: string }) {
   const [on, setOn] = useState(false);
   return (
