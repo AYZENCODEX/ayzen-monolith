@@ -489,7 +489,7 @@ function VaultEntityDetailContent() {
         badges={isEntityBanned ? <span className="pill bad">Banned</span> : <span className="pill ok">Active</span>}
         meta={<><span>{entry.entitySerial}</span>{totalWorth > 0 && <span style={{ color: "var(--brass)" }}>${totalWorth.toFixed(0)} total worth</span>}</>}
         primary={[
-          { label: "Edit", icon: Edit2, onClick: () => navigate(`${accountPath("entity", "management")}?editId=${entry.id}`) },
+          { label: "Edit", icon: Edit2, onClick: () => navigate(`/vault/account/entity/${entry.id}/edit`) },
           { label: "Access", icon: KeyRound, onClick: () => navigate(`/vault/entity/${entry.id}/access`) },
         ]}
         groups={[

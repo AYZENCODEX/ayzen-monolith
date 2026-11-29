@@ -95,9 +95,7 @@ function QuickView({ section, row, onClose, onEdit }: { section: AccountSection;
         <p style={{ margin: "12px 0 0", color: "var(--di)", fontSize: 12 }}>Passwords aren’t shown here — open the full page to reveal them.</p>
         <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
           <Link href={row.href} className="btn p">Open full page</Link>
-          {section === "entity"
-            ? <Link href={`/vault/entity/${row.id}/manage`} className="btn">Edit</Link>
-            : <button type="button" className="btn" onClick={onEdit}>Edit</button>}
+          <Link href={`/vault/account/${section}/${row.id}/edit`} className="btn">Edit</Link>
           <button type="button" className="btn g" onClick={onClose}>Close</button>
         </div>
       </div>
@@ -235,9 +233,7 @@ export function ManageList({ section }: { section: AccountSection }) {
           {open === r.id && (
             <div className="tool" style={{ borderBottom: 0, paddingTop: 0, flexWrap: "wrap" }}>
               <button type="button" className="btn sm" onClick={() => setQuick(r)}>Quick view</button>
-              {section === "entity"
-                ? <Link href={`/vault/entity/${r.id}/manage`} className="btn sm">Edit</Link>
-                : <button type="button" className="btn sm" onClick={() => setEditing(r.raw)}>Edit</button>}
+              <Link href={`/vault/account/${section}/${r.id}/edit`} className="btn sm">Edit</Link>
               <button type="button" className="btn sm" onClick={() => setShare({ items: shareTargets([r.id]), label: r.name })}>Share</button>
               {(cfg.status || section === "entity") && <button type="button" className="btn sm" onClick={() => void ban(r)}>{r.banned ? "Unban" : "Ban"}</button>}
               <button type="button" className="btn sm" onClick={() => (confirmDel === r.id ? void remove(r.id) : setConfirmDel(r.id))}>

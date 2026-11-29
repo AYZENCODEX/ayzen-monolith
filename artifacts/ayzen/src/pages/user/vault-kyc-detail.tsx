@@ -269,7 +269,7 @@ export default function VaultKycDetail() {
         badges={<><span className="pill">{entry.category}</span>{isBanned && <span className="pill bad">Banned</span>}<span className={`pill ${score >= 70 ? "ok" : "warn"}`}>{healthLbl} {score}%</span></>}
         meta={entry.platform ? <span>{entry.platform}</span> : undefined}
         primary={[
-          { label: "Edit", icon: Edit2, onClick: () => setEditOpen(true) },
+          { label: "Edit", icon: Edit2, onClick: () => navigate(`/vault/account/kyc/${entry.id}/edit`) },
           { label: "Access", icon: KeyRound, onClick: () => setAccessOpen(true) },
         ]}
         groups={[

@@ -111,6 +111,7 @@ const SyloCreditOrder   = lazy(() => import("@/pages/sylo/credit-order-detail"))
 const SyloCreditMethods = lazy(() => import("@/pages/sylo/credit-payment-methods"));
 const SyloCreditMethodNew = lazy(() => import("@/pages/sylo/credit-payment-method-new"));
 const SyloCreditUsage   = lazy(() => import("@/pages/sylo/credit-usage"));
+const SyloAccountEdit  = lazy(() => import("@/pages/sylo/account-new").then((m) => ({ default: m.SyloAccountEdit })));
 const SyloPlans         = lazy(() => import("@/pages/sylo/plans"));
 const PortalOverview    = lazy(() => import("@/pages/sylo-admin/portal").then((m) => ({ default: m.PortalOverview })));
 const PortalOrders      = lazy(() => import("@/pages/sylo-admin/portal").then((m) => ({ default: m.PortalOrders })));
@@ -341,6 +342,7 @@ export const USER_ROUTES: RouteConfig[] = [
   // Account sections: /vault/account/:section[/:view]
   // Create-as-a-page (must precede the :view route so "new" is not read as a view).
   { path: "/vault/account/:section/new",   component: SyloAccountNew },
+  { path: "/vault/account/:section/:id/edit", component: SyloAccountEdit },
   { path: "/vault/account/:section",       component: SyloAccount },
   { path: "/vault/account/:section/:view", component: SyloAccount },
   // Wallet Hub — rename/expansion of the old flat "Wallet" access item into

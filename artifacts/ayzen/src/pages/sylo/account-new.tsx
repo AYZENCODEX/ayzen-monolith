@@ -9,7 +9,7 @@
  */
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Redirect, useLocation, useParams } from "wouter";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import type { FieldDef } from "@/config/types";
@@ -211,6 +211,127 @@ function Fields({ fields, values, set }: { fields: FieldDef[]; values: Values; s
   return <>{out}</>;
 }
 
+
+/* ── Edit ────────────────────────────────────────────────────────────── */
+const dateOnly = (v: unknown) => (v ? String(v).slice(0, 10) : "");
+const listOf = (v: unknown): string[] => {
+  if (Array.isArray(v)) return v.map(String);
+  if (typeof v === "string" && v.trim().startsWith("[")) { try { const a = JSON.parse(v); if (Array.isArray(a)) return a.map(String); } catch { /* not JSON */ } }
+  return typeof v === "string" && v ? v.split(/[\n,]/).map((x) => x.trim()).filter(Boolean) : [];
+};
+/** Form values for a stored record: blanks, then every known key from the record (dates trimmed to YYYY-MM-DD). */
+function valuesFrom(fields: FieldDef[], rec: Values, base: Values = {}): Values {
+  const out: Values = { ...blank(fields), ...base };
+  for (const f of fields) {
+    const v = rec[f.key];
+    if (v === undefined || v === null) continue;
+    out[f.key] = f.type === "date" ? dateOnly(v) : f.type === "toggle" ? !!v : f.type === "number" ? String(v) : v;
+  }
+  return out;
+}
+
+const ENTITY_EDIT_SECTIONS: Section[] = [
+  { group: "Entity", fields: ENTITY_HEAD },
+  ...split("Account", pick(ENTITY_FIELDS, (f) => f.tab === "account" && ["main", "info", "recovery"].includes(f.subtab ?? ""))),
+  ...split("Twitter", platform("twitter")),
+  ...split("Discord", platform("discord")),
+  ...split("Telegram", platform("telegram")),
+  { group: "Wallet", fields: only(ENTITY_FIELDS, ["walletAddresses", "backupCodes"]) },
+];
+
+function editKind(key: AccountSection, id: string, rec: Values): Kind {
+  const base = KINDS[key];
+  const common = { ...base, eyebrow: base.eyebrow.replace("Add", "Edit"), cta: "Save changes", listHref: `${accountPath(key, "management")}` };
+  if (key === "entity") {
+    const fields = ENTITY_EDIT_SECTIONS.flatMap((x) => x.fields);
+    const initial = valuesFrom(fields, rec, { score: rec.score ?? 5 });
+    initial.tags = listOf(rec.tags).join(", ");
+    initial.walletAddresses = listOf(rec.walletAddresses).join("\n");
+    initial.backupCodes = listOf(rec.backupCodes).join("\n");
+    return {
+      ...common, title: "Edit entity", sub: "Change any platform. Only the fields you edit are saved.", sections: ENTITY_EDIT_SECTIONS, initial,
+      validate: KINDS.entity.validate,
+      submit: (v) => {
+        const payload: Values = { projectName: v.projectName.trim() };
+        for (const f of fields) {
+          if (["projectName", "score", "tags", "walletAddresses", "backupCodes"].includes(f.key)) continue;
+          if (v[f.key] === undefined) continue;
+          payload[f.key] = f.type === "number" ? (v[f.key] === "" ? undefined : Number(v[f.key])) : v[f.key];
+        }
+        const lines = (x: string) => String(x ?? "").split("\n").map((y) => y.trim()).filter(Boolean);
+        payload.walletAddresses = lines(v.walletAddresses);
+        payload.backupCodes = lines(v.backupCodes);
+        payload.tags = String(v.tags ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+        const sc = Number(v.score);
+        payload.score = Number.isFinite(sc) ? Math.max(0, Math.min(10, Math.round(sc))) : 5;
+        return customFetch(`/api/vault/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+      },
+      invalidate: ["/api/vault", "sylo"],
+    };
+  }
+  const fields = base.sections.flatMap((x) => x.fields);
+  if (key === "local") {
+    const initial = valuesFrom(fields, rec, { category: rec.category ?? "", followers: rec.followers ?? "", notes: rec.notes ?? "", score: rec.score ?? 5 });
+    initial.account_worth = rec.account_worth != null ? String(rec.account_worth) : "";
+    initial.buy_price = rec.buy_price != null ? String(rec.buy_price) : "";
+    return {
+      ...common, title: "Edit account", sub: "Update credentials, dates or value.", initial,
+      submit: (v) => customFetch(`/api/local-accounts/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          category: v.category, label: v.label || null, username: v.username || null, email: v.email || null,
+          password: v.password || null, recoveryEmail: v.recovery_email || null,
+          recoveryEmailPassword: v.recovery_email_password || null, backupCodes: v.backup_codes || null,
+          twofa: v.twofa || null, recoveryEmailTwofa: v.recovery_email_twofa || null, followers: v.followers || null,
+          accountWorth: Number(v.account_worth) || 0, buyPrice: Number(v.buy_price) || 0,
+          accountCreateDate: v.account_create_date || null, accountBuyDate: v.account_buy_date || null,
+          accountLastLoginDate: v.account_last_login_date || null, notes: v.notes || null,
+          score: Math.max(0, Math.min(10, Math.round(Number(v.score) || 5))),
+        }),
+      }),
+      invalidate: ["/api/local-accounts", "sylo"],
+    };
+  }
+  if (key === "kyc") {
+    return {
+      ...common, title: "Edit KYC entry", sub: "Update account details or seller.", initial: valuesFrom(fields, rec, { category: rec.category ?? "", dataEntityId: rec.dataEntityId ?? null, paid: !!rec.paid }),
+      submit: (v) => customFetch(`/api/kyc-entries/${id}`, { method: "PUT", body: JSON.stringify(v) }),
+      invalidate: ["/api/kyc-entries", "sylo"],
+    };
+  }
+  const initial = valuesFrom(fields, rec, { category: rec.category ?? "" });
+  initial.tags = listOf(rec.tags).join(", ");
+  return {
+    ...common, title: "Edit game account", sub: "Update account, email or info.", initial,
+    submit: (v) => customFetch(`/api/game-entries/${id}`, {
+      method: "PUT", body: JSON.stringify({ ...v, tags: String(v.tags ?? "").split(",").map((x) => x.trim()).filter(Boolean) }),
+    }),
+    invalidate: ["/api/game-entries", "sylo"],
+  };
+}
+
+const ONE: Record<AccountSection, (id: string) => string> = {
+  entity: (id) => `/api/vault/${id}`, local: (id) => `/api/local-accounts/${id}`,
+  kyc: (id) => `/api/kyc-entries/${id}`, game: (id) => `/api/game-entries/${id}`,
+};
+
+/** /vault/account/:section/:id/edit — the same grouped form as Add, filled from the saved record. */
+export function SyloAccountEdit() {
+  const params = useParams<{ section?: string; id?: string }>();
+  const section = isAccountSection(params.section) ? params.section : undefined;
+  const id = params.id ?? "";
+  const q = useQuery({
+    queryKey: ["sylo", "edit", section, id], enabled: !!section && /^\d+$/.test(id), staleTime: 0, gcTime: 0,
+    queryFn: () => customFetch<Values>(ONE[section!](id)),
+  });
+  if (!section || !/^\d+$/.test(id)) return <Redirect to="/vault" />;
+  const back = accountPath(section, "management");
+  if (q.isPending) return <div className="stack" role="status"><Link href={back} className="back">‹ Back</Link><div className="card"><div className="body">Loading…</div></div></div>;
+  if (q.error || !q.data) return <div className="stack"><Link href={back} className="back">‹ Back</Link><div className="note" role="alert"><b>Couldn’t load this record.</b></div></div>;
+  const rec = (q.data as Values).entry ?? q.data;
+  return <Form key={id} kindKey={section} kindObj={editKind(section, id, rec)} />;
+}
+
 export default function SyloAccountNew({ kindOverride }: { kindOverride?: "kyc-data" }) {
   const params = useParams<{ section?: string }>();
   const kindKey = kindOverride ?? (isAccountSection(params.section) ? params.section : undefined);
@@ -218,8 +339,8 @@ export default function SyloAccountNew({ kindOverride }: { kindOverride?: "kyc-d
   return <Form kindKey={kindKey} />;
 }
 
-function Form({ kindKey }: { kindKey: AccountSection | "kyc-data" }) {
-  const kind = KINDS[kindKey];
+function Form({ kindKey, kindObj }: { kindKey: AccountSection | "kyc-data"; kindObj?: Kind }) {
+  const kind = kindObj ?? KINDS[kindKey];
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -257,7 +378,7 @@ function Form({ kindKey }: { kindKey: AccountSection | "kyc-data" }) {
     try {
       await kind.submit(values, idem.current);
       await Promise.all(kind.invalidate.map((k) => qc.invalidateQueries({ queryKey: [k] })));
-      toast({ title: "Saved to vault" });
+      toast({ title: kindObj ? "Changes saved" : "Saved to vault" });
       navigate(kind.listHref);
     } catch {
       setError("Couldn’t save. Nothing was changed. Check the fields and try again.");

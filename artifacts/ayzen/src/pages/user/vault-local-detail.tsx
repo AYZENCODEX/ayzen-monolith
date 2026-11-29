@@ -355,7 +355,7 @@ function VaultLocalDetailContent() {
         badges={<><span className="pill">{account.category}</span><HealthScoreBadge checks={LOCAL_ACCOUNT_HEALTH_CHECKS} entry={account} /></>}
         meta={<>{age !== "—" && <span>{age} old</span>}{account.account_worth > 0 && <span style={{ color: "var(--ok)" }}>${account.account_worth.toFixed(2)} worth</span>}</>}
         primary={[
-          { label: "Edit", icon: Edit3, onClick: openEdit },
+          { label: "Edit", icon: Edit3, onClick: () => navigate(`/vault/account/local/${account.id}/edit`) },
           { label: "Access", icon: KeyRound, onClick: () => navigate(`/vault/local/${account.id}/access`) },
         ]}
         groups={[
