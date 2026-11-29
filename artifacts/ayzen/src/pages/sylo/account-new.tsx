@@ -21,10 +21,12 @@ import { KYC_DATA_FIELDS } from "@/config/fields/kyc-data-create";
 import { KYC_CATEGORIES } from "@/config/vault-kyc";
 import { GAME_CATEGORIES } from "@/config/vault-game";
 import { LOCAL_ACCOUNT_DEFAULT_CATEGORIES, getLocalAccountPlatformMeta } from "@/config/vault-local";
+import { useAuth } from "@/hooks/use-auth";
+import { ImapSmtpForm, type EmailAccount } from "@/components/mail/imap-smtp-form";
 import { accountPath, isAccountSection, type AccountSection } from "@/lib/sylo-routes";
 
 type Values = Record<string, any>;
-interface Section { group: string; sub?: string; title?: string; note?: string; fields: FieldDef[]; chips?: { key: string; options: string[]; required?: boolean } }
+interface Section { mail?: boolean; group: string; sub?: string; title?: string; note?: string; fields: FieldDef[]; chips?: { key: string; options: string[]; required?: boolean } }
 interface Kind {
   eyebrow: string; title: string; sub: string; cta: string; listLabel: string; listHref: string; tone: string;
   sections: Section[]; initial: Values;
@@ -55,6 +57,7 @@ const ENTITY_SECTIONS: Section[] = [
   { group: "Entity", fields: ENTITY_HEAD },
   { group: "Email", sub: "Main", fields: only(ENTITY_FIELDS, ["email", "emailPassword", "email2fa", "emailBackupCode"]) },
   { group: "Email", sub: "Recovery", fields: only(ENTITY_FIELDS, ["emailRecovery", "emailRecoveryPassword", "recovery2fa", "recoveryBackupCode"]) },
+  { group: "Email", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
   ...split("Twitter", platform("twitter")),
   ...split("Discord", platform("discord")),
   ...split("Telegram", platform("telegram")),
@@ -104,6 +107,7 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
       { group: "Platform", fields: [{ key: "followers", label: "Metric", type: "text", placeholder: "e.g. 1200" }], chips: { key: "category", options: LOCAL_ACCOUNT_DEFAULT_CATEGORIES.map((c) => c.name), required: true } },
       { group: "Account", sub: "Main", fields: only(LOCAL_ACCOUNT_FIELDS, ["username", "password", "email", "twofa"]) },
       { group: "Account", sub: "Info", fields: only(LOCAL_ACCOUNT_FIELDS, ["label", "account_create_date", "account_buy_date", "account_last_login_date"]) },
+      { group: "Account", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
       { group: "Account", sub: "Recovery", note: "optional", fields: only(LOCAL_ACCOUNT_FIELDS, ["recovery_email", "recovery_email_password", "recovery_email_twofa", "backup_codes"]) },
       { group: "Value", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "value") },
     ],
@@ -130,6 +134,7 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
     sections: [
       { group: "Exchange", fields: [], chips: { key: "category", options: KYC_CATEGORIES.map((c) => c.name), required: true } },
       ...split("Account", kycOf("account", "main").concat(kycOf("account", "info"), kycOf("account", "recovery"))),
+      { group: "Account", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
       { group: "Seller", fields: kycOf("kyc", "seller") },
     ],
     initial: { category: "", ...blank(KYC_FIELDS), dataEntityId: null, paid: false },
@@ -143,7 +148,8 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
     sections: [
       { group: "Platform", fields: [], chips: { key: "category", options: GAME_CATEGORIES.map((c) => c.name), required: true } },
       { group: "Account", fields: pick(GAME_FIELDS, (f) => f.tab === "account") },
-      { group: "Email", fields: pick(GAME_FIELDS, (f) => f.tab === "email") },
+      { group: "Email", sub: "Details", fields: pick(GAME_FIELDS, (f) => f.tab === "email") },
+      { group: "Email", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
       { group: "Info", fields: pick(GAME_FIELDS, (f) => f.tab === "info" && f.key !== "tags").concat({ key: "tags", label: "Tags (comma separated)", type: "text", placeholder: "inventory, prime" }) },
     ],
     initial: { category: "", ...blank(GAME_FIELDS), tags: "" },
@@ -193,6 +199,22 @@ function Field({ f, value, onChange, error }: { f: FieldDef; value: any; onChang
   );
 }
 
+/** IMAP / SMTP for the record's email address. Saves straight to /api/email-accounts, the same path as Mail Hub. */
+function MailServer({ email }: { email: string }) {
+  const { token } = useAuth() as any;
+  const addr = String(email ?? "").trim();
+  const q = useQuery({ queryKey: ["sylo", "email-accounts"], queryFn: () => customFetch<EmailAccount[]>("/api/email-accounts"), enabled: !!addr });
+  if (!addr) return <p className="hint" style={{ margin: 0 }}>Add the account’s email in the Main tab first, then set its IMAP / SMTP here.</p>;
+  if (q.isPending) return <div role="status">Loading…</div>;
+  const existing = (q.data ?? []).find((a) => a.emailAddress.toLowerCase() === addr.toLowerCase()) ?? null;
+  return (
+    <>
+      <p className="hint" style={{ margin: "0 0 12px" }}>Mail server for <b>{addr}</b>. {existing ? "Already configured. Edit below." : "Not configured yet."} Saved right away, no need to press Save changes.</p>
+      <ImapSmtpForm emailAddress={addr} existingAccount={existing} token={token} onSaved={() => void q.refetch()} onDeleted={() => void q.refetch()} />
+    </>
+  );
+}
+
 function Fields({ fields, values, set }: { fields: FieldDef[]; values: Values; set: (k: string, v: any) => void }) {
   const out: ReactNode[] = [];
   for (let i = 0; i < fields.length; i++) {
@@ -233,6 +255,7 @@ function valuesFrom(fields: FieldDef[], rec: Values, base: Values = {}): Values 
 const ENTITY_EDIT_SECTIONS: Section[] = [
   { group: "Entity", fields: ENTITY_HEAD },
   ...split("Account", pick(ENTITY_FIELDS, (f) => f.tab === "account" && ["main", "info", "recovery"].includes(f.subtab ?? ""))),
+  { group: "Account", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
   ...split("Twitter", platform("twitter")),
   ...split("Discord", platform("discord")),
   ...split("Telegram", platform("telegram")),
@@ -437,7 +460,7 @@ function Form({ kindKey, kindObj }: { kindKey: AccountSection | "kyc-data"; kind
                 ))}
               </div>
             )}
-            <Fields fields={cur.fields} values={values} set={set} />
+            {cur.mail ? <MailServer email={values.email} /> : <Fields fields={cur.fields} values={values} set={set} />}
             {cur.group === "Platform" && kindKey === "local" && values.category && (
               <div className="hint" style={{ marginTop: -6 }}>{getLocalAccountPlatformMeta(values.category).tips.join(" · ")}</div>
             )}
