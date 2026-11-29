@@ -20,6 +20,7 @@ import { KycDialog } from "@/components/kyc-entries";
 import { TOTPCard } from "@/components/vault/totp-card";
 import { useModuleAwareNavigate } from "@/components/module-link";
 import { accountPath } from "@/lib/sylo-routes";
+import { ManageHeader, ManageTabs } from "@/components/sylo/manage-ui";
 
 // Access dialog tabs — same 2FA/Mail/Backup split as vault-entity-access.tsx,
 // scoped to this KYC entity's own fields only. Mail is deliberately just the
@@ -262,70 +263,24 @@ export default function VaultKycDetail() {
 
   return (
     <div className="space-y-5 page-enter max-w-2xl mx-auto">
-      {/* Header */}
-      <div>
-        <Button variant="ghost" size="sm" onClick={() => navigate(accountPath("kyc", "management"))} className="font-mono text-xs gap-1.5 mb-3 -ml-2">
-          <ChevronLeft className="w-3.5 h-3.5" /> Back to Vault
-        </Button>
+      <ManageHeader
+        backHref={accountPath("kyc", "management")} backLabel="KYC entries" icon={ShieldCheck}
+        eyebrow="KYC · Manage" title={displayName}
+        badges={<><span className="pill">{entry.category}</span>{isBanned && <span className="pill bad">Banned</span>}<span className={`pill ${score >= 70 ? "ok" : "warn"}`}>{healthLbl} {score}%</span></>}
+        meta={entry.platform ? <span>{entry.platform}</span> : undefined}
+        primary={[
+          { label: "Edit", icon: Edit2, onClick: () => setEditOpen(true) },
+          { label: "Access", icon: KeyRound, onClick: () => setAccessOpen(true) },
+        ]}
+        groups={[
+          { title: "Danger", items: [
+            { label: isBanned ? "Unban" : "Ban", icon: isBanned ? ShieldOff : Ban, tone: isBanned ? "ok" : "danger", loading: banPending, onClick: handleToggleBan },
+            { label: "Delete entry", hint: "Asks to confirm first", icon: Trash2, tone: "danger", onClick: () => setConfirmDelete(true) },
+          ] },
+        ]}
+      />
 
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center flex-shrink-0">
-              <ShieldCheck className="w-5 h-5 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold font-mono tracking-tighter truncate">{displayName}</h1>
-              <div className="flex items-center gap-2 mt-1 flex-wrap">
-                <Badge variant="outline" className="font-mono text-[9px] px-1.5">{entry.category}</Badge>
-                {entry.platform && <span className="font-mono text-[10px] text-muted-foreground/50">{entry.platform}</span>}
-                {isBanned && <Badge variant="outline" className="font-mono text-[9px] px-1.5 border-red-400/30 text-red-400 bg-red-400/5">Banned</Badge>}
-                <Badge variant="outline" className={cn("font-mono text-[9px] px-1.5 border", badgeColor)}>{healthLbl} {score}%</Badge>
-              </div>
-            </div>
-          </div>
-          {/* Action buttons */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Button variant="outline" size="sm" onClick={() => setAccessOpen(true)} className="font-mono text-xs gap-1.5">
-              <KeyRound className="w-3.5 h-3.5" /> Access
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} className="font-mono text-xs gap-1.5">
-              <Edit2 className="w-3.5 h-3.5" /> Edit
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleToggleBan}
-              disabled={banPending}
-              className={cn("font-mono text-xs gap-1.5", isBanned
-                ? "text-emerald-400 border-emerald-400/30 hover:bg-emerald-400/10"
-                : "text-red-400 border-red-400/30 hover:bg-red-400/10"
-              )}
-            >
-              {banPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : isBanned ? <ShieldOff className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
-              {isBanned ? "Unban" : "Ban"}
-            </Button>
-            <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)} className="font-mono text-xs gap-1.5">
-              <Trash2 className="w-3.5 h-3.5" /> Delete
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Tab bar */}
-      <div className="flex gap-1 p-1 bg-muted/20 rounded-lg overflow-x-auto">
-        {TABS.map(t => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              "flex-1 py-1.5 rounded-md font-mono text-[10px] uppercase tracking-wider transition-all flex-shrink-0 min-w-fit px-2",
-              tab === t.id ? "bg-card text-primary shadow-sm font-bold" : "text-muted-foreground/50 hover:text-muted-foreground"
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <ManageTabs tabs={TABS.map((t) => ({ id: t.id, label: t.label }))} value={tab} onChange={setTab} />
 
       {/* Overview Tab — Health + Risk */}
       {tab === "overview" && (

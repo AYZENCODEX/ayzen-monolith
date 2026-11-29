@@ -29,6 +29,7 @@ import { LOCAL_ACCOUNT_HEALTH_CHECKS } from "@/config/columns/entity-view";
 import { ImapSmtpForm, type EmailAccount } from "@/components/mail/imap-smtp-form";
 import { useModuleAwareNavigate } from "@/components/module-link";
 import { accountPath } from "@/lib/sylo-routes";
+import { ManageHeader, ManageTabs } from "@/components/sylo/manage-ui";
 
 const MAIL_BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
@@ -348,65 +349,30 @@ function VaultLocalDetailContent() {
 
   return (
     <div className="space-y-5 page-enter max-w-2xl mx-auto">
-      {/* Header */}
-      <div>
-        <Button variant="ghost" size="sm" onClick={() => navigate(accountPath("local", "management"))} className="font-mono text-xs gap-1.5 mb-3 -ml-2">
-          <ChevronLeft className="w-3.5 h-3.5" /> Back to Vault
-        </Button>
+      <ManageHeader
+        backHref={accountPath("local", "management")} backLabel="Local accounts" icon={Shield}
+        eyebrow="Local · Manage" title={displayName}
+        badges={<><span className="pill">{account.category}</span><HealthScoreBadge checks={LOCAL_ACCOUNT_HEALTH_CHECKS} entry={account} /></>}
+        meta={<>{age !== "—" && <span>{age} old</span>}{account.account_worth > 0 && <span style={{ color: "var(--ok)" }}>${account.account_worth.toFixed(2)} worth</span>}</>}
+        primary={[
+          { label: "Edit", icon: Edit3, onClick: openEdit },
+          { label: "Access", icon: KeyRound, onClick: () => navigate(`/vault/local/${account.id}/access`) },
+        ]}
+        groups={[
+          { title: "Record", items: [
+            { label: "Add value", hint: "Log a worth / buy value entry", icon: TrendingUp, onClick: () => setValueDialogOpen(true) },
+            { label: "Receipt", hint: "Link or create a receipt", icon: Sparkles, onClick: () => setReceiptDialogOpen(true) },
+          ] },
+          { title: "Settings", items: [
+            { label: "Email settings", hint: "IMAP / SMTP for this account", icon: Settings2, onClick: () => setEmailSettingsOpen(true) },
+          ] },
+          { title: "Danger", items: [
+            { label: "Delete account", hint: "Asks to confirm first", icon: Trash2, tone: "danger", onClick: () => setConfirmDelete(true) },
+          ] },
+        ]}
+      />
 
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center flex-shrink-0">
-              <Shield className="w-5 h-5 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold font-mono tracking-tighter">{displayName}</h1>
-              <div className="flex items-center gap-2 mt-1">
-                <Badge variant="outline" className="font-mono text-[9px] px-1.5">{account.category}</Badge>
-                <HealthScoreBadge checks={LOCAL_ACCOUNT_HEALTH_CHECKS} entry={account} />
-                {age !== "—" && <span className="font-mono text-[10px] text-muted-foreground/50">{age} old</span>}
-                {account.account_worth > 0 && (
-                  <span className="font-mono text-[10px] font-bold text-emerald-400">${account.account_worth.toFixed(2)} worth</span>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <ValueEntryButton onClick={() => setValueDialogOpen(true)} />
-            <Button variant="outline" size="sm" onClick={() => setReceiptDialogOpen(true)} className="font-mono text-xs gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> Receipt
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate(`/vault/local/${account.id}/access`)} className="font-mono text-xs gap-1.5">
-              <KeyRound className="w-3.5 h-3.5" /> Access
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setEmailSettingsOpen(true)} className="font-mono text-xs gap-1.5">
-              <Settings2 className="w-3.5 h-3.5" /> Email Settings
-            </Button>
-            <Button variant="outline" size="sm" onClick={openEdit} className="font-mono text-xs gap-1.5">
-              <Edit3 className="w-3.5 h-3.5" /> Edit
-            </Button>
-            <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)} className="font-mono text-xs gap-1.5">
-              <Trash2 className="w-3.5 h-3.5" /> Delete
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Tab bar */}
-      <div className="flex gap-1 p-1 bg-muted/20 rounded-lg">
-        {TABS.map(t => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              "flex-1 py-1.5 rounded-md font-mono text-[10px] uppercase tracking-wider transition-all",
-              tab === t.id ? "bg-card text-primary shadow-sm font-bold" : "text-muted-foreground/50 hover:text-muted-foreground"
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <ManageTabs tabs={TABS} value={tab} onChange={setTab} />
 
       {/* Credentials Tab */}
       {tab === "credentials" && (
