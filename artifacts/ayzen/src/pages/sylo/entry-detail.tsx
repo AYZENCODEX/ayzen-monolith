@@ -5,8 +5,10 @@
  * The legacy page with mail / 2FA / edit tooling stays at …/manage.
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "wouter";
-import { Back, Card, Head, Kpis } from "./credit-ui";
+import { Link, useLocation } from "wouter";
+import { Back, Card, Kpis } from "./credit-ui";
+import { ManageHeader } from "@/components/sylo/manage-ui";
+import { Pencil, Wrench, Trash2 } from "lucide-react";
 import { generateTOTP } from "@/lib/totp";
 
 export interface DetailRow { label: string; value: ReactNode; secret?: boolean; totp?: boolean }
@@ -98,12 +100,13 @@ export function Reveal({ value }: { value: string }) {
 
 export function EntryDetail(props: {
   backHref: string; backLabel: string; eyebrow: string; title: string; sub?: string;
-  badge?: ReactNode; manageHref: string; manageLabel?: string; kpis: [string, ReactNode, ReactNode?][];
+  badge?: ReactNode; manageHref: string; editHref?: string; manageLabel?: string; kpis: [string, ReactNode, ReactNode?][];
   sections: DetailSection[]; extra?: ReactNode; extraLabel?: string; quick?: DetailRow[];
   onDelete: () => void; deleting: boolean; deleteError?: string | null; tone?: string;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [tab, setTab] = useState("Quick");
+  const [, go] = useLocation();
   const sections = props.sections.map((s) => ({ ...s, rows: s.rows.filter(has) })).filter((s) => s.rows.length);
   const groups = Array.from(new Set(sections.map((s) => s.group ?? "Details")));
   const all = sections.flatMap((s) => s.rows);
@@ -112,9 +115,15 @@ export function EntryDetail(props: {
   const cur = tabs.includes(tab) ? tab : "Quick";
   return (
     <div className={`stack ${props.tone ?? "t-patina"}`}>
-      <Back href={props.backHref} label={props.backLabel} />
-      <Head eyebrow={props.eyebrow} title={props.title} sub={props.sub}
-        acts={<>{props.badge}<Link href={props.manageHref} className="btn p">{props.manageLabel ?? "Edit & mail / 2FA"}</Link></>} />
+      <ManageHeader
+        backHref={props.backHref} backLabel={props.backLabel} eyebrow={props.eyebrow} title={props.title}
+        badges={props.badge} meta={props.sub ? <span>{props.sub}</span> : undefined}
+        primary={[
+          ...(props.editHref ? [{ label: "Edit", icon: Pencil, onClick: () => { go(props.editHref!); } }] : []),
+          { label: props.manageLabel ?? "Manage", icon: Wrench, onClick: () => { go(props.manageHref); } },
+        ]}
+        groups={[{ title: "Danger", items: [{ label: "Delete…", hint: "Opens the Manage tab to confirm", icon: Trash2, tone: "danger", onClick: () => { setTab("Manage"); setConfirm(true); } }] }]}
+      />
 
       <div className="gtabs" role="tablist" aria-label="Record sections">
         {tabs.map((t) => (
@@ -125,7 +134,16 @@ export function EntryDetail(props: {
       {cur === "Quick" && (
         <>
           <Kpis items={props.kpis} />
-          {quick.length > 0 && <Card title="At a glance" note="quick view" flush>{quick.map((r) => <RowView key={r.label} r={r} />)}</Card>}
+          {quick.some(isTotp) && (
+            <section className="card mb"><header><h3>Live 2FA</h3><span>refreshes every 30s</span></header>
+              <div className="body codes">
+                {quick.filter(isTotp).map((r) => (
+                  <div className="codecard" key={r.label}><span className="dl">{r.label}</span><Totp secret={String(r.value)} /></div>
+                ))}
+              </div>
+            </section>
+          )}
+          {quick.some((r) => !isTotp(r)) && <Card title="At a glance" note="quick view" flush>{quick.filter((r) => !isTotp(r)).map((r) => <RowView key={r.label} r={r} />)}</Card>}
           {quick.length === 0 && <Card title="At a glance"><span style={{ color: "var(--mu)" }}>Nothing filled in yet. Use Edit to add details.</span></Card>}
         </>
       )}

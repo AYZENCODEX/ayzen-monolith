@@ -344,3 +344,8 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
   .sx.col .rail:not(.drawer) .nav a.on::before{left:-8px}
 }
 @media(max-width:900px){.sx .railtog{display:none}}
+/* live 2FA cards on detail pages */
+.sx .codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.sx .codecard{border:1px solid var(--line2);border-radius:10px;padding:12px 14px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.sx .codecard .dl{color:var(--di);font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+@media(max-width:600px){.sx .codes{grid-template-columns:1fr}}

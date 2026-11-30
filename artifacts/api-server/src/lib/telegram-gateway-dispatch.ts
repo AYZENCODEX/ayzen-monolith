@@ -22,7 +22,9 @@ export interface GatewayDispatcherDeps {
   links: TelegramLinkService;
   adapters: Readonly<Record<string, TelegramCommandAdapter>>;
   /** Sends a plain-text message to a chat; resolves false when delivery failed. */
-  sendReply: (botKey: string, chatId: string, text: string, replyMarkup?: unknown) => Promise<boolean>;
+  sendReply: (botKey: string, chatId: string, text: string, extra?: { reply_markup?: unknown; parse_mode?: string; edit_message_id?: number }) => Promise<boolean>;
+  /** Optional: acknowledge an inline-button press so Telegram stops its loading spinner. */
+  ack?: (botKey: string, callbackQueryId: string) => Promise<void>;
   getFailures: () => Promise<unknown[]>;
   adminOwnerId: () => string | undefined;
 }
@@ -114,7 +116,14 @@ export function createGatewayDispatcher(deps: GatewayDispatcherDeps) {
 
       await deps.mark(envelope, "processing");
       try {
-        const message = normalizeTelegramMessage({ botKey, updateId: envelope.updateId, payload });
+        // An inline-button press arrives as callback_query. Treat its data as if the user had typed it, and
+        // remember which message to edit in place so lists and cards update instead of piling up.
+        const cq = (payload as { callback_query?: { id?: string; data?: unknown; from?: unknown; message?: { message_id?: number; chat?: unknown } } }).callback_query;
+        const isCallback = !!cq && typeof cq.data === "string" && !!cq.message?.chat;
+        const effective = isCallback ? { ...(payload as object), message: { ...cq!.message, from: cq!.from, text: cq!.data } } : payload;
+        if (isCallback && cq!.id) void deps.ack?.(botKey, cq!.id);
+        const editMessageId = isCallback ? cq!.message?.message_id : undefined;
+        const message = normalizeTelegramMessage({ botKey, updateId: envelope.updateId, payload: effective });
         const text = message?.text ?? "";
         const [rawCommand, ...args] = text.trim().split(/\s+/);
         // "/start@MyBot" is how Telegram addresses a bot in groups.
@@ -150,8 +159,11 @@ export function createGatewayDispatcher(deps: GatewayDispatcherDeps) {
 
         let replied = false;
         const replyText = friendlyReply(descriptor.displayName, result, command);
-        const markup = result.body.replyMarkup;
-        if (replyText && chatId) replied = markup ? await deps.sendReply(botKey, chatId, replyText, markup) : await deps.sendReply(botKey, chatId, replyText);
+        const extra: { reply_markup?: unknown; parse_mode?: string; edit_message_id?: number } = {};
+        if (result.body.replyMarkup) extra.reply_markup = result.body.replyMarkup;
+        if (typeof result.body.parseMode === "string") extra.parse_mode = result.body.parseMode;
+        if (editMessageId && result.body.edit !== false) extra.edit_message_id = editMessageId;
+        if (replyText && chatId) replied = Object.keys(extra).length ? await deps.sendReply(botKey, chatId, replyText, extra) : await deps.sendReply(botKey, chatId, replyText);
         // Telegram retries non-2xx webhook deliveries; once the user has been told, acknowledge.
         return replied && result.status >= 400 && result.status < 500 ? { status: 200, body: result.body } : result;
       } catch (error) {

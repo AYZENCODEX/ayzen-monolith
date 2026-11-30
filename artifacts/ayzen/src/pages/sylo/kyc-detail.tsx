@@ -35,7 +35,7 @@ export default function SyloKycDetail() {
       tone="t-copper" backHref={back} backLabel="KYC entries" eyebrow={`KYC · ${k.category}`}
       title={k.name || k.username || k.email || `Entry #${k.id}`}
       sub={[k.platform, k.location].filter(Boolean).join(" · ") || undefined}
-      manageHref={`/vault/kyc/${k.id}/manage`}
+      manageHref={`/vault/kyc/${k.id}/manage`} editHref={`/vault/account/kyc/${k.id}/edit`}
       kpis={[
         ["Worth", money(k.account_worth) ?? "—", roi(k.account_worth, buy) ? `ROI ${roi(k.account_worth, buy)}` : undefined],
         ["Buy price", money(buy) ?? "—"],

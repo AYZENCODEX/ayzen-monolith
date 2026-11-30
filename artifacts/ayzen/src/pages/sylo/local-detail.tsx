@@ -43,7 +43,7 @@ export default function SyloLocalDetail() {
       backHref={back} backLabel="Local accounts" eyebrow={`Local · ${a.category}`} title={name}
       sub={[a.username && `@${a.username}`, a.score !== null && a.score !== undefined ? `Score ${a.score}` : null].filter(Boolean).join(" · ") || undefined}
       badge={a.twofa ? <span className="pill ok">2FA set</span> : <span className="pill warn">No 2FA</span>}
-      manageHref={`/vault/local/${a.id}/manage`}
+      manageHref={`/vault/local/${a.id}/manage`} editHref={`/vault/account/local/${a.id}/edit`}
       kpis={[
         ["Worth", money(a.account_worth) ?? "—", roi(a.account_worth, a.buy_price) ? `ROI ${roi(a.account_worth, a.buy_price)}` : undefined],
         ["Buy price", money(a.buy_price) ?? "—"],

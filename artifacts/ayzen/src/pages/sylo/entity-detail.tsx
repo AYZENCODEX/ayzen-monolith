@@ -63,7 +63,7 @@ export default function SyloEntityDetail() {
       tone="t-brass" backHref={back} backLabel="Entities" eyebrow={`Entity${e.entitySerial ? ` · ${e.entitySerial}` : ""}`}
       title={e.projectName} sub={e.email ?? undefined}
       badge={flagged ? <span className="pill warn">{e.status}</span> : <span className="pill ok">Active</span>}
-      manageHref={`/vault/entity/${e.id}/manage`}
+      manageHref={`/vault/entity/${e.id}/manage`} editHref={`/vault/account/entity/${e.id}/edit`}
       kpis={[
         ["Wallets", String(wallets.length)], ["Backup codes", String(codes.length)],
         ["Added", day(e.createdAt) ?? "—"], ["Updated", day(e.updatedAt) ?? "—"],
