@@ -34,7 +34,7 @@ export default function SyloGameDetail() {
     <EntryDetail
       tone="t-slate" backHref={back} backLabel="Game accounts" eyebrow={`Game · ${e.category}`}
       title={e.username || `Entry #${e.id}`} sub={[e.rank, e.level && `Lv ${e.level}`].filter(Boolean).join(" · ") || undefined}
-      manageHref={back} manageLabel="Edit from list"
+      manageHref={back} manageLabel="All games" editHref={`/vault/account/game/${e.id}/edit`}
       kpis={[["Rank", e.rank ?? "—"], ["Level", e.level ?? "—"], ["Account age", e.account_age ?? "—"], ["Added", day(e.created_at) ?? "—"]]}
       sections={[
         { title: "Account", rows: [
