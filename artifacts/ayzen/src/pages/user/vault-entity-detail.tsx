@@ -36,6 +36,7 @@ import { ReceiptLinkDialog } from "@/components/receipt-link-dialog";
 import { vaultEntityReceiptApi } from "@/lib/receipt-api";
 import { useModuleAwareNavigate } from "@/components/module-link";
 import { accountPath } from "@/lib/sylo-routes";
+import { ManageHeader, ManageTabs } from "@/components/sylo/manage-ui";
 
 type EntryAny = any;
 
@@ -482,82 +483,35 @@ function VaultEntityDetailContent() {
 
   return (
     <div className="space-y-5 page-enter max-w-3xl mx-auto">
-      {/* Back + header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <Button variant="ghost" size="sm" onClick={() => navigate(accountPath("entity", "management"))} className="font-mono text-xs gap-1.5 mb-3 -ml-2">
-            <ChevronLeft className="w-3.5 h-3.5" /> Back to Vault
-          </Button>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center flex-shrink-0">
-              <Shield className="w-5 h-5 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold font-mono tracking-tighter">{entry.projectName}</h1>
-              <div className="flex items-center gap-2 mt-1">
-                {isEntityBanned && (
-                  <Badge variant="outline" className="font-mono text-[9px] uppercase tracking-wider px-1.5 text-red-400 border-red-400/30 bg-red-400/5 flex items-center gap-1">
-                    <Ban className="w-2.5 h-2.5" /> Banned
-                  </Badge>
-                )}
-                <span className="font-mono text-[10px] text-muted-foreground/50">{entry.entitySerial}</span>
-                {totalWorth > 0 && (
-                  <span className="font-mono text-[10px] font-bold text-amber-400">${totalWorth.toFixed(0)} total worth</span>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 flex-wrap mt-2 sm:mt-8">
-          <ValueEntryButton onClick={() => openValueDialog(undefined)} />
-          <FollowerEntryButton onClick={() => openFollowerDialog(undefined)} />
-          <Button variant="outline" size="sm" onClick={() => navigate(`/vault/entity/${entry.id}/access`)} className="font-mono text-xs gap-1.5">
-            <KeyRound className="w-3.5 h-3.5" /> Access
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setEmailSettingsOpen(true)} className="font-mono text-xs gap-1.5">
-            <Settings2 className="w-3.5 h-3.5" /> Email
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setReceiptDialogOpen(true)} className="font-mono text-xs gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" /> Receipt
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => navigate(`${accountPath("entity", "management")}?editId=${entry.id}`)} className="font-mono text-xs gap-1.5">
-            <Edit2 className="w-3.5 h-3.5" /> Edit
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleToggleEntityBan}
-            disabled={banPending}
-            className={cn("font-mono text-xs gap-1.5", isEntityBanned ? "text-emerald-400 border-emerald-400/30 hover:bg-emerald-400/10" : "text-red-400 border-red-400/30 hover:bg-red-400/10")}
-          >
-            {banPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : isEntityBanned ? <ShieldOff className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
-            {isEntityBanned ? "Unban" : "Ban"}
-          </Button>
-          <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)} className="font-mono text-xs gap-1.5">
-            <Trash2 className="w-3.5 h-3.5" /> Delete
-          </Button>
-        </div>
-      </div>
+      <ManageHeader
+        backHref={accountPath("entity", "management")} backLabel="Entities" icon={Shield}
+        eyebrow="Entity · Manage" title={entry.projectName}
+        badges={isEntityBanned ? <span className="pill bad">Banned</span> : <span className="pill ok">Active</span>}
+        meta={<><span>{entry.entitySerial}</span>{totalWorth > 0 && <span style={{ color: "var(--brass)" }}>${totalWorth.toFixed(0)} total worth</span>}</>}
+        primary={[
+          { label: "Edit", icon: Edit2, onClick: () => navigate(`/vault/account/entity/${entry.id}/edit`) },
+          { label: "Access", icon: KeyRound, onClick: () => navigate(`/vault/entity/${entry.id}/access`) },
+        ]}
+        groups={[
+          { title: "Record", items: [
+            { label: "Add value", hint: "Log a worth / buy value entry", icon: TrendingUp, onClick: () => openValueDialog(undefined) },
+            { label: "Add followers", hint: "Log a follower count", icon: Users, onClick: () => openFollowerDialog(undefined) },
+            { label: "Receipt", hint: "Link or create a receipt", icon: Sparkles, onClick: () => setReceiptDialogOpen(true) },
+          ] },
+          { title: "Settings", items: [
+            { label: "Email settings", hint: "IMAP / SMTP for this entity", icon: Settings2, onClick: () => setEmailSettingsOpen(true) },
+          ] },
+          { title: "Danger", items: [
+            { label: isEntityBanned ? "Unban entity" : "Ban entity", icon: isEntityBanned ? ShieldOff : Ban, tone: isEntityBanned ? "ok" : "danger", loading: banPending, onClick: handleToggleEntityBan },
+            { label: "Delete entity", hint: "Asks to confirm first", icon: Trash2, tone: "danger", onClick: () => setConfirmDelete(true) },
+          ] },
+        ]}
+      />
 
-      {/* Tab bar */}
-      <div className="flex gap-1 p-1 bg-muted/20 rounded-lg overflow-x-auto">
-        {TABS.map(t => {
-          const { label, icon: Icon } = TAB_META[t];
-          return (
-            <button
-              key={t}
-              onClick={() => { setTab(t); setPlatformSubTab("main"); }}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-md font-mono text-[10px] uppercase tracking-wider flex-shrink-0 transition-all",
-                tab === t ? "bg-card text-primary shadow-sm font-bold" : "text-muted-foreground/50 hover:text-muted-foreground"
-              )}
-            >
-              <Icon className="w-3 h-3" />
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      <ManageTabs
+        tabs={TABS.map((t) => ({ id: t, label: TAB_META[t].label, icon: TAB_META[t].icon }))}
+        value={tab} onChange={(t) => { setTab(t); setPlatformSubTab("main"); }}
+      />
 
       {/* Dashboard Tab — Overview / Project / PnL, scoped to this one entity */}
       {tab === "dashboard" && (

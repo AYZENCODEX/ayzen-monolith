@@ -301,3 +301,46 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
 .sx .plan .price b{font:600 40px var(--head);color:var(--tx)}
 .sx .plan .save{min-height:28px;margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--di)}
 @media(max-width:700px){.sx .plans{grid-template-columns:1fr}}
+/* manage pages: header, actions sheet, tabs */
+.sx .mhead{display:flex;align-items:center;gap:14px;margin:6px 0 12px}
+.sx .mhead .mico{width:46px;height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--ac-d);color:var(--ac);display:grid;place-items:center;flex:none}
+.sx .mhead .mico svg{width:22px;height:22px}
+.sx .mhead h1{margin:0;font:600 26px var(--head);letter-spacing:.01em;overflow-wrap:anywhere}
+.sx .mhead .g{min-width:0}
+.sx .mmeta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px;color:var(--di);font:400 11px var(--mono)}
+.sx .mbar2{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.sx .mbar2 .btn{height:40px;padding:0 16px;display:inline-flex;align-items:center;gap:8px}
+.sx .bico{width:14px;height:14px}
+.sx .sticky-tabs{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:6px}
+.sx .agrp{margin-top:10px}
+.sx .agh{font:500 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--di);padding:6px 2px}
+.sx .arow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:13px 2px;color:var(--tx);font:inherit;cursor:pointer;min-height:48px}
+.sx .arow:disabled{opacity:.45}
+.sx .arow .aico{width:18px;height:18px;color:var(--ac);flex:none}
+.sx .arow .g{flex:1;min-width:0;display:flex;flex-direction:column}
+.sx .arow b{font-weight:500;font-size:14px}
+.sx .arow small{color:var(--di);font-size:11px}
+.sx .arow em{color:var(--di);font-style:normal}
+.sx .arow.danger,.sx .arow.danger .aico{color:var(--bad)}
+.sx .arow.ok .aico{color:var(--ok)}
+
+/* collapsible desktop rail (collapsed by default) + account button */
+.sx .av{cursor:pointer;font:inherit}
+.sx .brand{position:relative}
+.sx .railtog{margin-left:auto;width:26px;height:26px;border-radius:6px;border:1px solid var(--line2);background:transparent;color:var(--mu);cursor:pointer;font:600 15px/1 var(--mono)}
+.sx .railtog:hover{color:var(--tx);border-color:var(--ac)}
+.sx .nav a .ini{display:none}
+.sx .arow.arow-link{text-decoration:none}
+@media(min-width:901px){
+  .sx.col{grid-template-columns:64px 1fr}
+  .sx.col .rail:not(.drawer) .brand{padding:0;justify-content:center;flex-direction:column;gap:6px;height:72px}
+  .sx.col .rail:not(.drawer) .brand b{display:none}
+  .sx.col .rail:not(.drawer) .railtog{margin:0}
+  .sx.col .rail:not(.drawer) .ws,.sx.col .rail:not(.drawer) .lock,.sx.col .rail:not(.drawer) .subnav,.sx.col .rail:not(.drawer) .lb,.sx.col .rail:not(.drawer) .nav a em,.sx.col .rail:not(.drawer) .nav a .d{display:none}
+  .sx.col .rail:not(.drawer) .nav{padding:10px 8px}
+  .sx.col .rail:not(.drawer) .nav a{justify-content:center;height:38px;padding:0}
+  .sx.col .rail:not(.drawer) .nav a .ini{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);color:var(--c,var(--mu));font:600 13px var(--mono)}
+  .sx.col .rail:not(.drawer) .nav a.on .ini{background:var(--ac-d);border-color:var(--c,var(--ac))}
+  .sx.col .rail:not(.drawer) .nav a.on::before{left:-8px}
+}
+@media(max-width:900px){.sx .railtog{display:none}}

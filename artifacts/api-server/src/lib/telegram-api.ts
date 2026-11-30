@@ -74,5 +74,5 @@ export const getUpdates = (token: string, args: { offset?: number; timeout: numb
     { offset: args.offset, timeout: args.timeout, allowed_updates: ["message", "edited_message", "callback_query"] },
     { ...o, timeoutMs: (args.timeout + 10) * 1000 },
   );
-export const sendMessage = (token: string, chatId: string | number, text: string, o?: TelegramApiOptions) =>
-  telegramCall<unknown>(token, "sendMessage", { chat_id: chatId, text: text.slice(0, 4000), disable_web_page_preview: true }, o);
+export const sendMessage = (token: string, chatId: string | number, text: string, o?: TelegramApiOptions, extra?: Record<string, unknown>) =>
+  telegramCall<unknown>(token, "sendMessage", { chat_id: chatId, text: text.slice(0, 4000), disable_web_page_preview: true, ...extra }, o);

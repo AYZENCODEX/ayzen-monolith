@@ -48,12 +48,29 @@ function crumbsFor(path: string): string[] {
 
 export function SyloShell({ children }: { children: ReactNode }) {
   const [path] = useLocation();
-  const { user } = useAuth();
+  const { user, logout, accounts, switchAccount, removeAccount } = useAuth() as any;
   const { group, leaf } = activeLeaf(path);
   const tone: Tone = leaf?.tone ?? group?.tone ?? "brass";
   const crumbs = crumbsFor(path);
   const initials = (user?.username ?? "SY").slice(0, 2).toUpperCase();
   const [menu, setMenu] = useState(false);
+  const [acct, setAcct] = useState(false);
+  // Desktop rail: collapsed by default, remembered per browser.
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try { return localStorage.getItem("sylo.rail") !== "open"; } catch { return true; }
+  });
+  const toggleRail = () => setCollapsed((v) => {
+    const next = !v;
+    try { localStorage.setItem("sylo.rail", next ? "collapsed" : "open"); } catch { /* storage blocked */ }
+    return next;
+  });
+  useEffect(() => {
+    if (!acct) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAcct(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [acct]);
+  useEffect(() => setAcct(false), [path]);
   useEffect(() => {
     document.body.classList.add("sx-portal");
     return () => document.body.classList.remove("sx-portal");
@@ -68,7 +85,7 @@ export function SyloShell({ children }: { children: ReactNode }) {
 
   const railBody = (
     <>
-        <div className="brand"><i /><b>SYLO</b></div>
+        <div className="brand"><i /><b>SYLO</b><button type="button" className="railtog" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleRail}>{collapsed ? "›" : "‹"}</button></div>
         <div className="ws">
           <div>{user?.username ?? "Workspace"}<small>VAULT · PRIVATE</small></div>
           <span className="mono" style={{ color: "var(--di)" }}>⌄</span>
@@ -77,14 +94,14 @@ export function SyloShell({ children }: { children: ReactNode }) {
           {NAV.map((g) => (
             <div key={g.key}>
               <NavLink to={g.href} className={group?.key === g.key && !leaf ? "on" : ""} style={{ ["--c" as string]: COL[g.tone] }}>
-                <span className="d" />{g.label}
+                <span className="d" /><b className="ini" aria-hidden>{g.label[0]}</b><span className="lb">{g.label}</span>
                 {g.kids ? <em className="chev">⌄</em> : g.key === "zynth" ? <em>AI</em> : null}
               </NavLink>
               {g.kids && (
                 <div className="subnav">
                   {g.kids.map((k) => (
                     <NavLink key={k.key} to={k.href} className={leaf?.key === k.key ? "on" : ""} style={{ ["--c" as string]: COL[k.tone ?? g.tone] }}>
-                      {k.label}<em />
+                      <span className="lb">{k.label}</span><em />
                     </NavLink>
                   ))}
                 </div>
@@ -97,7 +114,7 @@ export function SyloShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className={`sx t-${tone}`}>
+    <div className={`sx t-${tone}${collapsed ? " col" : ""}`}>
       <aside className="rail" aria-label="Sylo navigation">
         {railBody}
       </aside>
@@ -115,8 +132,40 @@ export function SyloShell({ children }: { children: ReactNode }) {
               : <span key={i} style={{ display: "contents" }}><span>{c}</span><span>/</span></span>)}
           </div>
           <div className="search" role="search"><GlobalSearch isAdmin={user?.role === "admin"} /></div>
-          <div className="av" aria-label="Account">{initials}</div>
+          <button type="button" className="av" aria-label="Account menu" aria-haspopup="dialog" aria-expanded={acct} onClick={() => setAcct(true)}>{initials}</button>
         </div>
+        {acct && (
+          <>
+            <div className="scrim" onClick={() => setAcct(false)} aria-hidden="true" />
+            <div className="sheet" role="dialog" aria-modal="true" aria-label="Account">
+              <div className="mhead" style={{ margin: "10px 0 6px" }}>
+                <span className="mico" style={{ borderRadius: "50%" }}>{initials}</span>
+                <div className="g"><h1 style={{ fontSize: 20 }}>{user?.username ?? "Account"}</h1><div className="mmeta">{user?.email}</div></div>
+              </div>
+              <div className="agrp">
+                <NavLink to="/profile" className="arow"><span className="g"><b>Profile</b><small>Name, avatar, password, security</small></span><em>›</em></NavLink>
+                <NavLink to="/vault/settings" className="arow"><span className="g"><b>Settings</b><small>Vault, Telegram, connectors</small></span><em>›</em></NavLink>
+                {user?.role === "admin" && <NavLink to="/admin/vault/portal" className="arow"><span className="g"><b>Admin portal</b><small>Orders, users, pricing</small></span><em>›</em></NavLink>}
+              </div>
+              <div className="agrp">
+                <div className="agh">Switch account</div>
+                {(accounts ?? []).map((a: { id: number; username: string }) => (
+                  <div key={a.id} className="arow" style={{ cursor: "default" }}>
+                    <button type="button" className="arow" style={{ border: 0, padding: 0, flex: 1 }} onClick={() => { switchAccount(a.id); setAcct(false); window.location.assign("/vault"); }}>
+                      <span className="g"><b>{a.username}</b></span><em>Switch</em>
+                    </button>
+                    <button type="button" className="cpy" aria-label={`Forget ${a.username}`} onClick={() => removeAccount?.(a.id)}>Forget</button>
+                  </div>
+                ))}
+                <NavLink to="/login" className="arow"><span className="g"><b>Add another account</b></span><em>›</em></NavLink>
+              </div>
+              <div className="agrp">
+                <button type="button" className="arow danger" onClick={() => { setAcct(false); logout(); }}><span className="g"><b>Log out</b><small>Other saved accounts stay available</small></span></button>
+              </div>
+              <button type="button" className="btn g" style={{ width: "100%", marginTop: 10 }} onClick={() => setAcct(false)}>Close</button>
+            </div>
+          </>
+        )}
         <div className="page"><InSylo.Provider value={true}>{children}</InSylo.Provider></div>
       </div>
     </div>
