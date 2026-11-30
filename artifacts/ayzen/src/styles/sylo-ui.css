@@ -323,3 +323,24 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
 .sx .arow em{color:var(--di);font-style:normal}
 .sx .arow.danger,.sx .arow.danger .aico{color:var(--bad)}
 .sx .arow.ok .aico{color:var(--ok)}
+
+/* collapsible desktop rail (collapsed by default) + account button */
+.sx .av{cursor:pointer;font:inherit}
+.sx .brand{position:relative}
+.sx .railtog{margin-left:auto;width:26px;height:26px;border-radius:6px;border:1px solid var(--line2);background:transparent;color:var(--mu);cursor:pointer;font:600 15px/1 var(--mono)}
+.sx .railtog:hover{color:var(--tx);border-color:var(--ac)}
+.sx .nav a .ini{display:none}
+.sx .arow.arow-link{text-decoration:none}
+@media(min-width:901px){
+  .sx.col{grid-template-columns:64px 1fr}
+  .sx.col .rail:not(.drawer) .brand{padding:0;justify-content:center;flex-direction:column;gap:6px;height:72px}
+  .sx.col .rail:not(.drawer) .brand b{display:none}
+  .sx.col .rail:not(.drawer) .railtog{margin:0}
+  .sx.col .rail:not(.drawer) .ws,.sx.col .rail:not(.drawer) .lock,.sx.col .rail:not(.drawer) .subnav,.sx.col .rail:not(.drawer) .lb,.sx.col .rail:not(.drawer) .nav a em,.sx.col .rail:not(.drawer) .nav a .d{display:none}
+  .sx.col .rail:not(.drawer) .nav{padding:10px 8px}
+  .sx.col .rail:not(.drawer) .nav a{justify-content:center;height:38px;padding:0}
+  .sx.col .rail:not(.drawer) .nav a .ini{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);color:var(--c,var(--mu));font:600 13px var(--mono)}
+  .sx.col .rail:not(.drawer) .nav a.on .ini{background:var(--ac-d);border-color:var(--c,var(--ac))}
+  .sx.col .rail:not(.drawer) .nav a.on::before{left:-8px}
+}
+@media(max-width:900px){.sx .railtog{display:none}}
