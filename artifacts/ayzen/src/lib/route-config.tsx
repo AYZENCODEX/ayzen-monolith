@@ -390,6 +390,8 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/vault/entity/:id/dashboard",   component: VaultEntityDashboardView },
   { path: "/vault/entity/:id/credentials", component: VaultEntityCredentialsView },
   { path: "/vault/entity/:id/info",        component: VaultEntityInfoView },
+  { path: "/vault/entity/:id/credentials/:acct", component: VaultEntityCredentialsView },
+  { path: "/vault/entity/:id/info/:acct",        component: VaultEntityInfoView },
   { path: "/vault/entity/:id/access", component: VaultEntityAccess },
   { path: "/vault/entity/:id/manage", component: VaultEntityDetail },
   { path: "/vault/entity/:id",   component: SyloEntityDetail },

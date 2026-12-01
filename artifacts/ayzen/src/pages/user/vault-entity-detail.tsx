@@ -1,5 +1,5 @@
 import { useState, useEffect, Suspense, lazy } from "react";
-import { useParams, useLocation, useSearch } from "wouter";
+import { useParams, useLocation, useSearch, Link } from "wouter";
 import { useListVaultEntries, customFetch } from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -61,18 +61,6 @@ const TAB_META: Record<DetailTab, { label: string; icon: React.ElementType }> = 
 };
 
 const TABS: DetailTab[] = ["dashboard", "overview", "credentials", "twitter", "discord", "telegram", "wallet", "gas", "other", "seller"];
-
-// Per view: Dashboard keeps wallet/gas/other + the dashboard (Overview · Project · PnL · Health);
-// Credentials = account list → account (Main · Recovery · History); Info = Info per platform + Seller.
-const VIEW_TABS: Record<EntityView, DetailTab[]> = {
-  dashboard: ["dashboard", "wallet", "gas", "other"],
-  credentials: ["credentials", "twitter", "discord", "telegram", "other"],
-  info: ["credentials", "twitter", "discord", "telegram", "seller"],
-};
-const VIEW_LABELS: Partial<Record<EntityView, Partial<Record<DetailTab, string>>>> = {
-  credentials: { credentials: "Mail server", other: "Other accounts" },
-  info: { credentials: "Mail server" },
-};
 
 /** Fields shown (and history-tracked) per account, split Main / Recovery. */
 const HISTORY_FIELDS: Record<string, { main: [string, string][]; recovery: [string, string][] }> = {
@@ -383,35 +371,40 @@ function HistoryPanel({ platform, entry }: { platform: string; entry: EntryAny }
   );
 }
 
-/** Credentials landing: every account on this entity (mail server, Twitter, Discord, Telegram, others). */
-function AccountsGrid({ entry, others, onPick }: { entry: EntryAny; others: any[]; onPick: (t: DetailTab) => void }) {
-  const cards: { tab: DetailTab; label: string; sub?: string | null; banned?: boolean; icon: React.ElementType; color: string }[] = [
-    { tab: "credentials", label: "Mail server", sub: entry.email, icon: Mail, color: "text-cyan-400" },
-    { tab: "twitter", label: "Twitter / X", sub: entry.twitterUsername && `@${entry.twitterUsername}`, banned: entry.twitterBanned, icon: AtSign, color: "text-sky-400" },
-    { tab: "discord", label: "Discord", sub: entry.discordUsername, banned: entry.discordBanned, icon: Hash, color: "text-indigo-400" },
-    { tab: "telegram", label: "Telegram", sub: entry.telegramUsername ? `@${entry.telegramUsername}` : entry.telegramPhone, banned: entry.telegramBanned, icon: Phone, color: "text-blue-400" },
+/** URL segment → tab. Each account is its own page: /vault/entity/:id/{credentials|info}/:acct */
+const ACCT_TAB: Record<string, DetailTab> = { mail: "credentials", twitter: "twitter", discord: "discord", telegram: "telegram", other: "other", seller: "seller" };
+
+/** Per-entity list of accounts; each tile opens that account on its own page. Info omits the mail server. */
+function AccountsGrid({ entry, others, view, onPick }: { entry: EntryAny; others: any[]; view: "credentials" | "info"; onPick: (acct: string) => void }) {
+  const cards: { acct: string; label: string; sub?: string | null; banned?: boolean; icon: React.ElementType; tint: string; hint: string }[] = [
+    ...(view === "credentials" ? [{ acct: "mail", label: "Mail server", sub: entry.email, icon: Mail, tint: "text-cyan-400 bg-cyan-400/10 border-cyan-400/25", hint: "IMAP / SMTP configuration" }] : []),
+    { acct: "twitter", label: "Twitter / X", sub: entry.twitterUsername && `@${entry.twitterUsername}`, banned: entry.twitterBanned, icon: AtSign, tint: "text-sky-400 bg-sky-400/10 border-sky-400/25", hint: view === "info" ? "Dates, followers, value" : "Main · Recovery · History" },
+    { acct: "discord", label: "Discord", sub: entry.discordUsername, banned: entry.discordBanned, icon: Hash, tint: "text-indigo-400 bg-indigo-400/10 border-indigo-400/25", hint: view === "info" ? "Dates, followers, value" : "Main · Recovery · History" },
+    { acct: "telegram", label: "Telegram", sub: entry.telegramUsername ? `@${entry.telegramUsername}` : entry.telegramPhone, banned: entry.telegramBanned, icon: Phone, tint: "text-blue-400 bg-blue-400/10 border-blue-400/25", hint: view === "info" ? "Dates, followers, value" : "Main · Recovery · History" },
+    { acct: "other", label: "Other accounts", sub: others.length ? others.map((o) => o.platform).filter(Boolean).join(" · ") : null, icon: Smartphone, tint: "text-orange-400 bg-orange-400/10 border-orange-400/25", hint: others.length ? `${others.length} added` : "Up to 10" },
+    ...(view === "info" ? [{ acct: "seller", label: "Seller", sub: entry.sellerName, icon: Users, tint: "text-amber-400 bg-amber-400/10 border-amber-400/25", hint: "Who sold it and where" }] : []),
   ];
   return (
-    <div className="space-y-2">
-      <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground/50 px-1">Accounts on this entity</p>
-      {cards.map((c) => {
-        const Icon = c.icon; const has = !!c.sub;
-        return (
-          <button key={c.tab} onClick={() => onPick(c.tab)} className={cn("w-full flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left", c.banned ? "border-red-400/30" : "border-card-border", !has && "opacity-60")}>
-            <Icon className={cn("w-5 h-5 flex-shrink-0", c.color)} />
-            <span className="min-w-0 flex-1"><b className="block font-mono text-sm">{c.label}</b><span className="block font-mono text-[11px] text-muted-foreground/60 truncate">{c.sub || "Not added"}</span></span>
-            {c.banned && <span className="pill bad">Banned</span>}
-            <span className="text-muted-foreground/40">›</span>
-          </button>
-        );
-      })}
-      {others.length > 0 && (
-        <button onClick={() => onPick("other")} className="w-full flex items-center gap-3 rounded-xl border border-card-border bg-card px-4 py-3 text-left">
-          <Smartphone className="w-5 h-5 text-orange-400 flex-shrink-0" />
-          <span className="min-w-0 flex-1"><b className="block font-mono text-sm">Other accounts</b><span className="block font-mono text-[11px] text-muted-foreground/60 truncate">{others.map((o) => o.platform).filter(Boolean).join(" · ")}</span></span>
-          <span className="pill">{others.length}</span><span className="text-muted-foreground/40">›</span>
-        </button>
-      )}
+    <div className="space-y-3">
+      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/50 px-1">{view === "info" ? "Choose what to view" : "Accounts on this entity"}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {cards.map((c) => {
+          const Icon = c.icon; const has = !!c.sub;
+          return (
+            <button key={c.acct} onClick={() => onPick(c.acct)}
+              className={cn("group relative flex items-center gap-3.5 rounded-2xl border bg-card px-4 py-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_8px_24px_-12px_var(--primary)]", c.banned ? "border-red-400/40" : "border-card-border")}>
+              <span className={cn("flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border", c.tint)}><Icon className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1">
+                <b className="block font-mono text-sm tracking-tight">{c.label}</b>
+                <span className={cn("block truncate font-mono text-[11px]", has ? "text-foreground/70" : "text-muted-foreground/45 italic")}>{c.sub || "Not added"}</span>
+                <span className="block font-mono text-[9px] uppercase tracking-wider text-muted-foreground/40 mt-0.5">{c.hint}</span>
+              </span>
+              {c.banned && <span className="pill bad">Banned</span>}
+              <span className="text-lg text-muted-foreground/30 transition-transform group-hover:translate-x-0.5 group-hover:text-primary">›</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -466,7 +459,7 @@ export const VaultEntityInfoView = () => <VaultEntityDetail view="info" />;
 const pad = (n: unknown) => (n == null || n === "" ? "" : `#${String(n).padStart(4, "0")}`);
 
 function VaultEntityDetailContent({ view }: { view?: EntityView }) {
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ id: string; acct?: string }>();
   const navigate = useModuleAwareNavigate();
   const search = useSearch();
   const { data, isLoading } = useListVaultEntries();
@@ -479,13 +472,13 @@ function VaultEntityDetailContent({ view }: { view?: EntityView }) {
   // (e.g. from the Gas overview's "at risk" list, so clicking an entity
   // there lands directly on that entity's own Gas tab, not the default).
   const initialTab = (new URLSearchParams(search).get("tab") as DetailTab | null);
-  const viewTabs = view ? VIEW_TABS[view] : TABS;
-  const [tab, setTab] = useState<DetailTab>(
-    initialTab && viewTabs.includes(initialTab) ? initialTab : view === "info" ? "credentials" : view === "credentials" ? "credentials" : "dashboard",
-  );
-  // Credentials view opens on the account list; picking an account opens it.
-  const [picked, setPicked] = useState<boolean>(view !== "credentials" || !!(initialTab && viewTabs.includes(initialTab)));
+  const acctTab: DetailTab | undefined = params.acct ? ACCT_TAB[params.acct] : undefined;
+  const [tabState, setTab] = useState<DetailTab>(initialTab && TABS.includes(initialTab) ? initialTab : "dashboard");
+  // Views: the URL decides the page (no switching between tabs). Legacy /manage keeps its tabs.
+  const tab: DetailTab = view ? (view === "dashboard" ? "dashboard" : acctTab ?? ("none" as DetailTab)) : tabState;
+  const picked = !view || view === "dashboard" || !!acctTab;
   const [platformSubTab, setPlatformSubTab] = useState<PlatformSubTab>(view === "info" ? "info" : "main");
+  const mailPage = view === "credentials" && acctTab === "credentials";
   const subOnly: PlatformSubTab[] | undefined = view === "credentials" ? ["main", "recovery", "history"] : view === "info" ? ["info"] : undefined;
   const [qrAddress, setQrAddress] = useState<string | null>(null);
   const [worthRefreshing, setWorthRefreshing] = useState(false);
@@ -515,9 +508,9 @@ function VaultEntityDetailContent({ view }: { view?: EntityView }) {
   };
 
   useEffect(() => {
-    if (emailSettingsOpen && emailAccounts.length === 0 && !emailAccountsLoading) fetchEmailAccounts();
+    if ((emailSettingsOpen || mailPage) && emailAccounts.length === 0 && !emailAccountsLoading) fetchEmailAccounts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emailSettingsOpen]);
+  }, [emailSettingsOpen, mailPage]);
 
   const entries: EntryAny[] = (data as EntryAny[] | undefined) ?? [];
   const entry = entries.find(e => String(e.id) === String(params.id));
@@ -754,7 +747,8 @@ function VaultEntityDetailContent({ view }: { view?: EntityView }) {
   return (
     <div className="space-y-5 page-enter max-w-3xl mx-auto">
       <ManageHeader
-        backHref={view ? `/vault/entity/${view}` : accountPath("entity", "management")} backLabel="Entities" icon={Shield}
+        backHref={view ? (view !== "dashboard" && acctTab ? `/vault/entity/${entry.id}/${view}` : `/vault/entity/${view}`) : accountPath("entity", "management")} backLabel={view && view !== "dashboard" && acctTab ? "Accounts" : "Entities"} icon={Shield}
+        bare={view === "dashboard" || view === "info"}
         eyebrow={`Entity · ${view === "dashboard" ? "Dashboard" : view === "credentials" ? "Credentials" : view === "info" ? "Info" : "Manage"}`} title={entry.projectName}
         badges={isEntityBanned ? <span className="pill bad">Banned</span> : <span className="pill ok">Active</span>}
         meta={<><span>{pad(entry.entityNo)} {entry.entitySerial}</span>{totalWorth > 0 && <span style={{ color: "var(--brass)" }}>${totalWorth.toFixed(0)} total worth</span>}</>}
@@ -781,26 +775,25 @@ function VaultEntityDetailContent({ view }: { view?: EntityView }) {
         ]}
       />
 
-      {view === "credentials" && picked && (
-        <button type="button" className="back" onClick={() => setPicked(false)}>‹ Accounts</button>
+      {view && view !== "dashboard" && !acctTab && (
+        <AccountsGrid entry={entry} others={others} view={view} onPick={(a) => navigate(`/vault/entity/${entry.id}/${view}/${a}`)} />
       )}
-      {!(view === "credentials" && !picked) && !(view === "dashboard" && viewTabs.length < 2) && (
+      {!view && (
         <ManageTabs
-          tabs={viewTabs.map((t) => ({ id: t, label: VIEW_LABELS[view as EntityView]?.[t] ?? TAB_META[t].label, icon: TAB_META[t].icon }))}
-          value={tab} onChange={(t) => { setTab(t); setPlatformSubTab(view === "info" ? "info" : "main"); }}
+          tabs={TABS.map((t) => ({ id: t, label: TAB_META[t].label, icon: TAB_META[t].icon }))}
+          value={tab} onChange={(t) => { setTab(t); setPlatformSubTab("main"); }}
         />
-      )}
-      {view === "credentials" && !picked && (
-        <AccountsGrid entry={entry} others={others} onPick={(t) => { setTab(t); setPlatformSubTab("main"); setPicked(true); }} />
       )}
 
       {/* Dashboard Tab — Overview / Project / PnL, scoped to this one entity */}
       {tab === "dashboard" && (
         <div className="space-y-4">
-          <div className="flex justify-end gap-1.5">
-            <ValueEntryButton onClick={() => openValueDialog(undefined)} />
-            <FollowerEntryButton onClick={() => openFollowerDialog(undefined)} />
-          </div>
+          {!view && (
+            <div className="flex justify-end gap-1.5">
+              <ValueEntryButton onClick={() => openValueDialog(undefined)} />
+              <FollowerEntryButton onClick={() => openFollowerDialog(undefined)} />
+            </div>
+          )}
           <EntityDashboardTabs vaultEntryId={entry.id} healthSlot={view ? healthCard : undefined} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <ValuePnlPanel compact metric="value" title="Value P&L" sourceType="vault" sourceId={entry.id} />
@@ -833,7 +826,30 @@ function VaultEntityDetailContent({ view }: { view?: EntityView }) {
       />
 
       {/* Credentials Tab */}
-      {tab === "credentials" && picked && (
+      {mailPage && (
+        <div className="space-y-3">
+          <Section title="Mail server · IMAP / SMTP" color="text-cyan-400">
+            {!entry.email ? (
+              <p className="font-mono text-xs text-muted-foreground py-4 text-center">No email on this entity yet. Add it from Edit, then configure the server here.</p>
+            ) : emailAccountsLoading && emailAccounts.length === 0 ? (
+              <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
+            ) : (
+              <div className="py-3 space-y-3">
+                <p className="font-mono text-[11px] text-muted-foreground/60">Mail server for <b className="text-foreground/80">{entry.email}</b></p>
+                <ImapSmtpForm
+                  emailAddress={entry.email}
+                  existingAccount={emailAccounts.find(a => a.emailAddress === entry.email) ?? null}
+                  token={token}
+                  onSaved={() => fetchEmailAccounts()}
+                  onDeleted={() => fetchEmailAccounts()}
+                />
+              </div>
+            )}
+          </Section>
+        </div>
+      )}
+
+      {tab === "credentials" && picked && !mailPage && view !== "credentials" && (
         <div className="space-y-3">
           <PlatformSubTabs subTab={platformSubTab} onChange={setPlatformSubTab} only={subOnly} />
           {platformSubTab === "history" && <HistoryPanel platform="credentials" entry={entry} />}

@@ -27,7 +27,7 @@ function Row({ a, done }: { a: ManageAction; done: () => void }) {
 
 export function ManageHeader(props: {
   backHref: string; backLabel: string; icon?: ElementType; eyebrow?: string; title: string;
-  badges?: ReactNode; meta?: ReactNode; primary?: ManageAction[]; groups: ManageActionGroup[];
+  badges?: ReactNode; meta?: ReactNode; primary?: ManageAction[]; groups: ManageActionGroup[]; bare?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const Icon = props.icon;
@@ -48,7 +48,7 @@ export function ManageHeader(props: {
           {(props.badges || props.meta) && <div className="mmeta">{props.badges}{props.meta}</div>}
         </div>
       </div>
-      <div className="mbar2">
+      {!props.bare && <div className="mbar2">
         {props.primary?.map((a) => {
           const I = a.icon;
           return (
@@ -58,7 +58,7 @@ export function ManageHeader(props: {
           );
         })}
         <button type="button" className="btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>Actions ⋯</button>
-      </div>
+      </div>}
       {open && (
         <>
           <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />
