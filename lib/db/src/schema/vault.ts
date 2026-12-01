@@ -6,6 +6,13 @@ export const vaultEntriesTable = pgTable("vault_entries", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   entitySerial: text("entity_serial"),
+  // App-wide unique sequential number (DB default nextval('vault_entity_no_seq')).
+  entityNo: integer("entity_no"),
+  // Where the entity was bought from.
+  sellerName: text("seller_name"),
+  sellerConnection: text("seller_connection"),
+  sellerPlatform: text("seller_platform"),
+  sellerAddress: text("seller_address"),
   category: text("category"), // legacy — no longer set or shown; kept nullable for old rows
   projectName: text("project_name").notNull(),
 
@@ -228,7 +235,7 @@ export const vaultFieldHistoryTable = pgTable("vault_field_history", {
   changedAt: timestamp("changed_at").notNull().defaultNow(),
 });
 
-export const insertVaultEntrySchema = createInsertSchema(vaultEntriesTable).omit({ id: true, createdAt: true, updatedAt: true, entitySerial: true, deletedAt: true, receiptToken: true });
+export const insertVaultEntrySchema = createInsertSchema(vaultEntriesTable).omit({ id: true, createdAt: true, updatedAt: true, entitySerial: true, entityNo: true, deletedAt: true, receiptToken: true });
 export type InsertVaultEntry = z.infer<typeof insertVaultEntrySchema>;
 export type VaultEntry = typeof vaultEntriesTable.$inferSelect;
 export type VaultActivityLog = typeof vaultActivityLogTable.$inferSelect;

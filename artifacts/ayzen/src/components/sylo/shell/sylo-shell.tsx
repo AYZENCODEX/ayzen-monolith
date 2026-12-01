@@ -100,9 +100,20 @@ export function SyloShell({ children }: { children: ReactNode }) {
               {g.kids && (
                 <div className="subnav">
                   {g.kids.map((k) => (
-                    <NavLink key={k.key} to={k.href} className={leaf?.key === k.key ? "on" : ""} style={{ ["--c" as string]: COL[k.tone ?? g.tone] }}>
-                      <span className="lb">{k.label}</span><em />
-                    </NavLink>
+                    <div key={k.key}>
+                      <NavLink to={k.href} className={leaf?.key === k.key ? "on" : ""} style={{ ["--c" as string]: COL[k.tone ?? g.tone] }}>
+                        <span className="lb">{k.label}</span><em />
+                      </NavLink>
+                      {k.kids && (
+                        <div className="subnav sub2">
+                          {k.kids.map((c) => (
+                            <NavLink key={c.key} to={c.href} className={leaf?.key === c.key ? "on" : ""} style={{ ["--c" as string]: COL[c.tone ?? k.tone ?? g.tone] }}>
+                              <span className="lb">{c.label}</span><em />
+                            </NavLink>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   ))}
                 </div>
               )}

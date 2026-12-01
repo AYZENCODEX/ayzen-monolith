@@ -22,6 +22,7 @@ export const NEW_VAULT_FIELDS = [
   "discordAccountBackupCode", "discordEmail2fa", "discordEmailBackupCode", "discordRecovery2fa", "discordRecoveryBackupCode",
   "telegramAccountBackupCode", "telegramEmail2fa", "telegramEmailBackupCode", "telegramRecovery2fa", "telegramRecoveryBackupCode",
   "dataEntityId",
+  "sellerName", "sellerConnection", "sellerPlatform", "sellerAddress",
 ] as const;
 
 // Base scalar fields updatable via PATCH /vault/:id (the full multi-tab form)
@@ -57,3 +58,13 @@ export function fieldLabel(field: string): string {
 }
 
 export const BULK_ALLOWED_STATUSES = new Set(["active", "warning", "banned", "suspended"]);
+
+/** Cap on free-form "other" platform accounts stored in the other_accounts JSON blob. */
+export const MAX_OTHER_ACCOUNTS = 10;
+export function tooManyOtherAccounts(raw: unknown): boolean {
+  if (!raw) return false;
+  try {
+    const v = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return Array.isArray(v) && v.length > MAX_OTHER_ACCOUNTS;
+  } catch { return false; }
+}

@@ -121,6 +121,12 @@ const PortalPricing     = lazy(() => import("@/pages/sylo-admin/portal").then((m
 const PortalFees        = lazy(() => import("@/pages/sylo-admin/portal").then((m) => ({ default: m.PortalFees })));
 const VaultHubRedirect  = lazy(() => import("@/pages/sylo/redirects"));
 const VaultEntityDetail = lazy(() => import("@/pages/user/vault-entity-detail"));
+const VaultEntityDashboardView   = lazy(() => import("@/pages/user/vault-entity-detail").then((m) => ({ default: m.VaultEntityDashboardView })));
+const VaultEntityCredentialsView = lazy(() => import("@/pages/user/vault-entity-detail").then((m) => ({ default: m.VaultEntityCredentialsView })));
+const VaultEntityInfoView        = lazy(() => import("@/pages/user/vault-entity-detail").then((m) => ({ default: m.VaultEntityInfoView })));
+const EntityHubDashboard   = lazy(() => import("@/pages/sylo/entity-hub").then((m) => ({ default: m.EntityHubDashboard })));
+const EntityHubCredentials = lazy(() => import("@/pages/sylo/entity-hub").then((m) => ({ default: m.EntityHubCredentials })));
+const EntityHubInfo        = lazy(() => import("@/pages/sylo/entity-hub").then((m) => ({ default: m.EntityHubInfo })));
 const VaultEntityAccess = lazy(() => import("@/pages/user/vault-entity-access"));
 const VaultLocalDetail  = lazy(() => import("@/pages/user/vault-local-detail"));
 const VaultKycDetail    = lazy(() => import("@/pages/user/vault-kyc-detail"));
@@ -377,6 +383,13 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/vault/compliance",        component: VaultCompliance },
   { path: "/vault/emergency-access",  component: VaultEmergencyAccess },
   { path: "/vault/projects",     component: UserProjectEntities },
+  // Entity hub: Dashboard / Credentials / Info — each opens on the entity list, then the picked entity's slice.
+  { path: "/vault/entity/dashboard",   component: EntityHubDashboard },
+  { path: "/vault/entity/credentials", component: EntityHubCredentials },
+  { path: "/vault/entity/info",        component: EntityHubInfo },
+  { path: "/vault/entity/:id/dashboard",   component: VaultEntityDashboardView },
+  { path: "/vault/entity/:id/credentials", component: VaultEntityCredentialsView },
+  { path: "/vault/entity/:id/info",        component: VaultEntityInfoView },
   { path: "/vault/entity/:id/access", component: VaultEntityAccess },
   { path: "/vault/entity/:id/manage", component: VaultEntityDetail },
   { path: "/vault/entity/:id",   component: SyloEntityDetail },

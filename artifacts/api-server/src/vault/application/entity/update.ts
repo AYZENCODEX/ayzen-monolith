@@ -3,7 +3,7 @@ import { encryptField, decryptField } from "../../crypto/field-encryption";
 import { encryptSeedPhrase } from "../../crypto/seed-phrase";
 import { SENSITIVE_VAULT_FIELDS } from "../../domain/secret-fields";
 import { isMissingColumnError } from "../../domain/db-errors";
-import { NEW_VAULT_FIELDS, BASE_VAULT_FIELDS, DATE_FIELDS, SINGLE_FIELD_EDITABLE, fieldLabel } from "../../domain/entity/fields";
+import { NEW_VAULT_FIELDS, BASE_VAULT_FIELDS, DATE_FIELDS, SINGLE_FIELD_EDITABLE, fieldLabel, MAX_OTHER_ACCOUNTS, tooManyOtherAccounts } from "../../domain/entity/fields";
 import { logVaultActivity } from "./activity";
 import { formatVaultEntry as formatRow } from "./representation";
 import type { EntityResult } from "./lifecycle";
@@ -45,6 +45,7 @@ export async function updateEntity(userId: number, idParam: string | string[], b
   if (body.walletAddresses !== undefined) updates.walletAddresses = JSON.stringify(body.walletAddresses);
   if (body.backupCodes !== undefined) updates.backupCodes = encryptField(JSON.stringify(body.backupCodes));
   if (body.tags !== undefined) updates.tags = JSON.stringify(Array.isArray(body.tags) ? body.tags : []);
+  if (body.otherAccounts !== undefined && tooManyOtherAccounts(body.otherAccounts)) return { status: 400, body: { error: `At most ${MAX_OTHER_ACCOUNTS} other accounts per entity` } };
   if (body.otherAccounts !== undefined) updates.otherAccounts = encryptField(body.otherAccounts);
   if (body.seedPhrase !== undefined) {
     updates.encryptedSeedPhrase = body.seedPhrase ? encryptSeedPhrase(body.seedPhrase) : null;

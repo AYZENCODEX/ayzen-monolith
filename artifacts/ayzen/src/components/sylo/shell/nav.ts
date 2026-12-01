@@ -9,7 +9,7 @@ import { accountPath } from "@/lib/sylo-routes";
 
 export type Tone = "brass" | "patina" | "copper" | "slate" | "moss" | "rose";
 
-export interface NavLeaf { key: string; label: string; href: string; tone?: Tone; match: string[] }
+export interface NavLeaf { key: string; label: string; href: string; tone?: Tone; match: string[]; kids?: NavLeaf[] }
 export interface NavGroup { key: string; label: string; tone: Tone; href: string; match: string[]; kids?: NavLeaf[] }
 
 export const NAV: NavGroup[] = [
@@ -17,7 +17,12 @@ export const NAV: NavGroup[] = [
   {
     key: "accounts", label: "Accounts", tone: "brass", href: accountPath("entity", "management"), match: [],
     kids: [
-      { key: "entity", label: "Entity", href: accountPath("entity", "management"), tone: "brass", match: ["/vault/account/entity", "/vault/entity"] },
+      { key: "entity", label: "Entity", href: accountPath("entity", "management"), tone: "brass", match: ["/vault/account/entity", "/vault/entity"],
+        kids: [
+          { key: "entity-dashboard", label: "Dashboard", href: "/vault/entity/dashboard", tone: "brass", match: ["/vault/entity/dashboard"] },
+          { key: "entity-credentials", label: "Credentials", href: "/vault/entity/credentials", tone: "brass", match: ["/vault/entity/credentials"] },
+          { key: "entity-info", label: "Info", href: "/vault/entity/info", tone: "brass", match: ["/vault/entity/info"] },
+        ] },
       { key: "local", label: "Local accounts", href: accountPath("local", "management"), tone: "patina", match: ["/vault/account/local", "/vault/local"] },
       { key: "game", label: "Game accounts", href: accountPath("game", "management"), tone: "slate", match: ["/vault/account/game", "/vault/game"] },
       { key: "enrollment", label: "Enrollment", href: "/vault/enrollment/overview", tone: "slate", match: ["/vault/enrollment", "/vault/projects"] },
@@ -79,15 +84,22 @@ export const NAV: NavGroup[] = [
 const hit = (path: string, prefix: string) =>
   path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : prefix + "/");
 
+const flatLeaves = (ks: NavLeaf[] | undefined): NavLeaf[] => (ks ?? []).flatMap((k) => [k, ...flatLeaves(k.kids)]);
+
+/** /vault/entity/7/credentials lights the Entity → Credentials item, like /vault/entity/credentials. */
+const ENTITY_VIEW = /^\/vault\/entity\/\d+\/(dashboard|credentials|info)(\/|$)/;
+
 /** Longest matching prefix wins, so /vault/settings/connectors beats /vault/settings. */
-export function activeLeaf(path: string): { group: NavGroup | null; leaf: NavLeaf | null } {
+export function activeLeaf(rawPath: string): { group: NavGroup | null; leaf: NavLeaf | null } {
+  const ev = ENTITY_VIEW.exec(rawPath);
+  const path = ev ? `/vault/entity/${ev[1]}` : rawPath;
   let best: { group: NavGroup | null; leaf: NavLeaf | null; len: number } = { group: null, leaf: null, len: -1 };
   for (const g of NAV) {
     if (g.match.includes("=") && path === g.href && g.href.length > best.len) best = { group: g, leaf: null, len: g.href.length };
     for (const m of g.match) {
       if (m !== "=" && hit(path, m) && m.length > best.len) best = { group: g, leaf: null, len: m.length };
     }
-    for (const k of g.kids ?? []) {
+    for (const k of flatLeaves(g.kids)) {
       for (const m of k.match) {
         if (hit(path, m) && m.length > best.len) best = { group: g, leaf: k, len: m.length };
       }
