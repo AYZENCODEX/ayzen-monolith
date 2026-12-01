@@ -60,6 +60,16 @@ const SELLER_FIELDS: FieldDef[] = [
   { key: "sellerPlatform", label: "Platform", type: "text", placeholder: "Where you bought it (Telegram, marketplace…)" },
   { key: "sellerAddress", label: "Address", type: "text", placeholder: "Their profile link, handle or wallet" },
 ];
+/** Local account: who sold it, how you know them, what you paid and when. */
+const LOCAL_SELLER_FIELDS: FieldDef[] = [
+  { key: "seller_name", label: "Seller name", type: "text", placeholder: "Who sold it" },
+  { key: "seller_connection", label: "Connection", type: "text", placeholder: "How you reached them (friend, group, referral…)" },
+  { key: "seller_platform", label: "Platform", type: "text", placeholder: "Where you bought it (Telegram, marketplace…)" },
+  { key: "seller_price", label: "Price ($)", type: "number", placeholder: "What you paid", pairKey: "sp" },
+  { key: "seller_date", label: "Date purchased", type: "date", pairKey: "sp" },
+  { key: "seller_social", label: "Social username or link", type: "text", placeholder: "@handle or https://…" },
+  { key: "seller_phone", label: "Phone number", type: "text", placeholder: "+880…" },
+];
 const MAX_OTHER = 10;
 const OTHER_BLANK = { platform: "", username: "", password: "", email: "", metric: "", age: "", worth: "" };
 type OtherAcc = typeof OTHER_BLANK & { banned?: boolean; _k?: string };
@@ -130,8 +140,9 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
       { group: "Account", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
       { group: "Account", sub: "Recovery", note: "optional", fields: only(LOCAL_ACCOUNT_FIELDS, ["recovery_email", "recovery_email_password", "recovery_email_twofa", "backup_codes"]) },
       { group: "Value", fields: pick(LOCAL_ACCOUNT_FIELDS, (f) => f.tab === "value") },
+      { group: "Seller", note: "where it was bought", fields: LOCAL_SELLER_FIELDS },
     ],
-    initial: { category: "", ...blank(LOCAL_ACCOUNT_FIELDS), followers: "", notes: "", score: "5" },
+    initial: { category: "", ...blank(LOCAL_ACCOUNT_FIELDS), ...blank(LOCAL_SELLER_FIELDS), followers: "", notes: "", score: "5" },
     validate: (v) => (v.category ? null : "Pick a platform."),
     submit: (v) => customFetch("/api/local-accounts", {
       method: "POST",
@@ -143,6 +154,9 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
         accountWorth: Number(v.account_worth) || 0, buyPrice: Number(v.buy_price) || 0,
         accountCreateDate: v.account_create_date || null, accountBuyDate: v.account_buy_date || null,
         accountLastLoginDate: v.account_last_login_date || null, notes: v.notes || null,
+        sellerName: v.seller_name || null, sellerConnection: v.seller_connection || null, sellerPlatform: v.seller_platform || null,
+        sellerPrice: v.seller_price === "" || v.seller_price == null ? null : Number(v.seller_price), sellerDate: v.seller_date || null,
+        sellerSocial: v.seller_social || null, sellerPhone: v.seller_phone || null,
         score: Math.max(0, Math.min(10, Math.round(Number(v.score) || 5))),
       }),
     }),
@@ -367,6 +381,9 @@ function editKind(key: AccountSection, id: string, rec: Values): Kind {
           accountWorth: Number(v.account_worth) || 0, buyPrice: Number(v.buy_price) || 0,
           accountCreateDate: v.account_create_date || null, accountBuyDate: v.account_buy_date || null,
           accountLastLoginDate: v.account_last_login_date || null, notes: v.notes || null,
+        sellerName: v.seller_name || null, sellerConnection: v.seller_connection || null, sellerPlatform: v.seller_platform || null,
+        sellerPrice: v.seller_price === "" || v.seller_price == null ? null : Number(v.seller_price), sellerDate: v.seller_date || null,
+        sellerSocial: v.seller_social || null, sellerPhone: v.seller_phone || null,
           score: Math.max(0, Math.min(10, Math.round(Number(v.score) || 5))),
         }),
       }),

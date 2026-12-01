@@ -23,7 +23,12 @@ export const NAV: NavGroup[] = [
           { key: "entity-credentials", label: "Credentials", href: "/vault/entity/credentials", tone: "brass", match: ["/vault/entity/credentials"] },
           { key: "entity-info", label: "Info", href: "/vault/entity/info", tone: "brass", match: ["/vault/entity/info"] },
         ] },
-      { key: "local", label: "Local accounts", href: accountPath("local", "management"), tone: "patina", match: ["/vault/account/local", "/vault/local"] },
+      { key: "local", label: "Local accounts", href: accountPath("local", "management"), tone: "patina", match: ["/vault/account/local", "/vault/local"],
+        kids: [
+          { key: "local-dashboard", label: "Dashboard", href: "/vault/local/dashboard", tone: "patina", match: ["/vault/local/dashboard"] },
+          { key: "local-credentials", label: "Credentials", href: "/vault/local/credentials", tone: "patina", match: ["/vault/local/credentials"] },
+          { key: "local-info", label: "Info", href: "/vault/local/info", tone: "patina", match: ["/vault/local/info"] },
+        ] },
       { key: "game", label: "Game accounts", href: accountPath("game", "management"), tone: "slate", match: ["/vault/account/game", "/vault/game"] },
       { key: "enrollment", label: "Enrollment", href: "/vault/enrollment/overview", tone: "slate", match: ["/vault/enrollment", "/vault/projects"] },
     ],
@@ -87,12 +92,12 @@ const hit = (path: string, prefix: string) =>
 const flatLeaves = (ks: NavLeaf[] | undefined): NavLeaf[] => (ks ?? []).flatMap((k) => [k, ...flatLeaves(k.kids)]);
 
 /** /vault/entity/7/credentials lights the Entity → Credentials item, like /vault/entity/credentials. */
-const ENTITY_VIEW = /^\/vault\/entity\/\d+\/(dashboard|credentials|info)(\/|$)/;
+const ENTITY_VIEW = /^\/vault\/(entity|local)\/\d+\/(dashboard|credentials|info)(\/|$)/;
 
 /** Longest matching prefix wins, so /vault/settings/connectors beats /vault/settings. */
 export function activeLeaf(rawPath: string): { group: NavGroup | null; leaf: NavLeaf | null } {
   const ev = ENTITY_VIEW.exec(rawPath);
-  const path = ev ? `/vault/entity/${ev[1]}` : rawPath;
+  const path = ev ? `/vault/${ev[1]}/${ev[2]}` : rawPath;
   let best: { group: NavGroup | null; leaf: NavLeaf | null; len: number } = { group: null, leaf: null, len: -1 };
   for (const g of NAV) {
     if (g.match.includes("=") && path === g.href && g.href.length > best.len) best = { group: g, leaf: null, len: g.href.length };

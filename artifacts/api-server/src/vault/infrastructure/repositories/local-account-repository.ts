@@ -17,6 +17,8 @@ export interface LocalAccountWrite {
   followers: any; accountWorth: any; buyPrice: any;
   accountCreateDate: any; accountBuyDate: any; accountLastLoginDate: any;
   notes: any;
+  /** Where it was bought. undefined on update = keep the stored value (older clients never send these). */
+  sellerName?: any; sellerConnection?: any; sellerPlatform?: any; sellerPrice?: any; sellerDate?: any; sellerSocial?: any; sellerPhone?: any;
   /** undefined on update = keep the stored score column. */
   score: number | undefined;
 }
@@ -42,13 +44,16 @@ export async function insertLocalAccount(userId: number, row: LocalAccountWrite)
       INSERT INTO local_accounts
         (user_id, category, label, username, email, password, recovery_email, recovery_email_password,
          backup_codes, twofa, recovery_email_twofa, followers, account_worth, buy_price,
-         account_create_date, account_buy_date, account_last_login_date, notes, score)
+         account_create_date, account_buy_date, account_last_login_date, notes, score,
+         seller_name, seller_connection, seller_platform, seller_price, seller_date, seller_social, seller_phone)
       VALUES
         (${userId}, ${safe(row.category)}, ${safe(row.label)}, ${safe(row.username)}, ${safe(row.email)}, ${safe(row.password)},
          ${safe(row.recoveryEmail)}, ${safe(row.recoveryEmailPassword)}, ${safe(row.backupCodes)}, ${safe(row.twofa)},
          ${safe(row.recoveryEmailTwofa)}, ${safe(row.followers)}, ${safeNum(row.accountWorth)}, ${safeNum(row.buyPrice)},
          ${safeDate(row.accountCreateDate)}, ${safeDate(row.accountBuyDate)}, ${safeDate(row.accountLastLoginDate)},
-         ${safe(row.notes)}, ${row.score})
+         ${safe(row.notes)}, ${row.score},
+         ${safe(row.sellerName)}, ${safe(row.sellerConnection)}, ${safe(row.sellerPlatform)}, ${safeNum(row.sellerPrice)},
+         ${safeDate(row.sellerDate)}, ${safe(row.sellerSocial)}, ${safe(row.sellerPhone)})
       RETURNING *
     `));
 }
@@ -67,6 +72,13 @@ export async function updateLocalAccount(id: number, userId: number, row: LocalA
         account_buy_date = ${safeDate(row.accountBuyDate)},
         account_last_login_date = ${safeDate(row.accountLastLoginDate)},
         notes = ${safe(row.notes)},
+        seller_name = ${row.sellerName === undefined ? "seller_name" : safe(row.sellerName)},
+        seller_connection = ${row.sellerConnection === undefined ? "seller_connection" : safe(row.sellerConnection)},
+        seller_platform = ${row.sellerPlatform === undefined ? "seller_platform" : safe(row.sellerPlatform)},
+        seller_price = ${row.sellerPrice === undefined ? "seller_price" : safeNum(row.sellerPrice)},
+        seller_date = ${row.sellerDate === undefined ? "seller_date" : safeDate(row.sellerDate)},
+        seller_social = ${row.sellerSocial === undefined ? "seller_social" : safe(row.sellerSocial)},
+        seller_phone = ${row.sellerPhone === undefined ? "seller_phone" : safe(row.sellerPhone)},
         score = ${row.score !== undefined ? row.score : "score"}, updated_at = NOW()
       WHERE id = ${id} AND user_id = ${userId}
       RETURNING *

@@ -66,6 +66,8 @@ export async function createLocalAccount(userId: number, body: unknown): Promise
       accountBuyDate: d(b.accountBuyDate, null),
       accountLastLoginDate: d(b.accountLastLoginDate, null),
       notes: d(b.notes, null),
+      sellerName: d(b.sellerName, null), sellerConnection: d(b.sellerConnection, null), sellerPlatform: d(b.sellerPlatform, null),
+      sellerPrice: d(b.sellerPrice, null), sellerDate: d(b.sellerDate, null), sellerSocial: d(b.sellerSocial, null), sellerPhone: d(b.sellerPhone, null),
       score: safeScore(d(b.score, 5)),
     });
     return { status: 201, body: decryptRow(result.rows[0] as any, LOCAL_SENSITIVE_FIELDS) };
@@ -85,6 +87,7 @@ export async function editLocalAccount(userId: number, idParam: unknown, body: u
     backupCodes, twofa, recoveryEmailTwofa,
     followers, accountWorth, buyPrice,
     accountCreateDate, accountBuyDate, accountLastLoginDate, notes, score,
+    sellerName, sellerConnection, sellerPlatform, sellerPrice, sellerDate, sellerSocial, sellerPhone,
   } = body as any;
 
   try {
@@ -98,6 +101,7 @@ export async function editLocalAccount(userId: number, idParam: unknown, body: u
       recoveryEmailTwofa: encryptField(recoveryEmailTwofa),
       followers, accountWorth, buyPrice,
       accountCreateDate, accountBuyDate, accountLastLoginDate, notes,
+      sellerName, sellerConnection, sellerPlatform, sellerPrice, sellerDate, sellerSocial, sellerPhone,
       score: score !== undefined ? safeScore(score) : undefined,
     });
     if (!result.rows.length) return { status: 404, body: { error: "Not found or forbidden" } };
