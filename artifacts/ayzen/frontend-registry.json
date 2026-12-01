@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "registryId": "frontend-registry",
-  "generatedAt": "2026-11-24",
+  "generatedAt": "2026-12-01",
   "generatedBy": "tools/ui-circuit-validator/build.mjs",
   "schema": "schemas/ui-circuit/frontend-route-entry.v1.json",
   "sourceRegistries": [
@@ -12,11 +12,11 @@
     "reports/lineage/lineage.json (Phase 04 -- backend endpoint resolution)"
   ],
   "completeness": {
-    "totalRoutes": 209,
-    "resolvedToPage": 209,
-    "totalPageFiles": 209,
-    "deadPages": 14,
-    "routesWithNoApiCalls": 145,
+    "totalRoutes": 225,
+    "resolvedToPage": 225,
+    "totalPageFiles": 225,
+    "deadPages": 16,
+    "routesWithNoApiCalls": 161,
     "routesWithOrphanCalls": 0,
     "routesOk": 64
   },
@@ -204,6 +204,48 @@
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/credit/plans",
+      "pageFile": "pages/sylo/plans.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/admin/vault/portal",
+      "pageFile": "pages/sylo-admin/portal-overview.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/admin/vault/portal/orders",
+      "pageFile": "pages/sylo-admin/portal-orders.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/admin/vault/portal/subscriptions",
+      "pageFile": "pages/sylo-admin/portal-subs.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/admin/vault/portal/users",
+      "pageFile": "pages/sylo-admin/portal-users.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/admin/vault/portal/pricing",
+      "pageFile": "pages/sylo-admin/portal-pricing.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/admin/vault/portal/fees",
+      "pageFile": "pages/sylo-admin/portal-fees.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
       "path": "/wallet/settings",
       "pageFile": "pages/user/module-settings.tsx"
     },
@@ -272,6 +314,12 @@
       "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/account/:section/new",
       "pageFile": "pages/sylo/account-new.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/account/:section/:id/edit",
+      "pageFile": "pages/sylo/sylo-account-edit.tsx"
     },
     {
       "severity": "warning",
@@ -422,6 +470,54 @@
       "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/projects",
       "pageFile": "pages/user/project-entities.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/entity/dashboard",
+      "pageFile": "pages/sylo/entity-hub-dashboard.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/entity/credentials",
+      "pageFile": "pages/sylo/entity-hub-credentials.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/entity/info",
+      "pageFile": "pages/sylo/entity-hub-info.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/entity/:id/dashboard",
+      "pageFile": "pages/user/vault-entity-dashboard-view.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/entity/:id/credentials",
+      "pageFile": "pages/user/vault-entity-credentials-view.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/entity/:id/info",
+      "pageFile": "pages/user/vault-entity-info-view.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/entity/:id/credentials/:acct",
+      "pageFile": "pages/user/vault-entity-credentials-view.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/entity/:id/info/:acct",
+      "pageFile": "pages/user/vault-entity-info-view.tsx"
     },
     {
       "severity": "warning",
@@ -914,12 +1010,22 @@
     {
       "severity": "warning",
       "code": "DEAD_PAGE",
+      "pageFile": "pages/sylo/entity-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
       "pageFile": "pages/sylo/entry-detail.tsx"
     },
     {
       "severity": "warning",
       "code": "DEAD_PAGE",
       "pageFile": "pages/sylo/manage-list.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
+      "pageFile": "pages/sylo-admin/portal.tsx"
     },
     {
       "severity": "warning",
@@ -3465,6 +3571,97 @@
       }
     },
     {
+      "path": "/vault/credit/plans",
+      "component": "SyloPlans",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/plans.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/admin/vault/portal",
+      "component": "PortalOverview",
+      "adminOnly": true,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo-admin/portal-overview.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/admin/vault/portal/orders",
+      "component": "PortalOrders",
+      "adminOnly": true,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo-admin/portal-orders.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/admin/vault/portal/subscriptions",
+      "component": "PortalSubs",
+      "adminOnly": true,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo-admin/portal-subs.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/admin/vault/portal/users",
+      "component": "PortalUsers",
+      "adminOnly": true,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo-admin/portal-users.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/admin/vault/portal/pricing",
+      "component": "PortalPricing",
+      "adminOnly": true,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo-admin/portal-pricing.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/admin/vault/portal/fees",
+      "component": "PortalFees",
+      "adminOnly": true,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo-admin/portal-fees.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
       "path": "/wallet/settings",
       "component": "ModuleSettings",
       "adminOnly": false,
@@ -3794,6 +3991,19 @@
       }
     },
     {
+      "path": "/vault/account/:section/:id/edit",
+      "component": "SyloAccountEdit",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/sylo-account-edit.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
       "path": "/vault/account/:section",
       "component": "SyloAccount",
       "adminOnly": false,
@@ -4112,6 +4322,110 @@
       "allowedRoles": [],
       "source": "USER_ROUTES",
       "pageFile": "pages/user/project-entities.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/entity/dashboard",
+      "component": "EntityHubDashboard",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/entity-hub-dashboard.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/entity/credentials",
+      "component": "EntityHubCredentials",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/entity-hub-credentials.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/entity/info",
+      "component": "EntityHubInfo",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/entity-hub-info.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/entity/:id/dashboard",
+      "component": "VaultEntityDashboardView",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/user/vault-entity-dashboard-view.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/entity/:id/credentials",
+      "component": "VaultEntityCredentialsView",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/user/vault-entity-credentials-view.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/entity/:id/info",
+      "component": "VaultEntityInfoView",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/user/vault-entity-info-view.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/entity/:id/credentials/:acct",
+      "component": "VaultEntityCredentialsView",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/user/vault-entity-credentials-view.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/entity/:id/info/:acct",
+      "component": "VaultEntityInfoView",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/user/vault-entity-info-view.tsx",
       "resolution": {
         "status": "resolved",
         "apiCalls": [],
@@ -6397,8 +6711,10 @@
     "pages/modules/landing.tsx",
     "pages/not-found.tsx",
     "pages/sylo/credit-ui.tsx",
+    "pages/sylo/entity-hub.tsx",
     "pages/sylo/entry-detail.tsx",
     "pages/sylo/manage-list.tsx",
+    "pages/sylo-admin/portal.tsx",
     "pages/user/marketplace-nft.tsx",
     "pages/user/nft-marketplace.tsx",
     "pages/user/vault-entity-dashboard.tsx",
