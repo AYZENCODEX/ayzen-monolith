@@ -19,6 +19,7 @@ import { LOCAL_ACCOUNT_DEFAULT_CATEGORIES } from "@/config/vault-local";
 import { KycDialog } from "@/components/kyc-entries";
 import { GameDialog } from "@/components/game-entries";
 import { Totp } from "./entry-detail";
+import { CategoryLogo } from "@/components/sylo/category-logo";
 
 interface Row { id: number; name: string; sub: string; cat: string; tag?: string; href: string; raw?: any; banned?: boolean }
 interface Cfg {
@@ -221,7 +222,7 @@ export function ManageList({ section }: { section: AccountSection }) {
           <div className="row" style={{ padding: "12px 18px", borderBottom: 0, gap: 12 }}>
             <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.name}`} />
             <Link href={r.href} className="row go" style={{ padding: 0, border: 0, flex: 1, minWidth: 0 }}>
-              <span className="mk">{mark(r.name)}</span>
+              {section === "local" ? <CategoryLogo category={r.cat} size={36} /> : <span className="mk">{mark(r.name)}</span>}
               <div className="g"><b>{r.name}</b><span>{r.sub}</span></div>
               {r.tag && <span className="pill warn">{r.tag}</span>}
               <span className="pill">{r.cat}</span>

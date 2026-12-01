@@ -1523,6 +1523,13 @@ export const MIGRATIONS = [
   // local_accounts ("local" vault) so every entity type gets a badge. ──
   "ALTER TABLE vault_entries ADD COLUMN IF NOT EXISTS score INTEGER NOT NULL DEFAULT 5",
   "ALTER TABLE local_accounts ADD COLUMN IF NOT EXISTS score INTEGER NOT NULL DEFAULT 5",
+  "ALTER TABLE local_accounts ADD COLUMN IF NOT EXISTS seller_name TEXT",
+  "ALTER TABLE local_accounts ADD COLUMN IF NOT EXISTS seller_connection TEXT",
+  "ALTER TABLE local_accounts ADD COLUMN IF NOT EXISTS seller_platform TEXT",
+  "ALTER TABLE local_accounts ADD COLUMN IF NOT EXISTS seller_price REAL",
+  "ALTER TABLE local_accounts ADD COLUMN IF NOT EXISTS seller_date TIMESTAMP",
+  "ALTER TABLE local_accounts ADD COLUMN IF NOT EXISTS seller_social TEXT",
+  "ALTER TABLE local_accounts ADD COLUMN IF NOT EXISTS seller_phone TEXT",
 
   // ── Account tab restructure (Main/Info/Recovery/Wallet sub-tabs) + Drive
   // wallet + follower tracking. See config/fields/entity-create.ts. ────────

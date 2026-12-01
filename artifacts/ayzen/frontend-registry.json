@@ -12,11 +12,11 @@
     "reports/lineage/lineage.json (Phase 04 -- backend endpoint resolution)"
   ],
   "completeness": {
-    "totalRoutes": 225,
-    "resolvedToPage": 225,
-    "totalPageFiles": 225,
-    "deadPages": 16,
-    "routesWithNoApiCalls": 161,
+    "totalRoutes": 233,
+    "resolvedToPage": 233,
+    "totalPageFiles": 232,
+    "deadPages": 17,
+    "routesWithNoApiCalls": 169,
     "routesWithOrphanCalls": 0,
     "routesOk": 64
   },
@@ -534,6 +534,54 @@
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/local/dashboard",
+      "pageFile": "pages/sylo/local-hub-dashboard.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/local/credentials",
+      "pageFile": "pages/sylo/local-hub-credentials.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/local/info",
+      "pageFile": "pages/sylo/local-hub-info.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/local/:id/dashboard",
+      "pageFile": "pages/sylo/local-view-dashboard.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/local/:id/credentials",
+      "pageFile": "pages/sylo/local-view-credentials.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/local/:id/credentials/:acct",
+      "pageFile": "pages/sylo/local-view-credentials.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/local/:id/info",
+      "pageFile": "pages/sylo/local-view-info.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/local/:id/info/:acct",
+      "pageFile": "pages/sylo/local-view-info.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/local/:id",
       "pageFile": "pages/sylo/local-detail.tsx"
     },
@@ -1016,6 +1064,11 @@
       "severity": "warning",
       "code": "DEAD_PAGE",
       "pageFile": "pages/sylo/entry-detail.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
+      "pageFile": "pages/sylo/local-hub.tsx"
     },
     {
       "severity": "warning",
@@ -4482,6 +4535,110 @@
       }
     },
     {
+      "path": "/vault/local/dashboard",
+      "component": "LocalHubDashboard",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/local-hub-dashboard.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/local/credentials",
+      "component": "LocalHubCredentials",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/local-hub-credentials.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/local/info",
+      "component": "LocalHubInfo",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/local-hub-info.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/local/:id/dashboard",
+      "component": "LocalViewDashboard",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/local-view-dashboard.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/local/:id/credentials",
+      "component": "LocalViewCredentials",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/local-view-credentials.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/local/:id/credentials/:acct",
+      "component": "LocalViewCredentials",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/local-view-credentials.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/local/:id/info",
+      "component": "LocalViewInfo",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/local-view-info.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/local/:id/info/:acct",
+      "component": "LocalViewInfo",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/local-view-info.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
       "path": "/vault/local/:id/manage",
       "component": "VaultLocalDetail",
       "adminOnly": false,
@@ -6713,6 +6870,7 @@
     "pages/sylo/credit-ui.tsx",
     "pages/sylo/entity-hub.tsx",
     "pages/sylo/entry-detail.tsx",
+    "pages/sylo/local-hub.tsx",
     "pages/sylo/manage-list.tsx",
     "pages/sylo-admin/portal.tsx",
     "pages/user/marketplace-nft.tsx",
