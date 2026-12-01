@@ -29,7 +29,7 @@ interface Cfg {
 const CFG: Record<AccountSection, Cfg> = {
   entity: {
     url: "/api/vault", label: "entity", del: (id) => `/api/vault/${id}`, href: (id) => `/vault/entity/${id}`,
-    map: (e) => ({ id: e.id, name: e.projectName || `Entity #${e.id}`, sub: e.entitySerial || "Entity", cat: e.status && e.status !== "active" ? e.status : "active", tag: e.status && e.status !== "active" ? e.status : undefined, banned: e.status === "banned" }),
+    map: (e) => ({ id: e.id, name: e.projectName || `Entity #${e.id}`, sub: [e.entityNo != null && `#${String(e.entityNo).padStart(4, "0")}`, e.entitySerial].filter(Boolean).join(" · ") || "Entity", cat: e.status && e.status !== "active" ? e.status : "active", tag: e.status && e.status !== "active" ? e.status : undefined, banned: e.status === "banned" }),
   },
   local: {
     url: "/api/local-accounts", label: "account", del: (id) => `/api/local-accounts/${id}`, status: (id) => `/api/local-accounts/${id}/status`, href: (id) => `/vault/local/${id}`,
@@ -54,7 +54,7 @@ function quickRows(section: AccountSection, r: any): [string, string | null][] {
   const d = (x: unknown) => (x ? new Date(String(x)).toISOString().slice(0, 10) : null);
   const money = (x: unknown) => (x === null || x === undefined ? null : `$${Number(x).toLocaleString()}`);
   switch (section) {
-    case "entity": return [["Serial", v(r.entitySerial)], ["Email", v(r.email)], ["Twitter", v(r.twitterUsername)], ["Discord", v(r.discordUsername)], ["Telegram", v(r.telegramUsername)], ["Wallets", String((r.walletAddresses ?? []).length)], ["Added", d(r.createdAt)]];
+    case "entity": return [["Entity no.", r.entityNo != null ? `#${String(r.entityNo).padStart(4, "0")}` : null], ["Serial", v(r.entitySerial)], ["Email", v(r.email)], ["Twitter", v(r.twitterUsername)], ["Discord", v(r.discordUsername)], ["Telegram", v(r.telegramUsername)], ["Wallets", String((r.walletAddresses ?? []).length)], ["Added", d(r.createdAt)]];
     case "local": return [["Platform", v(r.category)], ["Username", v(r.username)], ["Email", v(r.email)], ["Worth", money(r.account_worth)], ["Buy price", money(r.buy_price)], ["Followers", v(r.followers)], ["2FA", r.twofa ? "Saved" : "Missing"], ["Last login", d(r.account_last_login_date)]];
     case "kyc": return [["Platform", v(r.platform ?? r.category)], ["Name", v(r.name)], ["Username", v(r.username)], ["Email", v(r.email)], ["Worth", money(r.account_worth)], ["Last login", d(r.last_login_at)], ["Status", v(r.status)]];
     default: return [["Platform", v(r.category)], ["Username", v(r.username)], ["Email", v(r.email)], ["Rank", v(r.rank)], ["Level", v(r.level)], ["Account age", v(r.account_age)]];

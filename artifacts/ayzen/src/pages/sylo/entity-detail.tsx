@@ -9,7 +9,7 @@ import { ENTITY_FIELDS } from "@/config/fields/entity-create";
 import { EntryDetail, day, OutOfCredits, isOutOfCredits, type DetailRow, type DetailSection } from "./entry-detail";
 
 interface Entity {
-  id: number; projectName: string; entitySerial?: string | null; email?: string | null; status?: string | null;
+  id: number; projectName: string; entitySerial?: string | null; entityNo?: number | null; email?: string | null; status?: string | null;
   twitterUsername?: string | null; discordUsername?: string | null; telegramUsername?: string | null;
   walletAddresses?: string[]; backupCodes?: string[]; notes?: string | null; createdAt: string; updatedAt?: string;
   [k: string]: unknown;
@@ -60,7 +60,7 @@ export default function SyloEntityDetail() {
   const flagged = e.status && e.status !== "active";
   return (
     <EntryDetail
-      tone="t-brass" backHref={back} backLabel="Entities" eyebrow={`Entity${e.entitySerial ? ` · ${e.entitySerial}` : ""}`}
+      tone="t-brass" backHref={back} backLabel="Entities" eyebrow={`Entity${e.entityNo != null ? ` · #${String(e.entityNo).padStart(4, "0")}` : ""}${e.entitySerial ? ` · ${e.entitySerial}` : ""}`}
       title={e.projectName} sub={e.email ?? undefined}
       badge={flagged ? <span className="pill warn">{e.status}</span> : <span className="pill ok">Active</span>}
       manageHref={`/vault/entity/${e.id}/manage`} editHref={`/vault/account/entity/${e.id}/edit`}

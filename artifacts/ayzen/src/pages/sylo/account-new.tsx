@@ -26,7 +26,7 @@ import { ImapSmtpForm, type EmailAccount } from "@/components/mail/imap-smtp-for
 import { accountPath, isAccountSection, type AccountSection } from "@/lib/sylo-routes";
 
 type Values = Record<string, any>;
-interface Section { mail?: boolean; group: string; sub?: string; title?: string; note?: string; fields: FieldDef[]; chips?: { key: string; options: string[]; required?: boolean } }
+interface Section { mail?: boolean; others?: boolean; group: string; sub?: string; title?: string; note?: string; fields: FieldDef[]; chips?: { key: string; options: string[]; required?: boolean } }
 interface Kind {
   eyebrow: string; title: string; sub: string; cta: string; listLabel: string; listHref: string; tone: string;
   sections: Section[]; initial: Values;
@@ -53,14 +53,32 @@ const split = (group: string, fields: FieldDef[], note?: string): Section[] =>
     .filter((x) => x.fields.length);
 const platform = (tab: string) => pick(ENTITY_FIELDS, (f) => f.tab === tab);
 const EMAIL_FIELDS = only(ENTITY_FIELDS, ["email", "emailPassword", "email2fa", "emailBackupCode", "emailRecovery", "emailRecoveryPassword", "recovery2fa", "recoveryBackupCode"]);
+/** Where the entity was bought from. */
+const SELLER_FIELDS: FieldDef[] = [
+  { key: "sellerName", label: "Seller name", type: "text", placeholder: "Who sold it" },
+  { key: "sellerConnection", label: "Connection", type: "text", placeholder: "How you reached them (friend, group, referral…)" },
+  { key: "sellerPlatform", label: "Platform", type: "text", placeholder: "Where you bought it (Telegram, marketplace…)" },
+  { key: "sellerAddress", label: "Address", type: "text", placeholder: "Their profile link, handle or wallet" },
+];
+const MAX_OTHER = 10;
+const OTHER_BLANK = { platform: "", username: "", password: "", email: "", metric: "", age: "", worth: "" };
+type OtherAcc = typeof OTHER_BLANK & { banned?: boolean; _k?: string };
+const parseOthers = (raw: unknown): OtherAcc[] => {
+  try { const a = typeof raw === "string" ? JSON.parse(raw) : raw; return Array.isArray(a) ? a.map((o) => ({ ...OTHER_BLANK, ...o, _k: newKey() })) : []; } catch { return []; }
+};
+/** Mail is not a platform account: it gets its own group, laid out like a platform (Main · Recovery · Info · Server). */
+const MAIL_GROUP = "Mail server";
 const ENTITY_SECTIONS: Section[] = [
   { group: "Entity", fields: ENTITY_HEAD },
-  { group: "Email", sub: "Main", fields: only(ENTITY_FIELDS, ["email", "emailPassword", "email2fa", "emailBackupCode"]) },
-  { group: "Email", sub: "Recovery", fields: only(ENTITY_FIELDS, ["emailRecovery", "emailRecoveryPassword", "recovery2fa", "recoveryBackupCode"]) },
-  { group: "Email", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
+  { group: MAIL_GROUP, sub: "Main", fields: only(ENTITY_FIELDS, ["email", "emailPassword", "email2fa", "emailBackupCode"]) },
+  { group: MAIL_GROUP, sub: "Recovery", fields: only(ENTITY_FIELDS, ["emailRecovery", "emailRecoveryPassword", "recovery2fa", "recoveryBackupCode"]) },
+  { group: MAIL_GROUP, sub: "Info", fields: only(ENTITY_FIELDS, ["lastLoginAt", "buyDate", "createDate", "currentBuyValue", "currentValue", "followers"]) },
+  { group: MAIL_GROUP, sub: "IMAP / SMTP", mail: true, note: "IMAP / SMTP", fields: [] },
   ...split("Twitter", platform("twitter")),
   ...split("Discord", platform("discord")),
   ...split("Telegram", platform("telegram")),
+  { group: "Other", sub: "Accounts", note: `up to ${MAX_OTHER}`, others: true, fields: [] },
+  { group: "Seller", note: "where it was bought", fields: SELLER_FIELDS },
   { group: "Wallet", fields: only(ENTITY_FIELDS, ["walletAddresses", "backupCodes"]) },
 ];
 void EMAIL_FIELDS;
@@ -82,7 +100,7 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
     eyebrow: "Entity · Add", title: "Add entity", sub: "Name it, then fill each platform’s credentials.", cta: "Save entity",
     listLabel: "Entity", listHref: accountPath("entity", "management"), tone: "brass",
     sections: ENTITY_SECTIONS,
-    initial: { ...blank(ENTITY_SECTIONS.flatMap((s) => s.fields)), score: "5" },
+    initial: { ...blank(ENTITY_SECTIONS.flatMap((s) => s.fields)), score: "5", otherAccounts: [] },
     validate: (v) => (v.projectName?.trim() ? null : "Entity name is required."),
     submit: (v, key) => {
       const payload: Values = { projectName: v.projectName.trim() };
@@ -91,6 +109,8 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
         if (v[f.key] !== "" && v[f.key] != null) payload[f.key] = f.type === "number" ? Number(v[f.key]) : v[f.key];
       }
       const lines = (s: string) => String(s).split("\n").map((x) => x.trim()).filter(Boolean);
+      const others = ((v.otherAccounts ?? []) as OtherAcc[]).filter((o) => o.platform.trim()).slice(0, MAX_OTHER).map(({ _k, ...o }) => o);
+      if (others.length) payload.otherAccounts = JSON.stringify(others);
       if (v.walletAddresses) payload.walletAddresses = lines(v.walletAddresses);
       if (v.backupCodes) payload.backupCodes = lines(v.backupCodes);
       payload.tags = String(v.tags ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -234,6 +254,40 @@ function Fields({ fields, values, set }: { fields: FieldDef[]; values: Values; s
 }
 
 
+/** Up to 10 free-form accounts (Instagram, GitHub, exchange…), each with its own platform + credentials. */
+function OtherAccounts({ list, onChange }: { list: OtherAcc[]; onChange: (next: OtherAcc[]) => void }) {
+  const upd = (i: number, k: keyof typeof OTHER_BLANK, v: string) => onChange(list.map((o, j) => (j === i ? { ...o, [k]: v } : o)));
+  const field = (i: number, k: keyof typeof OTHER_BLANK, label: string, type = "text") => (
+    <div className="fld">
+      <label htmlFor={`oa-${i}-${k}`}>{label}</label>
+      <div className="in" style={{ color: "var(--tx)" }}>
+        <input id={`oa-${i}-${k}`} type={type} autoComplete="off" value={list[i][k] ?? ""} onChange={(e) => upd(i, k, e.target.value)} />
+      </div>
+    </div>
+  );
+  return (
+    <>
+      {list.length === 0 && <p className="hint" style={{ margin: "0 0 12px" }}>No other accounts yet. Add Instagram, GitHub, an exchange… up to {MAX_OTHER}.</p>}
+      {list.map((o, i) => (
+        <div key={o._k ?? i} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginBottom: 12 }}>
+          <div className="row" style={{ padding: "0 0 8px", border: 0 }}>
+            <div className="g"><b>Account {i + 1}</b></div>
+            <button type="button" className="btn sm g" onClick={() => onChange(list.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+          {field(i, "platform", "Platform *")}
+          <div className="two">{field(i, "username", "Username")}{field(i, "password", "Password", "password")}</div>
+          {field(i, "email", "Email")}
+          <div className="two">{field(i, "metric", "Followers / metric")}{field(i, "age", "Age")}</div>
+          {field(i, "worth", "Worth ($)", "number")}
+        </div>
+      ))}
+      <button type="button" className="btn" disabled={list.length >= MAX_OTHER} onClick={() => onChange([...list, { ...OTHER_BLANK, _k: newKey() }])}>
+        + Add account ({list.length}/{MAX_OTHER})
+      </button>
+    </>
+  );
+}
+
 /* ── Edit ────────────────────────────────────────────────────────────── */
 const dateOnly = (v: unknown) => (v ? String(v).slice(0, 10) : "");
 const listOf = (v: unknown): string[] => {
@@ -254,11 +308,13 @@ function valuesFrom(fields: FieldDef[], rec: Values, base: Values = {}): Values 
 
 const ENTITY_EDIT_SECTIONS: Section[] = [
   { group: "Entity", fields: ENTITY_HEAD },
-  ...split("Account", pick(ENTITY_FIELDS, (f) => f.tab === "account" && ["main", "info", "recovery"].includes(f.subtab ?? ""))),
-  { group: "Account", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
+  ...split(MAIL_GROUP, pick(ENTITY_FIELDS, (f) => f.tab === "account" && ["main", "info", "recovery"].includes(f.subtab ?? ""))),
+  { group: MAIL_GROUP, sub: "IMAP / SMTP", mail: true, note: "IMAP / SMTP", fields: [] },
   ...split("Twitter", platform("twitter")),
   ...split("Discord", platform("discord")),
   ...split("Telegram", platform("telegram")),
+  { group: "Other", sub: "Accounts", note: `up to ${MAX_OTHER}`, others: true, fields: [] },
+  { group: "Seller", note: "where it was bought", fields: SELLER_FIELDS },
   { group: "Wallet", fields: only(ENTITY_FIELDS, ["walletAddresses", "backupCodes"]) },
 ];
 
@@ -271,6 +327,7 @@ function editKind(key: AccountSection, id: string, rec: Values): Kind {
     initial.tags = listOf(rec.tags).join(", ");
     initial.walletAddresses = listOf(rec.walletAddresses).join("\n");
     initial.backupCodes = listOf(rec.backupCodes).join("\n");
+    initial.otherAccounts = parseOthers(rec.otherAccounts);
     return {
       ...common, title: "Edit entity", sub: "Change any platform. Only the fields you edit are saved.", sections: ENTITY_EDIT_SECTIONS, initial,
       validate: KINDS.entity.validate,
@@ -284,6 +341,7 @@ function editKind(key: AccountSection, id: string, rec: Values): Kind {
         const lines = (x: string) => String(x ?? "").split("\n").map((y) => y.trim()).filter(Boolean);
         payload.walletAddresses = lines(v.walletAddresses);
         payload.backupCodes = lines(v.backupCodes);
+        payload.otherAccounts = JSON.stringify(((v.otherAccounts ?? []) as OtherAcc[]).filter((o) => o.platform.trim()).slice(0, MAX_OTHER).map(({ _k, ...o }) => o));
         payload.tags = String(v.tags ?? "").split(",").map((x) => x.trim()).filter(Boolean);
         const sc = Number(v.score);
         payload.score = Number.isFinite(sc) ? Math.max(0, Math.min(10, Math.round(sc))) : 5;
@@ -386,6 +444,7 @@ function Form({ kindKey, kindObj }: { kindKey: AccountSection | "kyc-data"; kind
   const filled = (list: Section[]) => list.reduce((n, sec) => {
     let c = sec.fields.filter((f) => f.type !== "toggle" && String(values[f.key] ?? "").trim() !== "" && !(f.key === "score" && values[f.key] === "5")).length;
     if (sec.chips && values[sec.chips.key]) c++;
+    if (sec.others) c += ((values.otherAccounts ?? []) as OtherAcc[]).length;
     return n + c;
   }, 0);
   const dots = (i: number) => {
@@ -460,7 +519,7 @@ function Form({ kindKey, kindObj }: { kindKey: AccountSection | "kyc-data"; kind
                 ))}
               </div>
             )}
-            {cur.mail ? <MailServer email={values.email} /> : <Fields fields={cur.fields} values={values} set={set} />}
+            {cur.mail ? <MailServer email={values.email} /> : cur.others ? <OtherAccounts list={(values.otherAccounts ?? []) as OtherAcc[]} onChange={(n) => set("otherAccounts", n)} /> : <Fields fields={cur.fields} values={values} set={set} />}
             {cur.group === "Platform" && kindKey === "local" && values.category && (
               <div className="hint" style={{ marginTop: -6 }}>{getLocalAccountPlatformMeta(values.category).tips.join(" · ")}</div>
             )}

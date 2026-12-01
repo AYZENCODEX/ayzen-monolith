@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useListVaultEntries } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import {
@@ -675,7 +675,7 @@ function SectionSwitcher({ active, onChange, sections }: { active: Section; onCh
 // ─── Shared dashboard sections (Overview / Project / PnL / …) ─────────────────
 // vaultEntryId omitted → aggregate dashboard across every entity (vault "Entity" tab).
 // vaultEntryId provided → scoped dashboard for that single entity (entity detail page).
-export default function EntityDashboardTabs({ vaultEntryId }: { vaultEntryId?: number }) {
+export default function EntityDashboardTabs({ vaultEntryId, healthSlot }: { vaultEntryId?: number; healthSlot?: ReactNode }) {
   const { data, isLoading } = useListVaultEntries();
   const allEntries: EntryAny[] = (data as EntryAny[] | undefined) ?? [];
   const entries = vaultEntryId ? allEntries.filter(e => e.id === vaultEntryId) : allEntries;
@@ -703,6 +703,8 @@ export default function EntityDashboardTabs({ vaultEntryId }: { vaultEntryId?: n
     { key: "project", label: "Project" },
     { key: "pnl", label: "PnL" },
     ...(!vaultEntryId ? [{ key: "health" as Section, label: "Health" }, { key: "analytics" as Section, label: "Analytics" }] : []),
+    // Single-entity dashboard: Health sits beside PnL (the entity's own health card is passed in).
+    ...(vaultEntryId && healthSlot ? [{ key: "health" as Section, label: "Health" }] : []),
   ];
 
   return (
@@ -713,6 +715,7 @@ export default function EntityDashboardTabs({ vaultEntryId }: { vaultEntryId?: n
         {active === "project" && <ProjectTab vaultEntryId={vaultEntryId} leaderboard={leaderboard} loading={loading} />}
         {active === "pnl" && <PnlTab entries={entries} />}
         {active === "health" && !vaultEntryId && <HealthTab />}
+        {active === "health" && vaultEntryId && healthSlot}
         {active === "analytics" && !vaultEntryId && <AnalyticsTab />}
       </div>
     </div>

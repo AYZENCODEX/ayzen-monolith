@@ -136,6 +136,7 @@
 .sx .nav .subnav a{height:28px;padding:0 10px;font-size:12.5px}
 .sx .nav .subnav a .d{display:none}
 .sx .nav .subnav a.on::before{left:-11px;top:5px;bottom:5px}
+.sx .nav .subnav.sub2{margin:0 0 4px 8px}
 .sx .nav a .chev{font:400 14px var(--mono);color:var(--mu)}
 .sx a.card:hover{border-color:var(--ac)}
 .sx .nav{padding:6px 10px 10px}

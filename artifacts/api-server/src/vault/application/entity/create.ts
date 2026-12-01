@@ -2,6 +2,7 @@ import { encryptField } from "../../crypto/field-encryption";
 import { encryptSeedPhrase } from "../../crypto/seed-phrase";
 import { generateSerial } from "../../domain/serial";
 import { isMissingColumnError } from "../../domain/db-errors";
+import { MAX_OTHER_ACCOUNTS, tooManyOtherAccounts } from "../../domain/entity/fields";
 import { logVaultActivity } from "./activity";
 import { formatVaultEntry as formatRow } from "./representation";
 import type { EntityResult } from "./lifecycle";
@@ -47,12 +48,14 @@ export async function createEntity(userId: number, body: any, deps: EntityCreate
     telegramAccountBackupCode, telegramEmail2fa, telegramEmailBackupCode, telegramRecovery2fa, telegramRecoveryBackupCode,
     score,
     dataEntityId,
+    sellerName, sellerConnection, sellerPlatform, sellerAddress,
   } = body;
 
   if (!projectName) {
     return { status: 400, body: { error: "projectName is required" } };
     
   }
+  if (tooManyOtherAccounts(otherAccounts)) return { status: 400, body: { error: `At most ${MAX_OTHER_ACCOUNTS} other accounts per entity` } };
 
   let serial = generateSerial(userId);
   // VLT-GAP-19: optional Idempotency-Key. A client retry after a lost response must not create a second entity: the serial is pinned to
@@ -77,6 +80,8 @@ export async function createEntity(userId: number, body: any, deps: EntityCreate
     tags: Array.isArray(tags) ? JSON.stringify(tags) : null,
     notes: notes || null,
     otherAccounts: encryptField(otherAccounts || null),
+    sellerName: sellerName || null, sellerConnection: sellerConnection || null,
+    sellerPlatform: sellerPlatform || null, sellerAddress: sellerAddress || null,
     score: Math.max(0, Math.min(10, Number.isFinite(Number(score)) ? Number(score) : 5)),
   };
 

@@ -61,6 +61,24 @@ export const MIGRATIONS = [
   "ALTER TABLE task_submissions ADD COLUMN IF NOT EXISTS profit REAL DEFAULT 0",
   "CREATE TABLE IF NOT EXISTS subscriptions (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE, plan TEXT NOT NULL DEFAULT 'free', status TEXT NOT NULL DEFAULT 'active', coingate_order_id TEXT, coingate_payment_url TEXT, expires_at TIMESTAMP, cancelled_at TIMESTAMP, is_lifetime BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP NOT NULL DEFAULT NOW(), updated_at TIMESTAMP NOT NULL DEFAULT NOW())",
   "ALTER TABLE vault_entries ADD COLUMN IF NOT EXISTS other_accounts TEXT",
+  // Global, app-wide unique entity number (1,2,3… in creation order). The column default pulls from a
+  // sequence, so every insert path (create, import, snapshot restore) gets one automatically and
+  // existing rows are backfilled by the ALTER itself.
+  "CREATE SEQUENCE IF NOT EXISTS vault_entity_no_seq",
+  // First run only: number existing entities 1..N in creation order, then hand the sequence on from N+1.
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'vault_entries' AND column_name = 'entity_no') THEN
+      ALTER TABLE vault_entries ADD COLUMN entity_no INTEGER;
+      UPDATE vault_entries v SET entity_no = r.rn FROM (SELECT id, row_number() OVER (ORDER BY id) AS rn FROM vault_entries) r WHERE r.id = v.id;
+      PERFORM setval('vault_entity_no_seq', COALESCE((SELECT MAX(entity_no) FROM vault_entries), 0) + 1, false);
+      ALTER TABLE vault_entries ALTER COLUMN entity_no SET DEFAULT nextval('vault_entity_no_seq');
+    END IF;
+  END $$`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS vault_entries_entity_no_idx ON vault_entries(entity_no)",
+  "ALTER TABLE vault_entries ADD COLUMN IF NOT EXISTS seller_name TEXT",
+  "ALTER TABLE vault_entries ADD COLUMN IF NOT EXISTS seller_connection TEXT",
+  "ALTER TABLE vault_entries ADD COLUMN IF NOT EXISTS seller_platform TEXT",
+  "ALTER TABLE vault_entries ADD COLUMN IF NOT EXISTS seller_address TEXT",
   "ALTER TABLE projects ADD COLUMN IF NOT EXISTS xp_name TEXT",
   "ALTER TABLE vault_entries ADD COLUMN IF NOT EXISTS email_recovery TEXT",
   "ALTER TABLE vault_entries ADD COLUMN IF NOT EXISTS email_recovery_password TEXT",

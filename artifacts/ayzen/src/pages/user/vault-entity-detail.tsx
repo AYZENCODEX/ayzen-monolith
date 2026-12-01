@@ -1,6 +1,6 @@
 import { useState, useEffect, Suspense, lazy } from "react";
 import { useParams, useLocation, useSearch } from "wouter";
-import { useListVaultEntries } from "@workspace/api-client-react";
+import { useListVaultEntries, customFetch } from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +42,10 @@ type EntryAny = any;
 
 const MAIL_BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
-type DetailTab = "dashboard" | "overview" | "credentials" | "twitter" | "discord" | "telegram" | "wallet" | "gas" | "other";
+type DetailTab = "dashboard" | "overview" | "credentials" | "twitter" | "discord" | "telegram" | "wallet" | "gas" | "other" | "seller";
+
+/** Sylo entity hub views: each is a focused slice of this page (entity list → pick → slice). */
+export type EntityView = "dashboard" | "credentials" | "info";
 
 const TAB_META: Record<DetailTab, { label: string; icon: React.ElementType }> = {
   dashboard:   { label: "Dashboard",   icon: TrendingUp },
@@ -54,9 +57,42 @@ const TAB_META: Record<DetailTab, { label: string; icon: React.ElementType }> = 
   wallet:      { label: "Wallet",      icon: Wallet },
   gas:         { label: "Gas",         icon: Fuel },
   other:       { label: "Other",       icon: Smartphone },
+  seller:      { label: "Seller",      icon: Users },
 };
 
-const TABS: DetailTab[] = ["dashboard", "overview", "credentials", "twitter", "discord", "telegram", "wallet", "gas", "other"];
+const TABS: DetailTab[] = ["dashboard", "overview", "credentials", "twitter", "discord", "telegram", "wallet", "gas", "other", "seller"];
+
+// Per view: Dashboard keeps wallet/gas/other + the dashboard (Overview · Project · PnL · Health);
+// Credentials = account list → account (Main · Recovery · History); Info = Info per platform + Seller.
+const VIEW_TABS: Record<EntityView, DetailTab[]> = {
+  dashboard: ["dashboard", "wallet", "gas", "other"],
+  credentials: ["credentials", "twitter", "discord", "telegram", "other"],
+  info: ["credentials", "twitter", "discord", "telegram", "seller"],
+};
+const VIEW_LABELS: Partial<Record<EntityView, Partial<Record<DetailTab, string>>>> = {
+  credentials: { credentials: "Mail server", other: "Other accounts" },
+  info: { credentials: "Mail server" },
+};
+
+/** Fields shown (and history-tracked) per account, split Main / Recovery. */
+const HISTORY_FIELDS: Record<string, { main: [string, string][]; recovery: [string, string][] }> = {
+  credentials: {
+    main: [["Username", "username"], ["Acct. Pass", "accountPassword"], ["Email", "email"], ["Email Pass", "emailPassword"], ["Acct. 2FA", "account2fa"], ["Acct. Backup", "accountBackupCode"], ["Email 2FA", "email2fa"], ["Email Backup", "emailBackupCode"]],
+    recovery: [["Rec. Email", "emailRecovery"], ["Rec. Pass", "emailRecoveryPassword"], ["Rec. 2FA", "recovery2fa"], ["Rec. Backup", "recoveryBackupCode"]],
+  },
+  twitter: {
+    main: [["Username", "twitterUsername"], ["Password", "twitterPassword"], ["Email", "twitterEmail"], ["Email Pass", "twitterEmailPassword"], ["Acct. 2FA", "twitter2fa"], ["Acct. Backup", "twitterAccountBackupCode"], ["Email 2FA", "twitterEmail2fa"], ["Email Backup", "twitterEmailBackupCode"]],
+    recovery: [["Rec. Email", "twitterEmailRecovery"], ["Rec. Pass", "twitterEmailRecoveryPassword"], ["Rec. 2FA", "twitterRecovery2fa"], ["Rec. Backup", "twitterRecoveryBackupCode"]],
+  },
+  discord: {
+    main: [["Username", "discordUsername"], ["Password", "discordPassword"], ["Email", "discordEmail"], ["Email Pass", "discordEmailPassword"], ["Acct. 2FA", "discord2fa"], ["Acct. Backup", "discordAccountBackupCode"], ["Email 2FA", "discordEmail2fa"], ["Email Backup", "discordEmailBackupCode"]],
+    recovery: [["Rec. Email", "discordEmailRecovery"], ["Rec. Pass", "discordEmailRecoveryPassword"], ["Rec. 2FA", "discordRecovery2fa"], ["Rec. Backup", "discordRecoveryBackupCode"]],
+  },
+  telegram: {
+    main: [["Username", "telegramUsername"], ["Phone", "telegramPhone"], ["Password", "telegramPassword"], ["Email", "telegramLinkedEmail"], ["Email Pass", "telegramLinkedEmailPassword"], ["Acct. 2FA", "telegram2fa"], ["Acct. Backup", "telegramAccountBackupCode"], ["Email 2FA", "telegramEmail2fa"], ["Email Backup", "telegramEmailBackupCode"]],
+    recovery: [["Rec. 2FA", "telegramRecovery2fa"], ["Rec. Backup", "telegramRecoveryBackupCode"]],
+  },
+};
 
 function FieldHistoryDialog({ label, entries, loading, onClose }: {
   label: string; entries: VaultFieldHistoryEntry[]; loading: boolean; onClose: () => void;
@@ -94,10 +130,10 @@ function FieldHistoryDialog({ label, entries, loading, onClose }: {
   );
 }
 
-function CredRow({ label, value, field, entryId }: {
-  label: string; value: string | null | undefined; field?: string; entryId?: number;
+function CredRow({ label, value, field, entryId, plain }: {
+  label: string; value: string | null | undefined; field?: string; entryId?: number; plain?: boolean;
 }) {
-  const [shown, setShown] = useState(false);
+  const [shown, setShown] = useState(!!plain);
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? "");
@@ -257,14 +293,18 @@ function PlatformBanToggle({ banned, pending, onClick }: { banned: boolean; pend
   );
 }
 
-type PlatformSubTab = "main" | "recovery" | "info";
+type PlatformSubTab = "main" | "recovery" | "info" | "history";
 
-function PlatformSubTabs({ subTab, onChange }: { subTab: PlatformSubTab; onChange: (t: PlatformSubTab) => void }) {
-  const items: { id: PlatformSubTab; label: string }[] = [
+function PlatformSubTabs({ subTab, onChange, only }: { subTab: PlatformSubTab; onChange: (t: PlatformSubTab) => void; only?: PlatformSubTab[] }) {
+  const all: { id: PlatformSubTab; label: string }[] = [
     { id: "main", label: "Main" },
     { id: "recovery", label: "Recovery" },
+    { id: "history", label: "History" },
     { id: "info", label: "Info" },
   ];
+  // Legacy full page: Main · Recovery · Info (unchanged). Views pass `only`.
+  const items = only ? all.filter((i) => only.includes(i.id)) : all.filter((i) => i.id !== "history");
+  if (items.length < 2) return null;
   return (
     <div className="flex gap-1 mb-1">
       {items.map(it => (
@@ -279,6 +319,99 @@ function PlatformSubTabs({ subTab, onChange }: { subTab: PlatformSubTab; onChang
           {it.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** History & activity for one account: Main / Recovery fields (tap a field → every past value + when it changed) and the activity log. */
+function HistoryPanel({ platform, entry }: { platform: string; entry: EntryAny }) {
+  const groups = HISTORY_FIELDS[platform];
+  const [sub, setSub] = useState<"main" | "recovery" | "activity">("main");
+  const [open, setOpen] = useState<{ label: string; field: string } | null>(null);
+  const [rows, setRows] = useState<VaultFieldHistoryEntry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [acts, setActs] = useState<{ id: number; action: string; detail?: string | null; createdAt: string }[] | null>(null);
+
+  useEffect(() => {
+    if (sub !== "activity" || acts) return;
+    customFetch<typeof acts>(`/api/vault/${entry.id}/activity`).then((r) => setActs(Array.isArray(r) ? r : [])).catch(() => setActs([]));
+  }, [sub, acts, entry.id]);
+
+  const show = async (label: string, field: string) => {
+    setOpen({ label, field }); setLoading(true);
+    try { setRows(await getVaultFieldHistory(entry.id, field)); } catch { setRows([]); } finally { setLoading(false); }
+  };
+  if (!groups) return null;
+  const list = sub === "activity" ? [] : groups[sub];
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-1">
+        {(["main", "recovery", "activity"] as const).map((k) => (
+          <button key={k} onClick={() => setSub(k)} className={cn("px-2.5 py-1 rounded font-mono text-[9px] uppercase tracking-wider border", sub === k ? "border-primary/40 bg-primary/10 text-primary font-bold" : "border-border/30 text-muted-foreground/50")}>
+            {k === "activity" ? "Activity" : k}
+          </button>
+        ))}
+      </div>
+      {sub !== "activity" && (
+        <Section title={`History · ${sub}`} color="text-primary">
+          {list.map(([label, field]) => (
+            <button key={field} onClick={() => show(label, field)} className="w-full flex items-center justify-between gap-3 py-2.5 border-b border-border/20 last:border-0 text-left">
+              <span className="text-[10px] font-mono text-muted-foreground/50 uppercase tracking-wider">{label}</span>
+              <span className="flex items-center gap-1.5 font-mono text-xs text-foreground/80 truncate">
+                <span className="truncate max-w-[160px]">{entry[field] && !/pass|2fa|backup/i.test(field) ? String(entry[field]) : entry[field] ? "••••••••" : "Not set"}</span>
+                <History className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+              </span>
+            </button>
+          ))}
+          <p className="font-mono text-[10px] text-muted-foreground/40 pt-2">Tap a field to see every previous value and when it changed.</p>
+        </Section>
+      )}
+      {sub === "activity" && (
+        <Section title="Activity" color="text-primary">
+          {acts === null && <div className="flex justify-center py-6"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>}
+          {acts?.length === 0 && <p className="font-mono text-xs text-muted-foreground/50 text-center py-6">No activity yet</p>}
+          {acts?.map((a) => (
+            <div key={a.id} className="py-2 border-b border-border/20 last:border-0">
+              <div className="flex items-center justify-between gap-2 font-mono text-xs"><b className="text-foreground/90">{a.action}</b><span className="text-[10px] text-muted-foreground/50">{new Date(a.createdAt).toLocaleString()}</span></div>
+              {a.detail && <p className="font-mono text-[10px] text-muted-foreground/60 truncate">{a.detail}</p>}
+            </div>
+          ))}
+        </Section>
+      )}
+      {open && <FieldHistoryDialog label={open.label} entries={rows} loading={loading} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+/** Credentials landing: every account on this entity (mail server, Twitter, Discord, Telegram, others). */
+function AccountsGrid({ entry, others, onPick }: { entry: EntryAny; others: any[]; onPick: (t: DetailTab) => void }) {
+  const cards: { tab: DetailTab; label: string; sub?: string | null; banned?: boolean; icon: React.ElementType; color: string }[] = [
+    { tab: "credentials", label: "Mail server", sub: entry.email, icon: Mail, color: "text-cyan-400" },
+    { tab: "twitter", label: "Twitter / X", sub: entry.twitterUsername && `@${entry.twitterUsername}`, banned: entry.twitterBanned, icon: AtSign, color: "text-sky-400" },
+    { tab: "discord", label: "Discord", sub: entry.discordUsername, banned: entry.discordBanned, icon: Hash, color: "text-indigo-400" },
+    { tab: "telegram", label: "Telegram", sub: entry.telegramUsername ? `@${entry.telegramUsername}` : entry.telegramPhone, banned: entry.telegramBanned, icon: Phone, color: "text-blue-400" },
+  ];
+  return (
+    <div className="space-y-2">
+      <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground/50 px-1">Accounts on this entity</p>
+      {cards.map((c) => {
+        const Icon = c.icon; const has = !!c.sub;
+        return (
+          <button key={c.tab} onClick={() => onPick(c.tab)} className={cn("w-full flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left", c.banned ? "border-red-400/30" : "border-card-border", !has && "opacity-60")}>
+            <Icon className={cn("w-5 h-5 flex-shrink-0", c.color)} />
+            <span className="min-w-0 flex-1"><b className="block font-mono text-sm">{c.label}</b><span className="block font-mono text-[11px] text-muted-foreground/60 truncate">{c.sub || "Not added"}</span></span>
+            {c.banned && <span className="pill bad">Banned</span>}
+            <span className="text-muted-foreground/40">›</span>
+          </button>
+        );
+      })}
+      {others.length > 0 && (
+        <button onClick={() => onPick("other")} className="w-full flex items-center gap-3 rounded-xl border border-card-border bg-card px-4 py-3 text-left">
+          <Smartphone className="w-5 h-5 text-orange-400 flex-shrink-0" />
+          <span className="min-w-0 flex-1"><b className="block font-mono text-sm">Other accounts</b><span className="block font-mono text-[11px] text-muted-foreground/60 truncate">{others.map((o) => o.platform).filter(Boolean).join(" · ")}</span></span>
+          <span className="pill">{others.length}</span><span className="text-muted-foreground/40">›</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -318,15 +451,21 @@ function metricLabelFor(platform: string): string {
 // shared entity-view PIN (see components/vault/entity-pin-gate.tsx). The
 // gate wraps the page below so nothing in it mounts — and no vault data for
 // this entity is fetched or rendered — until the correct PIN is entered.
-export default function VaultEntityDetail() {
+export default function VaultEntityDetail({ view }: { view?: EntityView } = {}) {
   return (
     <EntityPinGate>
-      <VaultEntityDetailContent />
+      <VaultEntityDetailContent view={view} />
     </EntityPinGate>
   );
 }
+// Route wrappers for the Sylo entity hub (/vault/entity/:id/{dashboard|credentials|info}).
+export const VaultEntityDashboardView = () => <VaultEntityDetail view="dashboard" />;
+export const VaultEntityCredentialsView = () => <VaultEntityDetail view="credentials" />;
+export const VaultEntityInfoView = () => <VaultEntityDetail view="info" />;
 
-function VaultEntityDetailContent() {
+const pad = (n: unknown) => (n == null || n === "" ? "" : `#${String(n).padStart(4, "0")}`);
+
+function VaultEntityDetailContent({ view }: { view?: EntityView }) {
   const params = useParams<{ id: string }>();
   const navigate = useModuleAwareNavigate();
   const search = useSearch();
@@ -340,8 +479,14 @@ function VaultEntityDetailContent() {
   // (e.g. from the Gas overview's "at risk" list, so clicking an entity
   // there lands directly on that entity's own Gas tab, not the default).
   const initialTab = (new URLSearchParams(search).get("tab") as DetailTab | null);
-  const [tab, setTab] = useState<DetailTab>(initialTab && TABS.includes(initialTab) ? initialTab : "dashboard");
-  const [platformSubTab, setPlatformSubTab] = useState<PlatformSubTab>("main");
+  const viewTabs = view ? VIEW_TABS[view] : TABS;
+  const [tab, setTab] = useState<DetailTab>(
+    initialTab && viewTabs.includes(initialTab) ? initialTab : view === "info" ? "credentials" : view === "credentials" ? "credentials" : "dashboard",
+  );
+  // Credentials view opens on the account list; picking an account opens it.
+  const [picked, setPicked] = useState<boolean>(view !== "credentials" || !!(initialTab && viewTabs.includes(initialTab)));
+  const [platformSubTab, setPlatformSubTab] = useState<PlatformSubTab>(view === "info" ? "info" : "main");
+  const subOnly: PlatformSubTab[] | undefined = view === "credentials" ? ["main", "recovery", "history"] : view === "info" ? ["info"] : undefined;
   const [qrAddress, setQrAddress] = useState<string | null>(null);
   const [worthRefreshing, setWorthRefreshing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -481,55 +626,7 @@ function VaultEntityDetailContent() {
   const openValueDialog = (target?: string) => { setValueDefaultTarget(target); setValueDialogOpen(true); };
   const openFollowerDialog = (target?: string) => { setFollowerDefaultTarget(target); setFollowerDialogOpen(true); };
 
-  return (
-    <div className="space-y-5 page-enter max-w-3xl mx-auto">
-      <ManageHeader
-        backHref={accountPath("entity", "management")} backLabel="Entities" icon={Shield}
-        eyebrow="Entity · Manage" title={entry.projectName}
-        badges={isEntityBanned ? <span className="pill bad">Banned</span> : <span className="pill ok">Active</span>}
-        meta={<><span>{entry.entitySerial}</span>{totalWorth > 0 && <span style={{ color: "var(--brass)" }}>${totalWorth.toFixed(0)} total worth</span>}</>}
-        primary={[
-          { label: "Edit", icon: Edit2, onClick: () => navigate(`/vault/account/entity/${entry.id}/edit`) },
-          { label: "Access", icon: KeyRound, onClick: () => navigate(`/vault/entity/${entry.id}/access`) },
-        ]}
-        groups={[
-          { title: "Record", items: [
-            { label: "Add value", hint: "Log a worth / buy value entry", icon: TrendingUp, onClick: () => openValueDialog(undefined) },
-            { label: "Add followers", hint: "Log a follower count", icon: Users, onClick: () => openFollowerDialog(undefined) },
-            { label: "Receipt", hint: "Link or create a receipt", icon: Sparkles, onClick: () => setReceiptDialogOpen(true) },
-          ] },
-          { title: "Settings", items: [
-            { label: "Email settings", hint: "IMAP / SMTP for this entity", icon: Settings2, onClick: () => setEmailSettingsOpen(true) },
-          ] },
-          { title: "Danger", items: [
-            { label: isEntityBanned ? "Unban entity" : "Ban entity", icon: isEntityBanned ? ShieldOff : Ban, tone: isEntityBanned ? "ok" : "danger", loading: banPending, onClick: handleToggleEntityBan },
-            { label: "Delete entity", hint: "Asks to confirm first", icon: Trash2, tone: "danger", onClick: () => setConfirmDelete(true) },
-          ] },
-        ]}
-      />
-
-      <ManageTabs
-        tabs={TABS.map((t) => ({ id: t, label: TAB_META[t].label, icon: TAB_META[t].icon }))}
-        value={tab} onChange={(t) => { setTab(t); setPlatformSubTab("main"); }}
-      />
-
-      {/* Dashboard Tab — Overview / Project / PnL, scoped to this one entity */}
-      {tab === "dashboard" && (
-        <div className="space-y-4">
-          <div className="flex justify-end gap-1.5">
-            <ValueEntryButton onClick={() => openValueDialog(undefined)} />
-            <FollowerEntryButton onClick={() => openFollowerDialog(undefined)} />
-          </div>
-          <EntityDashboardTabs vaultEntryId={entry.id} />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <ValuePnlPanel compact metric="value" title="Value P&L" sourceType="vault" sourceId={entry.id} />
-            <ValuePnlPanel compact metric="follower" title="Follower P&L" sourceType="vault" sourceId={entry.id} />
-          </div>
-        </div>
-      )}
-
-      {/* Overview Tab */}
-      {tab === "overview" && (
+  const healthCard = (
         <div className="space-y-4">
           {/* Health card */}
           <div className="bg-card border border-card-border rounded-xl p-5">
@@ -652,7 +749,68 @@ function VaultEntityDetailContent() {
               this entity. See components/vault/attachments-section.tsx */}
           <AttachmentsSection entityId={entry.id} />
         </div>
+  );
+
+  return (
+    <div className="space-y-5 page-enter max-w-3xl mx-auto">
+      <ManageHeader
+        backHref={view ? `/vault/entity/${view}` : accountPath("entity", "management")} backLabel="Entities" icon={Shield}
+        eyebrow={`Entity · ${view === "dashboard" ? "Dashboard" : view === "credentials" ? "Credentials" : view === "info" ? "Info" : "Manage"}`} title={entry.projectName}
+        badges={isEntityBanned ? <span className="pill bad">Banned</span> : <span className="pill ok">Active</span>}
+        meta={<><span>{pad(entry.entityNo)} {entry.entitySerial}</span>{totalWorth > 0 && <span style={{ color: "var(--brass)" }}>${totalWorth.toFixed(0)} total worth</span>}</>}
+        primary={view === "credentials" ? [
+          { label: "Access", icon: KeyRound, onClick: () => navigate(`/vault/entity/${entry.id}/access`) },
+          { label: "Share", icon: Users, onClick: () => navigate(`/vault/shared/entity/${entry.id}`) },
+        ] : [
+          { label: "Edit", icon: Edit2, onClick: () => navigate(`/vault/account/entity/${entry.id}/edit`) },
+          { label: "Access", icon: KeyRound, onClick: () => navigate(`/vault/entity/${entry.id}/access`) },
+        ]}
+        groups={[
+          { title: "Record", items: [
+            { label: "Add value", hint: "Log a worth / buy value entry", icon: TrendingUp, onClick: () => openValueDialog(undefined) },
+            { label: "Add followers", hint: "Log a follower count", icon: Users, onClick: () => openFollowerDialog(undefined) },
+            { label: "Receipt", hint: "Link or create a receipt", icon: Sparkles, onClick: () => setReceiptDialogOpen(true) },
+          ] },
+          { title: "Settings", items: [
+            { label: "Email settings", hint: "IMAP / SMTP for this entity", icon: Settings2, onClick: () => setEmailSettingsOpen(true) },
+          ] },
+          { title: "Danger", items: [
+            { label: isEntityBanned ? "Unban entity" : "Ban entity", icon: isEntityBanned ? ShieldOff : Ban, tone: isEntityBanned ? "ok" : "danger", loading: banPending, onClick: handleToggleEntityBan },
+            { label: "Delete entity", hint: "Asks to confirm first", icon: Trash2, tone: "danger", onClick: () => setConfirmDelete(true) },
+          ] },
+        ]}
+      />
+
+      {view === "credentials" && picked && (
+        <button type="button" className="back" onClick={() => setPicked(false)}>‹ Accounts</button>
       )}
+      {!(view === "credentials" && !picked) && !(view === "dashboard" && viewTabs.length < 2) && (
+        <ManageTabs
+          tabs={viewTabs.map((t) => ({ id: t, label: VIEW_LABELS[view as EntityView]?.[t] ?? TAB_META[t].label, icon: TAB_META[t].icon }))}
+          value={tab} onChange={(t) => { setTab(t); setPlatformSubTab(view === "info" ? "info" : "main"); }}
+        />
+      )}
+      {view === "credentials" && !picked && (
+        <AccountsGrid entry={entry} others={others} onPick={(t) => { setTab(t); setPlatformSubTab("main"); setPicked(true); }} />
+      )}
+
+      {/* Dashboard Tab — Overview / Project / PnL, scoped to this one entity */}
+      {tab === "dashboard" && (
+        <div className="space-y-4">
+          <div className="flex justify-end gap-1.5">
+            <ValueEntryButton onClick={() => openValueDialog(undefined)} />
+            <FollowerEntryButton onClick={() => openFollowerDialog(undefined)} />
+          </div>
+          <EntityDashboardTabs vaultEntryId={entry.id} healthSlot={view ? healthCard : undefined} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <ValuePnlPanel compact metric="value" title="Value P&L" sourceType="vault" sourceId={entry.id} />
+            <ValuePnlPanel compact metric="follower" title="Follower P&L" sourceType="vault" sourceId={entry.id} />
+          </div>
+        </div>
+      )}
+
+      {/* Overview Tab (full page). In views, this same card is the dashboard's "Health" tab. */}
+      {tab === "overview" && healthCard}
 
       <ValueEntryDialog
         open={valueDialogOpen}
@@ -675,9 +833,10 @@ function VaultEntityDetailContent() {
       />
 
       {/* Credentials Tab */}
-      {tab === "credentials" && (
+      {tab === "credentials" && picked && (
         <div className="space-y-3">
-          <PlatformSubTabs subTab={platformSubTab} onChange={setPlatformSubTab} />
+          <PlatformSubTabs subTab={platformSubTab} onChange={setPlatformSubTab} only={subOnly} />
+          {platformSubTab === "history" && <HistoryPanel platform="credentials" entry={entry} />}
 
           {platformSubTab === "main" && (
             <Section title="Account Credentials" color="text-cyan-400">
@@ -747,9 +906,10 @@ function VaultEntityDetailContent() {
       )}
 
       {/* Twitter Tab */}
-      {tab === "twitter" && (
+      {tab === "twitter" && picked && (
         <div className="space-y-3">
-          <PlatformSubTabs subTab={platformSubTab} onChange={setPlatformSubTab} />
+          <PlatformSubTabs subTab={platformSubTab} onChange={setPlatformSubTab} only={subOnly} />
+          {platformSubTab === "history" && <HistoryPanel platform="twitter" entry={entry} />}
 
           {platformSubTab === "main" && (
             <Section
@@ -832,9 +992,10 @@ function VaultEntityDetailContent() {
       )}
 
       {/* Discord Tab */}
-      {tab === "discord" && (
+      {tab === "discord" && picked && (
         <div className="space-y-3">
-          <PlatformSubTabs subTab={platformSubTab} onChange={setPlatformSubTab} />
+          <PlatformSubTabs subTab={platformSubTab} onChange={setPlatformSubTab} only={subOnly} />
+          {platformSubTab === "history" && <HistoryPanel platform="discord" entry={entry} />}
 
           {platformSubTab === "main" && (
             <Section
@@ -917,9 +1078,10 @@ function VaultEntityDetailContent() {
       )}
 
       {/* Telegram Tab */}
-      {tab === "telegram" && (
+      {tab === "telegram" && picked && (
         <div className="space-y-3">
-          <PlatformSubTabs subTab={platformSubTab} onChange={setPlatformSubTab} />
+          <PlatformSubTabs subTab={platformSubTab} onChange={setPlatformSubTab} only={subOnly} />
+          {platformSubTab === "history" && <HistoryPanel platform="telegram" entry={entry} />}
 
           {platformSubTab === "main" && (
             <Section
@@ -1130,7 +1292,7 @@ function VaultEntityDetailContent() {
       {tab === "gas" && <EntityGasTab entryId={entry.id} />}
 
       {/* Other Tab */}
-      {tab === "other" && (
+      {tab === "other" && picked && (
         <div className="space-y-4">
           {/* Notes */}
           {entry.notes && (
@@ -1185,6 +1347,19 @@ function VaultEntityDetailContent() {
               <p className="font-mono text-xs text-muted-foreground/40">No other accounts or notes</p>
             </div>
           ) : null}
+        </div>
+      )}
+
+      {/* Seller Tab — where this entity was bought from */}
+      {tab === "seller" && (
+        <div className="space-y-3">
+          <Section title="Seller" color="text-amber-400">
+            <CredRow label="Seller name" value={entry.sellerName} field="sellerName" entryId={entry.id} plain />
+            <CredRow label="Connection" value={entry.sellerConnection} field="sellerConnection" entryId={entry.id} plain />
+            <CredRow label="Platform" value={entry.sellerPlatform} field="sellerPlatform" entryId={entry.id} plain />
+            <CredRow label="Address" value={entry.sellerAddress} field="sellerAddress" entryId={entry.id} plain />
+            <p className="font-mono text-[10px] text-muted-foreground/40 pt-2">Who sold it, how you reached them, which platform and where — tap Change to edit; the 🕘 button shows past values.</p>
+          </Section>
         </div>
       )}
 
