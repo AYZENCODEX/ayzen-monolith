@@ -40,8 +40,8 @@ export async function insertBridgedLocalAccount(a: BridgedLocalAccountInsert) {
 }
 
 // ── per-account value tracking (was routes/value-history.ts) ────────────────
-export async function selectLocalAccountValueHistory(userId: number, id: number) {
-  return db.execute(sql.raw(`SELECT * FROM value_history WHERE user_id = ${userId} AND source_type = 'local' AND source_id = ${id} ORDER BY created_at DESC`));
+export async function selectLocalAccountValueHistory(userId: number, id: number, metric: "value" | "follower" = "value") {
+  return db.execute(sql.raw(`SELECT * FROM value_history WHERE user_id = ${userId} AND source_type = 'local' AND source_id = ${id} AND metric = '${metric}' ORDER BY created_at DESC`));
 }
 
 export async function updateLocalAccountValue(userId: number, id: number, value: number, buyValue: number) {

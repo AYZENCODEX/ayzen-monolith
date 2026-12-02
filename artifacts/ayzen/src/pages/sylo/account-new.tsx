@@ -20,13 +20,14 @@ import { GAME_FIELDS } from "@/config/fields/game-create";
 import { KYC_DATA_FIELDS } from "@/config/fields/kyc-data-create";
 import { KYC_CATEGORIES } from "@/config/vault-kyc";
 import { GAME_CATEGORIES } from "@/config/vault-game";
+import { GAME_INFO_FIELDS, parseGameInfo, gameInfoJson } from "@/config/game-info";
 import { LOCAL_ACCOUNT_DEFAULT_CATEGORIES, getLocalAccountPlatformMeta } from "@/config/vault-local";
 import { useAuth } from "@/hooks/use-auth";
 import { ImapSmtpForm, type EmailAccount } from "@/components/mail/imap-smtp-form";
 import { accountPath, isAccountSection, type AccountSection } from "@/lib/sylo-routes";
 
 type Values = Record<string, any>;
-interface Section { mail?: boolean; others?: boolean; group: string; sub?: string; title?: string; note?: string; fields: FieldDef[]; chips?: { key: string; options: string[]; required?: boolean } }
+interface Section { mail?: boolean; others?: boolean; balances?: boolean; group: string; sub?: string; title?: string; note?: string; fields: FieldDef[]; chips?: { key: string; options: string[]; required?: boolean } }
 interface Kind {
   eyebrow: string; title: string; sub: string; cta: string; listLabel: string; listHref: string; tone: string;
   sections: Section[]; initial: Values;
@@ -70,6 +71,12 @@ const LOCAL_SELLER_FIELDS: FieldDef[] = [
   { key: "seller_social", label: "Social username or link", type: "text", placeholder: "@handle or https://…" },
   { key: "seller_phone", label: "Phone number", type: "text", placeholder: "+880…" },
 ];
+const MAX_BAL = 30;
+type Bal = { asset: string; amount: string; usd: string; _k?: string };
+const parseBals = (raw: unknown): Bal[] => {
+  try { const a = typeof raw === "string" ? JSON.parse(raw) : raw; return Array.isArray(a) ? a.map((o) => ({ asset: String(o.asset ?? ""), amount: String(o.amount ?? ""), usd: String(o.usd ?? ""), _k: newKey() })) : []; } catch { return []; }
+};
+const balsJson = (list: unknown) => JSON.stringify(((list ?? []) as Bal[]).filter((b) => b.asset.trim()).slice(0, MAX_BAL).map(({ _k, ...b }) => b));
 const MAX_OTHER = 10;
 const OTHER_BLANK = { platform: "", username: "", password: "", email: "", metric: "", age: "", worth: "" };
 type OtherAcc = typeof OTHER_BLANK & { banned?: boolean; _k?: string };
@@ -169,11 +176,12 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
       { group: "Exchange", fields: [], chips: { key: "category", options: KYC_CATEGORIES.map((c) => c.name), required: true } },
       ...split("Account", kycOf("account", "main").concat(kycOf("account", "info"), kycOf("account", "recovery"))),
       { group: "Account", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
+      { group: "Balance", note: "what the account holds", balances: true, fields: [] },
       { group: "Seller", fields: kycOf("kyc", "seller") },
     ],
-    initial: { category: "", ...blank(KYC_FIELDS), dataEntityId: null, paid: false },
+    initial: { category: "", ...blank(KYC_FIELDS), dataEntityId: null, paid: false, balances: [] },
     validate: (v) => (v.category ? null : "Pick an exchange."),
-    submit: (v) => customFetch("/api/kyc-entries", { method: "POST", body: JSON.stringify(v) }),
+    submit: (v) => customFetch("/api/kyc-entries", { method: "POST", body: JSON.stringify({ ...v, balances: balsJson(v.balances) }) }),
     invalidate: ["/api/kyc-entries"],
   },
   game: {
@@ -185,12 +193,13 @@ const KINDS: Record<AccountSection | "kyc-data", Kind> = {
       { group: "Email", sub: "Details", fields: pick(GAME_FIELDS, (f) => f.tab === "email") },
       { group: "Email", sub: "Mail server", mail: true, note: "IMAP / SMTP", fields: [] },
       { group: "Info", fields: pick(GAME_FIELDS, (f) => f.tab === "info" && f.key !== "tags").concat({ key: "tags", label: "Tags (comma separated)", type: "text", placeholder: "inventory, prime" }) },
+      { group: "Game info", note: "weapons, skins, rank…", fields: GAME_INFO_FIELDS },
     ],
-    initial: { category: "", ...blank(GAME_FIELDS), tags: "" },
+    initial: { category: "", ...blank(GAME_FIELDS), ...blank(GAME_INFO_FIELDS), tags: "" },
     validate: (v) => (v.category ? null : "Pick a platform."),
     submit: (v) => customFetch("/api/game-entries", {
       method: "POST",
-      body: JSON.stringify({ ...v, tags: String(v.tags ?? "").split(",").map((s) => s.trim()).filter(Boolean) }),
+      body: JSON.stringify({ ...v, tags: String(v.tags ?? "").split(",").map((s) => s.trim()).filter(Boolean), gameInfo: gameInfoJson(v) }),
     }),
     invalidate: ["/api/game-entries"],
   },
@@ -268,6 +277,37 @@ function Fields({ fields, values, set }: { fields: FieldDef[]; values: Values; s
 }
 
 
+/** Balances held on a KYC account: asset / token, how many, and what that is worth in $. */
+function Balances({ list, onChange }: { list: Bal[]; onChange: (next: Bal[]) => void }) {
+  const upd = (i: number, k: keyof Bal, v: string) => onChange(list.map((o, j) => (j === i ? { ...o, [k]: v } : o)));
+  const total = list.reduce((n, b) => n + (Number(b.usd) || 0), 0);
+  const f = (i: number, k: "asset" | "amount" | "usd", label: string, type = "text", ph = "") => (
+    <div className="fld">
+      <label htmlFor={`bal-${i}-${k}`}>{label}</label>
+      <div className="in" style={{ color: "var(--tx)" }}>
+        <input id={`bal-${i}-${k}`} type={type} inputMode={type === "number" ? "decimal" : undefined} placeholder={ph} autoComplete="off" value={list[i][k]} onChange={(e) => upd(i, k, e.target.value)} />
+      </div>
+    </div>
+  );
+  return (
+    <>
+      {list.length === 0 && <p className="hint" style={{ margin: "0 0 12px" }}>No balance yet. Add each coin / token (or USD) the account holds, how many, and its value in $.</p>}
+      {list.map((b, i) => (
+        <div key={b._k ?? i} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginBottom: 12 }}>
+          <div className="row" style={{ padding: "0 0 8px", border: 0 }}>
+            <div className="g"><b>Balance {i + 1}</b></div>
+            <button type="button" className="btn sm g" onClick={() => onChange(list.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+          {f(i, "asset", "Asset / token *", "text", "USDT, BTC, USD…")}
+          <div className="two">{f(i, "amount", "Amount (tokens)", "number", "0")}{f(i, "usd", "Value ($)", "number", "0")}</div>
+        </div>
+      ))}
+      <button type="button" className="btn" disabled={list.length >= MAX_BAL} onClick={() => onChange([...list, { asset: "", amount: "", usd: "", _k: newKey() }])}>+ Add balance</button>
+      {list.length > 0 && <p className="hint" style={{ margin: "12px 0 0" }}>Total: ${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>}
+    </>
+  );
+}
+
 /** Up to 10 free-form accounts (Instagram, GitHub, exchange…), each with its own platform + credentials. */
 function OtherAccounts({ list, onChange }: { list: OtherAcc[]; onChange: (next: OtherAcc[]) => void }) {
   const upd = (i: number, k: keyof typeof OTHER_BLANK, v: string) => onChange(list.map((o, j) => (j === i ? { ...o, [k]: v } : o)));
@@ -339,6 +379,8 @@ function editKind(key: AccountSection, id: string, rec: Values): Kind {
     const fields = ENTITY_EDIT_SECTIONS.flatMap((x) => x.fields);
     const initial = valuesFrom(fields, rec, { score: rec.score ?? 5 });
     initial.tags = listOf(rec.tags).join(", ");
+  const gi = parseGameInfo(rec.game_info ?? rec.gameInfo);
+  for (const f of GAME_INFO_FIELDS) initial[f.key] = gi[f.key.slice(3)] ?? "";
     initial.walletAddresses = listOf(rec.walletAddresses).join("\n");
     initial.backupCodes = listOf(rec.backupCodes).join("\n");
     initial.otherAccounts = parseOthers(rec.otherAccounts);
@@ -392,8 +434,8 @@ function editKind(key: AccountSection, id: string, rec: Values): Kind {
   }
   if (key === "kyc") {
     return {
-      ...common, title: "Edit KYC entry", sub: "Update account details or seller.", initial: valuesFrom(fields, rec, { category: rec.category ?? "", dataEntityId: rec.dataEntityId ?? null, paid: !!rec.paid }),
-      submit: (v) => customFetch(`/api/kyc-entries/${id}`, { method: "PUT", body: JSON.stringify(v) }),
+      ...common, title: "Edit KYC entry", sub: "Update account details or seller.", initial: valuesFrom(fields, rec, { category: rec.category ?? "", dataEntityId: rec.dataEntityId ?? null, paid: !!rec.paid, balances: parseBals(rec.balances) }),
+      submit: (v) => customFetch(`/api/kyc-entries/${id}`, { method: "PUT", body: JSON.stringify({ ...v, balances: balsJson(v.balances) }) }),
       invalidate: ["/api/kyc-entries", "sylo"],
     };
   }
@@ -402,7 +444,7 @@ function editKind(key: AccountSection, id: string, rec: Values): Kind {
   return {
     ...common, title: "Edit game account", sub: "Update account, email or info.", initial,
     submit: (v) => customFetch(`/api/game-entries/${id}`, {
-      method: "PUT", body: JSON.stringify({ ...v, tags: String(v.tags ?? "").split(",").map((x) => x.trim()).filter(Boolean) }),
+      method: "PUT", body: JSON.stringify({ ...v, tags: String(v.tags ?? "").split(",").map((x) => x.trim()).filter(Boolean), gameInfo: gameInfoJson(v) }),
     }),
     invalidate: ["/api/game-entries", "sylo"],
   };
@@ -461,6 +503,7 @@ function Form({ kindKey, kindObj }: { kindKey: AccountSection | "kyc-data"; kind
   const filled = (list: Section[]) => list.reduce((n, sec) => {
     let c = sec.fields.filter((f) => f.type !== "toggle" && String(values[f.key] ?? "").trim() !== "" && !(f.key === "score" && values[f.key] === "5")).length;
     if (sec.chips && values[sec.chips.key]) c++;
+    if (sec.balances) c += ((values.balances ?? []) as Bal[]).length;
     if (sec.others) c += ((values.otherAccounts ?? []) as OtherAcc[]).length;
     return n + c;
   }, 0);
@@ -536,7 +579,7 @@ function Form({ kindKey, kindObj }: { kindKey: AccountSection | "kyc-data"; kind
                 ))}
               </div>
             )}
-            {cur.mail ? <MailServer email={values.email} /> : cur.others ? <OtherAccounts list={(values.otherAccounts ?? []) as OtherAcc[]} onChange={(n) => set("otherAccounts", n)} /> : <Fields fields={cur.fields} values={values} set={set} />}
+            {cur.mail ? <MailServer email={values.email} /> : cur.balances ? <Balances list={(values.balances ?? []) as Bal[]} onChange={(n) => set("balances", n)} /> : cur.others ? <OtherAccounts list={(values.otherAccounts ?? []) as OtherAcc[]} onChange={(n) => set("otherAccounts", n)} /> : <Fields fields={cur.fields} values={values} set={set} />}
             {cur.group === "Platform" && kindKey === "local" && values.category && (
               <div className="hint" style={{ marginTop: -6 }}>{getLocalAccountPlatformMeta(values.category).tips.join(" · ")}</div>
             )}

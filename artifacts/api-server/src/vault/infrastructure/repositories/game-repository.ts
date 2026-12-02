@@ -21,6 +21,8 @@ export interface GameEntryWrite {
   level: unknown;
   accountAge: unknown;
   tags: unknown;
+  /** JSON text of in-game info (weapons, skins, …). undefined on update = keep. */
+  gameInfo?: unknown;
 }
 
 export interface GameListingFilter {
@@ -58,11 +60,11 @@ export async function insertGameEntry(userId: number, row: GameEntryWrite) {
       INSERT INTO game_entries
         (user_id, category, username, account_password, notes,
          email, email_password, email_2fa, email_backup_code,
-         rank, level, account_age, tags)
+         rank, level, account_age, tags, game_info)
       VALUES
         (${userId}, ${safe(row.category)}, ${safe(row.username)}, ${safe(row.accountPassword)}, ${safe(row.notes)},
          ${safe(row.email)}, ${safe(row.emailPassword)}, ${safe(row.email2fa)}, ${safe(row.emailBackupCode)},
-         ${safe(row.rank)}, ${safe(row.level)}, ${safe(row.accountAge)}, ${safeTags(row.tags)})
+         ${safe(row.rank)}, ${safe(row.level)}, ${safe(row.accountAge)}, ${safeTags(row.tags)}, ${safe(row.gameInfo)})
       RETURNING *
     `));
 }
@@ -78,6 +80,7 @@ export async function updateGameEntry(id: number, userId: number, row: GameEntry
         email = ${safe(row.email)}, email_password = ${safe(row.emailPassword)}, email_2fa = ${safe(row.email2fa)}, email_backup_code = ${safe(row.emailBackupCode)},
         rank = ${safe(row.rank)}, level = ${safe(row.level)}, account_age = ${safe(row.accountAge)},
         tags = ${row.tags !== undefined ? safeTags(row.tags) : "tags"},
+        game_info = ${row.gameInfo !== undefined ? safe(row.gameInfo) : "game_info"},
         updated_at = NOW()
       WHERE id = ${id} AND user_id = ${userId}
       RETURNING *

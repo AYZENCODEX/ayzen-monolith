@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "registryId": "frontend-registry",
-  "generatedAt": "2026-12-01",
+  "generatedAt": "2026-12-02",
   "generatedBy": "tools/ui-circuit-validator/build.mjs",
   "schema": "schemas/ui-circuit/frontend-route-entry.v1.json",
   "sourceRegistries": [
@@ -12,11 +12,11 @@
     "reports/lineage/lineage.json (Phase 04 -- backend endpoint resolution)"
   ],
   "completeness": {
-    "totalRoutes": 233,
-    "resolvedToPage": 233,
-    "totalPageFiles": 232,
+    "totalRoutes": 235,
+    "resolvedToPage": 235,
+    "totalPageFiles": 234,
     "deadPages": 17,
-    "routesWithNoApiCalls": 169,
+    "routesWithNoApiCalls": 171,
     "routesWithOrphanCalls": 0,
     "routesOk": 64
   },
@@ -164,6 +164,12 @@
       "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/access/:kind",
       "pageFile": "pages/sylo/access-list.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/access/:kind/:id",
+      "pageFile": "pages/sylo/access-account.tsx"
     },
     {
       "severity": "warning",
@@ -344,6 +350,12 @@
       "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/wallet-hub/:subtab",
       "pageFile": "pages/user/vault-wallet-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/enrollment/new",
+      "pageFile": "pages/sylo/enrollment-new.tsx"
     },
     {
       "severity": "warning",
@@ -3546,6 +3558,19 @@
       }
     },
     {
+      "path": "/vault/access/:kind/:id",
+      "component": "SyloAccessAccount",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/access-account.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
       "path": "/vault/credit",
       "component": "SyloCredit",
       "adminOnly": false,
@@ -4102,6 +4127,19 @@
       "allowedRoles": [],
       "source": "USER_ROUTES",
       "pageFile": "pages/user/vault-wallet-hub.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/enrollment/new",
+      "component": "SyloEnrollmentNew",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/enrollment-new.tsx",
       "resolution": {
         "status": "resolved",
         "apiCalls": [],

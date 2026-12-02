@@ -105,7 +105,7 @@ export default function VaultEnrollmentEntity() {
   );
 
   return (
-    <VaultSectionPage title={meta.title} description={meta.description} icon={meta.icon}>
+    <VaultSectionPage headerExtra={<Link href="/vault/enrollment/new" className="btn p">+ Enroll</Link>} title={meta.title} description={meta.description} icon={meta.icon}>
       {loading ? (
         <div className="card"><div className="row" style={{ padding: "14px 18px" }} role="status"><div className="g"><b>Loading…</b></div></div></div>
       ) : filtered.length === 0 ? (

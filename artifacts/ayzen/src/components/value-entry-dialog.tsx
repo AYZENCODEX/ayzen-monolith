@@ -157,8 +157,9 @@ export function ValueEntryButton({ onClick }: { onClick: () => void }) {
 
 // ─── Follower tracking — same add/set + note + history pattern as value ──────
 export function FollowerEntryDialog({
-  open, onOpenChange, sourceId, title, targets, defaultTarget, onSaved,
+  open, onOpenChange, sourceId, title, targets, defaultTarget, onSaved, sourceType = "vault",
 }: {
+  sourceType?: SourceType;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sourceId: number;
@@ -180,11 +181,11 @@ export function FollowerEntryDialog({
     if (!open) return;
     setTarget(defaultTarget ?? targets?.[0]?.value ?? "entity");
     setMode("add"); setValue(""); setNote("");
-    fetch(`${BASE}/api/vault/${sourceId}/value-history?metric=follower`, { headers: { Authorization: `Bearer ${localStorage.getItem("ayzen_token") ?? ""}` } })
+    fetch(`${BASE}${sourceType === "local" ? "/api/local-accounts" : "/api/vault"}/${sourceId}/value-history?metric=follower`, { headers: { Authorization: `Bearer ${localStorage.getItem("ayzen_token") ?? ""}` } })
       .then(r => r.ok ? r.json() : [])
       .then(data => setHistory(Array.isArray(data) ? data : []))
       .catch(() => setHistory([]));
-  }, [open, sourceId, defaultTarget]);
+  }, [open, sourceType, sourceId, defaultTarget]);
 
   const save = async () => {
     const n = Number(value);
@@ -193,7 +194,7 @@ export function FollowerEntryDialog({
     }
     setSaving(true);
     try {
-      const res = await fetch(`${BASE}/api/vault/${sourceId}/followers`, {
+      const res = await fetch(`${BASE}${sourceType === "local" ? "/api/local-accounts" : "/api/vault"}/${sourceId}/followers`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("ayzen_token") ?? ""}` },
         body: JSON.stringify({ target, mode, value: n, note: note || null, label: selected?.label ?? title }),

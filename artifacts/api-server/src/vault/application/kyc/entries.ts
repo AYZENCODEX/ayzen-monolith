@@ -66,6 +66,7 @@ export async function createKycEntry(userId: number, body: unknown): Promise<Use
       // KYC · Seller
       platform: d(b.platform, null), buyPrice: d(b.buyPrice, 0), location: d(b.location, null), connection: d(b.connection, null),
       contactNumber: d(b.contactNumber, null), buyDate: d(b.buyDate, null), paid: d(b.paid, false), sellerName: d(b.sellerName, null), socialAccount: d(b.socialAccount, null),
+      balances: d(b.balances, null),
     });
     const row = result.rows[0] as any;
     const withData = row.data_entity_id ? await fetchKycEntryWithData(row.id) : row;
@@ -119,6 +120,7 @@ export async function editKycEntry(userId: number, idParam: unknown, body: unkno
       contactNumber: b.contactNumber, buyDate: b.buyDate,
       paid: b.paid,
       sellerName: b.sellerName, socialAccount: b.socialAccount,
+      balances: b.balances,
     });
     if (!result.rows.length) return { status: 404, body: { error: "Not found or forbidden" } };
     const row = result.rows[0] as any;

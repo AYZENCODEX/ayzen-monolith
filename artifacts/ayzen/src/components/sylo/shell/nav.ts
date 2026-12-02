@@ -46,6 +46,8 @@ export const NAV: NavGroup[] = [
       { key: "access-entity", label: "Entity", href: "/vault/access/entity", tone: "brass", match: ["/vault/access/entity"] },
       { key: "access-local", label: "Local accounts", href: "/vault/access/local", tone: "patina", match: ["/vault/access/local"] },
       { key: "access-kyc", label: "KYC", href: "/vault/access/kyc", tone: "copper", match: ["/vault/access/kyc"] },
+      { key: "access-game", label: "Game", href: "/vault/access/game", tone: "slate", match: ["/vault/access/game"] },
+      { key: "access-enrollment", label: "Enrollment", href: "/vault/access/enrollment", tone: "slate", match: ["/vault/access/enrollment"] },
     ],
   },
   {

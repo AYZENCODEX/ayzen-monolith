@@ -99,6 +99,8 @@ const SyloConsole       = lazy(() => import("@/pages/sylo/console"));
 const SyloAccount       = lazy(() => import("@/pages/sylo/account"));
 const SyloConnectors    = lazy(() => import("@/pages/sylo/connectors"));
 const SyloAccessList    = lazy(() => import("@/pages/sylo/access-list"));
+const SyloEnrollmentNew = lazy(() => import("@/pages/sylo/enrollment-new"));
+const SyloAccessAccount = lazy(() => import("@/pages/sylo/access-account"));
 const SyloAccountNew    = lazy(() => import("@/pages/sylo/account-new"));
 const SyloKycDataNew    = lazy(() => import("@/pages/sylo/kyc-data-new"));
 const SyloLocalDetail    = lazy(() => import("@/pages/sylo/local-detail"));
@@ -313,6 +315,7 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/vault/settings/connectors", component: SyloConnectors },
   // Access: pick an entity / local account / KYC entry, then open its mailbox + 2FA + backup codes.
   { path: "/vault/access/:kind",   component: SyloAccessList },
+  { path: "/vault/access/:kind/:id", component: SyloAccessAccount },
   // Sylo credit storefront: buy AZN, orders, saved payment methods, usage (backend: routes/sylo-credit.ts).
   { path: "/vault/credit",                         component: SyloCredit },
   { path: "/vault/credit/orders",                  component: SyloCreditOrders },
@@ -364,6 +367,7 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/vault/wallet-hub/:subtab",   component: VaultWalletHub },
   // Phase 4 — Vault Sidebar Restructure (Enroll / Security / Backup / Shared)
   // Enrollment hub — Overview / Entity / Project / Linked
+  { path: "/vault/enrollment/new",               component: SyloEnrollmentNew },
   { path: "/vault/enrollment/overview",          component: VaultEnrollmentOverview },
   // Entity — Overview/Ongoing/Past hierarchy (one component, :view param).
   // The bare "/entity" path is kept as a fallback that renders Overview,
