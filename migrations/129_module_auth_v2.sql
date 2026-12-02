@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS module_otps (
   used_at TIMESTAMP,
   requested_ip TEXT,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  CONSTRAINT module_otps_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth')),
+  CONSTRAINT module_otps_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')),
   CONSTRAINT module_otps_purpose_chk CHECK (purpose IN ('signup','login','reset'))
 );
 CREATE INDEX IF NOT EXISTS module_otps_lookup_idx ON module_otps(module, purpose, identifier_norm, created_at DESC);

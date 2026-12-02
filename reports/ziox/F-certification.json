@@ -3,9 +3,9 @@
   "roadmap": "AYZEN ZIOX Public Production Readiness",
   "phase": "F",
   "name": "Deployment & Cloud Production Hardening",
-  "generatedAt": "2026-09-29T06:07:59.081Z",
-  "status": "PASS",
-  "implementation": "complete",
+  "generatedAt": "2026-12-02T09:19:29.097Z",
+  "status": "BLOCKED",
+  "implementation": "blocked",
   "subphases": [
     "F1",
     "F2",
@@ -18,10 +18,10 @@
     {
       "id": "F1",
       "description": "Cloud hardening validator",
-      "status": "PASS",
+      "status": "FAIL",
       "command": "pnpm run validate:cloud-phases",
-      "exitCode": 0,
-      "output": "> workspace@0.0.0 validate:cloud-phases /home/runner/workspace\n> node scripts/validate-cloud-phases.mjs\n\nCloud phases 11–30 validation passed (15 deployables)"
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2431\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
     },
     {
       "id": "F2",
@@ -58,18 +58,40 @@
     {
       "id": "F5",
       "description": "CI/CD promotion validator",
-      "status": "PASS",
+      "status": "FAIL",
       "command": "pnpm run validate:cicd-phases",
-      "exitCode": 0,
-      "output": "> workspace@0.0.0 validate:cicd-phases /home/runner/workspace\n> node scripts/validate-cicd-phases.mjs\n\nCI/CD phases 10–30 validation passed (15 deployables)"
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2454\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
     },
     {
       "id": "F6",
       "description": "ZIOX-F certification",
-      "status": "PASS"
+      "status": "FAIL"
     }
   ],
-  "failures": [],
+  "failures": [
+    {
+      "id": "F1",
+      "description": "Cloud hardening validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:cloud-phases",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2431\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "F5",
+      "description": "CI/CD promotion validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:cicd-phases",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2454\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "F6",
+      "description": "ZIOX-F certification",
+      "status": "FAIL"
+    }
+  ],
   "evidence": {
     "sourceDocument": "attached_assets/AYZEN_ZIOX_Public_Production_Readiness_Roadmap_1790636953669.md",
     "validator": "scripts/validate-ziox.mjs"

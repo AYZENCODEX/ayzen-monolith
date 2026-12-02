@@ -5,11 +5,19 @@
     0,
     18
   ],
-  "generatedAt": "2026-09-29T06:06:07.500Z",
-  "repositoryStatus": "implemented",
+  "generatedAt": "2026-12-02T09:18:44.791Z",
+  "repositoryStatus": "failed",
   "productionReadiness": "UNVERIFIED",
   "phases": 19,
-  "failures": [],
+  "failures": [
+    "ANTAS sub-phases failed: ANTAS-01.1 missing evidence: docs/antas/build/reproducibility.md\nANTAS-01.3 missing evidence: docs/antas/build/reproducibility.md\nANTAS-01.4 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01.1 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01.3 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01.4 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS toolchain failed: Node 22 is active; repository requires Node 24\nactive pnpm version is not 10.26.1",
+    "ANTAS vault controls failed: vault marker missing: decrypt"
+  ],
   "notices": [
     "Runtime, provider, staging, production, and release-owner gates remain UNVERIFIED."
   ]

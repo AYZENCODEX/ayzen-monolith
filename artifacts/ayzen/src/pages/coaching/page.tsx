@@ -1,0 +1,68 @@
+import type { ReactNode } from "react";
+import { useLocation } from "wouter";
+import { NAV, can, type NavItem } from "@ayzen/coaching-core";
+import { CoachingShell, useCoachingMe } from "@/components/coaching/coaching-shell";
+import BatchDashboard from "./batches";
+import BatchCreate from "./batch-create";
+import BatchEdit from "./batch-edit";
+import StudentList from "./students";
+import StudentEnroll from "./student-enroll";
+import StudentDetail from "./student-detail";
+import StudentEdit from "./student-edit";
+import BatchProgress from "./batch-progress";
+import BatchSyllabus from "./batch-syllabus";
+import PresenceToday from "./presence-today";
+import AttendanceSheet from "./attendance-sheet";
+import PresenceReport from "./presence-report";
+import PaymentsBatch from "./payments-batch";
+import DueList from "./due-list";
+import VerifyRequests from "./verify-requests";
+import Invoices from "./invoices";
+
+function flatten(items: readonly NavItem[]): NavItem[] {
+  return items.flatMap((i) => (i.children ? flatten(i.children) : [i]));
+}
+
+function Forbidden() {
+  return <p className="text-sm text-muted-foreground">You do not have access to this page.</p>;
+}
+
+/** Page guard: the API enforces permissions too, this just avoids showing a dead form. */
+function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
+  const me = useCoachingMe().data;
+  if (!me || !("role" in me)) return null; // shell shows loading / setup
+  return can(me.role, permission) ? <>{children}</> : <Forbidden />;
+}
+
+/** One page for every /coaching/* path. Phases 1A-4A wire batches, students, syllabus, attendance, the presence report and payments (batch collection, due list, verify, invoices); the rest stay placeholders. */
+export default function CoachingPage() {
+  const [location] = useLocation();
+  const batchEdit = /^\/coaching\/batches\/edit\/(\d+)$/.exec(location);
+  const studentView = /^\/coaching\/students\/view\/(\d+)$/.exec(location);
+  const studentEdit = /^\/coaching\/students\/edit\/(\d+)$/.exec(location);
+  const sheet = /^\/coaching\/presence\/batch\/(\d+)$/.exec(location);
+  const syllabus = /^\/coaching\/batches\/syllabus\/(\d+)$/.exec(location);
+  const item = flatten(NAV).find((i) => i.path === location);
+  const title = sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView ? "Student" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
+
+  let body: ReactNode;
+  if (location === "/coaching/batches") body = <RequirePermission permission="batches.view"><BatchDashboard /></RequirePermission>;
+  else if (location === "/coaching/batches/new") body = <RequirePermission permission="batches.manage"><BatchCreate /></RequirePermission>;
+  else if (location === "/coaching/batches/progress") body = <RequirePermission permission="batches.view"><BatchProgress /></RequirePermission>;
+  else if (location === "/coaching/presence") body = <RequirePermission permission="presence.mark"><PresenceToday /></RequirePermission>;
+  else if (location === "/coaching/presence/report") body = <RequirePermission permission="presence.view"><PresenceReport /></RequirePermission>;
+  else if (location === "/coaching/payments" || location === "/coaching/batches/payment") body = <RequirePermission permission="payments.view"><PaymentsBatch /></RequirePermission>;
+  else if (location === "/coaching/payments/due") body = <RequirePermission permission="payments.view"><DueList /></RequirePermission>;
+  else if (location === "/coaching/payments/verify") body = <RequirePermission permission="payments.verify"><VerifyRequests /></RequirePermission>;
+  else if (location === "/coaching/payments/invoices") body = <RequirePermission permission="payments.view"><Invoices /></RequirePermission>;
+  else if (sheet) body = <RequirePermission permission="presence.view"><AttendanceSheet id={Number(sheet[1])} /></RequirePermission>;
+  else if (syllabus) body = <RequirePermission permission="batches.view"><BatchSyllabus id={Number(syllabus[1])} /></RequirePermission>;
+  else if (batchEdit) body = <RequirePermission permission="batches.manage"><BatchEdit id={Number(batchEdit[1])} /></RequirePermission>;
+  else if (location === "/coaching/students") body = <RequirePermission permission="students.view"><StudentList /></RequirePermission>;
+  else if (location === "/coaching/students/new") body = <RequirePermission permission="students.enroll"><StudentEnroll /></RequirePermission>;
+  else if (studentView) body = <RequirePermission permission="students.view"><StudentDetail id={Number(studentView[1])} /></RequirePermission>;
+  else if (studentEdit) body = <RequirePermission permission="students.enroll"><StudentEdit id={Number(studentEdit[1])} /></RequirePermission>;
+  else body = <p className="text-sm text-muted-foreground">{title} — coming in a later phase.</p>;
+
+  return <CoachingShell title={title}>{body}</CoachingShell>;
+}

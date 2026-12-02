@@ -1,4 +1,4 @@
-export type ModuleId = "sylo" | "ryft" | "fyra" | "verve" | "skarn" | "warde" | "wisp" | "zynth";
+export type ModuleId = "sylo" | "ryft" | "fyra" | "verve" | "skarn" | "warde" | "wisp" | "zynth" | "okas";
 
 export interface ModuleDefinition {
   readonly id: ModuleId;

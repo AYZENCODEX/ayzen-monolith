@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS module_auth_events (
   user_agent TEXT,
   detail JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  CONSTRAINT module_auth_events_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth')),
+  CONSTRAINT module_auth_events_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')),
   CONSTRAINT module_auth_events_event_chk CHECK (event IN ('signup','login','logout','continue','password_reset_requested','password_reset_completed')),
   CONSTRAINT module_auth_events_outcome_chk CHECK (outcome IN ('success','failure'))
 );
@@ -93,7 +93,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'user_sessions_module_chk') THEN
     ALTER TABLE user_sessions ADD CONSTRAINT user_sessions_module_chk CHECK (
       (module IS NULL AND module_account_id IS NULL)
-      OR (module IS NOT NULL AND module_account_id IS NOT NULL AND module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth'))
+      OR (module IS NOT NULL AND module_account_id IS NOT NULL AND module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas'))
     ) NOT VALID;
     ALTER TABLE user_sessions VALIDATE CONSTRAINT user_sessions_module_chk;
   END IF;

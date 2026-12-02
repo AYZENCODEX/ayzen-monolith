@@ -3,15 +3,17 @@
   "subphase": "ANTAS-01.3",
   "phase": "ANTAS-01",
   "name": "Generated Artifact Hygiene",
-  "generatedAt": "2026-09-29T06:06:06.715Z",
-  "repositoryStatus": "PASS",
+  "generatedAt": "2026-12-02T09:18:39.920Z",
+  "repositoryStatus": "BLOCKED",
   "runtimeStatus": "UNVERIFIED",
   "productionStatus": "UNVERIFIED",
   "requiredEvidence": [
     "docs/antas/build/reproducibility.md",
     "scripts/antas/inventory-lib.mjs"
   ],
-  "missingEvidence": [],
+  "missingEvidence": [
+    "docs/antas/build/reproducibility.md"
+  ],
   "productionReady": false,
   "rule": "Repository evidence does not establish runtime, staging, provider, or production behavior."
 }

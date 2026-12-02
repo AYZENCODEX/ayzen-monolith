@@ -1,10 +1,14 @@
 {
   "schemaVersion": 1,
   "roadmap": "ANTAS",
-  "generatedAt": "2026-09-29T06:06:06.723Z",
+  "generatedAt": "2026-12-02T09:18:39.938Z",
   "subphases": 69,
-  "repositoryStatus": "implemented",
+  "repositoryStatus": "failed",
   "runtimeStatus": "UNVERIFIED",
   "productionReadiness": "UNVERIFIED",
-  "failures": []
+  "failures": [
+    "ANTAS-01.1 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01.3 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01.4 missing evidence: docs/antas/build/reproducibility.md"
+  ]
 }

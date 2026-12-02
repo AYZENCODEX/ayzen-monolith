@@ -1,25 +1,19 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-09-29T06:06:07.449Z",
-  "files": 1321,
-  "anyOccurrences": 3138,
+  "generatedAt": "2026-12-02T09:18:44.741Z",
+  "files": 2170,
+  "anyOccurrences": 4275,
   "todoFixmeOccurrences": 13,
   "largeFiles": [
     {
       "file": "artifacts/ayzen/src/pages/user/mailbox.tsx",
-      "lines": 4179,
+      "lines": 4180,
       "any": 18,
       "todoFixme": 0
     },
     {
-      "file": "artifacts/api-server/src/routes/finance.ts",
-      "lines": 2962,
-      "any": 33,
-      "todoFixme": 0
-    },
-    {
       "file": "artifacts/api-server/src/lib/schema-migrations.ts",
-      "lines": 2770,
+      "lines": 3666,
       "any": 9,
       "todoFixme": 0
     },
@@ -31,50 +25,56 @@
     },
     {
       "file": "artifacts/ayzen/src/pages/user/teams.tsx",
-      "lines": 2055,
+      "lines": 2056,
       "any": 21,
       "todoFixme": 0
     },
     {
-      "file": "artifacts/ayzen/src/pages/user/vault.tsx",
-      "lines": 1979,
-      "any": 22,
-      "todoFixme": 0
-    },
-    {
-      "file": "artifacts/api-server/src/routes/vault.ts",
-      "lines": 1976,
-      "any": 92,
+      "file": "artifacts/ayzen/src/components/layout/app-sidebar.tsx",
+      "lines": 2007,
+      "any": 8,
       "todoFixme": 0
     },
     {
       "file": "artifacts/api-server/src/routes/teams.ts",
-      "lines": 1969,
-      "any": 73,
+      "lines": 1945,
+      "any": 72,
       "todoFixme": 0
     },
     {
-      "file": "artifacts/ayzen/src/components/layout/app-sidebar.tsx",
-      "lines": 1906,
-      "any": 7,
+      "file": "artifacts/ayzen/src/components/sylo/entity-manager.tsx",
+      "lines": 1775,
+      "any": 20,
       "todoFixme": 0
     },
     {
       "file": "artifacts/ayzen/src/pages/user/project-detail.tsx",
-      "lines": 1615,
+      "lines": 1620,
       "any": 56,
       "todoFixme": 0
     },
     {
-      "file": "artifacts/ayzen/src/components/local-accounts.tsx",
-      "lines": 1441,
+      "file": "artifacts/ayzen/src/pages/user/vault-entity-detail.tsx",
+      "lines": 1455,
       "any": 9,
+      "todoFixme": 0
+    },
+    {
+      "file": "artifacts/api-server/src/routes/finance.ts",
+      "lines": 1446,
+      "any": 14,
       "todoFixme": 0
     },
     {
       "file": "packages/xuka/src/index.mjs",
       "lines": 1440,
       "any": 0,
+      "todoFixme": 0
+    },
+    {
+      "file": "artifacts/ayzen/src/components/local-accounts.tsx",
+      "lines": 1436,
+      "any": 9,
       "todoFixme": 0
     },
     {
@@ -90,21 +90,9 @@
       "todoFixme": 0
     },
     {
-      "file": "artifacts/api-server/src/routes/projects.ts",
-      "lines": 1332,
-      "any": 39,
-      "todoFixme": 0
-    },
-    {
       "file": "packages/endpoint-registry/src/index.mjs",
-      "lines": 1330,
+      "lines": 1349,
       "any": 0,
-      "todoFixme": 0
-    },
-    {
-      "file": "artifacts/ayzen/src/pages/user/vault-entity-detail.tsx",
-      "lines": 1308,
-      "any": 8,
       "todoFixme": 0
     },
     {
@@ -120,12 +108,6 @@
       "todoFixme": 0
     },
     {
-      "file": "artifacts/ayzen/src/pages/login.tsx",
-      "lines": 1208,
-      "any": 11,
-      "todoFixme": 0
-    },
-    {
       "file": "artifacts/ayzen/src/pages/user/security.tsx",
       "lines": 1176,
       "any": 19,
@@ -133,26 +115,8 @@
     },
     {
       "file": "artifacts/ayzen/src/pages/user/vault-security.tsx",
-      "lines": 1175,
+      "lines": 1176,
       "any": 15,
-      "todoFixme": 0
-    },
-    {
-      "file": "artifacts/api-server/src/routes/finance-invoices.ts",
-      "lines": 1160,
-      "any": 15,
-      "todoFixme": 0
-    },
-    {
-      "file": "artifacts/api-server/src/routes/vault-snapshot.ts",
-      "lines": 1106,
-      "any": 16,
-      "todoFixme": 0
-    },
-    {
-      "file": "artifacts/api-server/src/routes/marketplace.ts",
-      "lines": 1083,
-      "any": 48,
       "todoFixme": 0
     },
     {
@@ -162,9 +126,15 @@
       "todoFixme": 0
     },
     {
-      "file": "artifacts/api-server/src/lib/vault-snapshot-extra.ts",
+      "file": "artifacts/api-server/src/vault/infrastructure/repositories/snapshot-sections-repository.ts",
       "lines": 1053,
       "any": 97,
+      "todoFixme": 0
+    },
+    {
+      "file": "artifacts/api-server/src/routes/auth.ts",
+      "lines": 1043,
+      "any": 10,
       "todoFixme": 0
     },
     {

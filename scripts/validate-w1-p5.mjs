@@ -28,7 +28,7 @@ const handler = (src, route) => {
   const rest = src.slice(i + route.length); const j = rest.search(/\nrouter\.(get|post)\(|\nconst RESET_ACK/);
   return rest.slice(0, j < 0 ? undefined : j);
 };
-const MODS = ["sylo", "ryft", "fyra", "verve", "skarn", "warde", "wisp", "zynth"];
+const MODS = ["sylo", "ryft", "fyra", "verve", "skarn", "warde", "okas", "wisp", "zynth"];
 
 const RULES = [
   ["migration 128: own table (not module_credentials), composite FK, unique (module,provider,external_id), clerk-id CHECK, cascade", (f) => {
@@ -91,7 +91,7 @@ const RULES = [
   ["registry: every module has its own distinct clerkApp; endpoint rows exist", (f) => {
     const r = f["packages/module-registry/src/index.mjs"];
     const apps = [...r.matchAll(/clerkApp: "([a-z]+)"/g)].map((m) => m[1]);
-    if (apps.length !== 8 || new Set(apps).size !== 8 || MODS.some((m) => !apps.includes(m))) return `clerkApp must be 8 distinct module keys, got [${apps}]`;
+    if (apps.length !== 9 || new Set(apps).size !== 9 || MODS.some((m) => !apps.includes(m))) return `clerkApp must be 9 distinct module keys, got [${apps}]`;
     const e = f["packages/endpoint-registry/src/index.mjs"];
     return e.includes('"/api/auth/module/clerk"') && e.includes('"/api/webhooks/clerk/:module"') ? null : "endpoint-registry rows missing";
   }],

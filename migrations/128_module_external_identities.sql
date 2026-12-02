@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS module_external_identities (
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   last_login_at TIMESTAMP,
   CONSTRAINT module_external_identities_account_fk FOREIGN KEY (module_account_id, module) REFERENCES module_accounts(id, module) ON DELETE CASCADE,
-  CONSTRAINT module_external_identities_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth')),
+  CONSTRAINT module_external_identities_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')),
   CONSTRAINT module_external_identities_provider_chk CHECK (provider IN ('clerk')),
   CONSTRAINT module_external_identities_clerk_id_chk CHECK (provider <> 'clerk' OR external_id ~ '^user_[A-Za-z0-9]{8,64}$')
 );

@@ -14,7 +14,7 @@
  *   clerkApp (W1-P5: the module's own Clerk application key; one pool per module), oidcClientId (W1-P3), mcpEndpoint (W3-P3).
  */
 
-/** @typedef {"sylo"|"ryft"|"fyra"|"verve"|"skarn"|"warde"|"wisp"|"zynth"} ModuleId */
+/** @typedef {"sylo"|"ryft"|"fyra"|"verve"|"skarn"|"warde"|"wisp"|"zynth"|"okas"} ModuleId */
 
 const defineModule = (m) =>
   Object.freeze({ ...m, routePrefixes: Object.freeze([...m.routePrefixes]), kind: "module" });
@@ -70,6 +70,14 @@ export const MODULES = Object.freeze([
     routePrefixes: ["/teams", "/team_leader", "/admin/teams"],
     hostEnv: "WARDE_HOSTS", defaultHost: "warde.ayzen.tech",
     telegramBot: "warde", clerkApp: "warde", oidcClientId: "warde", mcpEndpoint: null,
+  }),
+  defineModule({
+    id: "okas", label: "OKAS", uidPrefix: "OKS", order: 9,
+    description: "OKAS — coaching centre: batches, students, attendance, syllabus and fees.",
+    homePath: "/coaching",
+    routePrefixes: ["/coaching"],
+    hostEnv: "OKAS_HOSTS", defaultHost: "okass.ayzen.tech",
+    telegramBot: "okas", clerkApp: "okas", oidcClientId: "okas", mcpEndpoint: null,
   }),
   defineModule({
     id: "wisp", label: "Wisp", uidPrefix: "WSP", order: 4,

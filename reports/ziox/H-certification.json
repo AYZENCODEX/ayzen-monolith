@@ -3,9 +3,9 @@
   "roadmap": "AYZEN ZIOX Public Production Readiness",
   "phase": "H",
   "name": "Full Product E2E Certification",
-  "generatedAt": "2026-09-29T06:08:00.126Z",
-  "status": "PASS",
-  "implementation": "complete",
+  "generatedAt": "2026-12-02T09:19:32.035Z",
+  "status": "BLOCKED",
+  "implementation": "blocked",
   "subphases": [
     "H1",
     "H2",
@@ -104,10 +104,10 @@
     {
       "id": "H10",
       "description": "Full regression and UI circuit validator",
-      "status": "PASS",
+      "status": "FAIL",
       "command": "pnpm run validate:ui-circuit",
-      "exitCode": 0,
-      "output": "> workspace@0.0.0 validate:ui-circuit /home/runner/workspace\n> node scripts/validate-ui-circuit.mjs\n\nUI circuit gate passed: 0 critical findings (129 warning(s): mock/static pages + dead pages, tracked but non-blocking)."
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2490\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
     },
     {
       "id": "H11",
@@ -120,7 +120,16 @@
       "missing": []
     }
   ],
-  "failures": [],
+  "failures": [
+    {
+      "id": "H10",
+      "description": "Full regression and UI circuit validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:ui-circuit",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2490\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    }
+  ],
   "evidence": {
     "sourceDocument": "attached_assets/AYZEN_ZIOX_Public_Production_Readiness_Roadmap_1790636953669.md",
     "validator": "scripts/validate-ziox.mjs"

@@ -1,33 +1,33 @@
 {
   "schemaVersion": 1,
   "roadmap": "AYZEN ZIOX Public Production Readiness",
-  "generatedAt": "2026-09-29T06:08:00.197Z",
-  "status": "PASS",
-  "implementation": "complete",
+  "generatedAt": "2026-12-02T09:19:32.078Z",
+  "status": "BLOCKED",
+  "implementation": "blocked",
   "phases": [
     {
       "phase": "A",
       "name": "Dependency & Build Closure",
-      "status": "PASS",
-      "failures": 0
+      "status": "BLOCKED",
+      "failures": 6
     },
     {
       "phase": "B",
       "name": "Security & Enforcement Certification",
-      "status": "PASS",
-      "failures": 0
+      "status": "BLOCKED",
+      "failures": 6
     },
     {
       "phase": "C",
       "name": "Data & Migration Safety",
-      "status": "PASS",
-      "failures": 0
+      "status": "BLOCKED",
+      "failures": 3
     },
     {
       "phase": "D",
       "name": "Runtime Reliability",
-      "status": "PASS",
-      "failures": 0
+      "status": "BLOCKED",
+      "failures": 3
     },
     {
       "phase": "E",
@@ -38,20 +38,20 @@
     {
       "phase": "F",
       "name": "Deployment & Cloud Production Hardening",
-      "status": "PASS",
-      "failures": 0
+      "status": "BLOCKED",
+      "failures": 3
     },
     {
       "phase": "G",
       "name": "Performance, Capacity & Abuse Readiness",
-      "status": "PASS",
-      "failures": 0
+      "status": "BLOCKED",
+      "failures": 2
     },
     {
       "phase": "H",
       "name": "Full Product E2E Certification",
-      "status": "PASS",
-      "failures": 0
+      "status": "BLOCKED",
+      "failures": 1
     },
     {
       "phase": "I",
@@ -62,11 +62,301 @@
     {
       "phase": "J",
       "name": "Public Production Gate",
-      "status": "PASS",
-      "failures": 0
+      "status": "BLOCKED",
+      "failures": 2
     }
   ],
-  "failures": [],
-  "nextActions": [],
+  "failures": [
+    {
+      "id": "A2",
+      "description": "Frozen dependency install",
+      "status": "FAIL",
+      "command": "pnpm install --frozen-lockfile --offline",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2144\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help install"
+    },
+    {
+      "id": "A3",
+      "description": "Full production-relevant typecheck",
+      "status": "FAIL",
+      "command": "pnpm run typecheck",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2167\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "A4-api",
+      "description": "API production build",
+      "status": "FAIL",
+      "command": "pnpm --filter @workspace/api-server build",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2190\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "A4-ui",
+      "description": "Frontend production build",
+      "status": "FAIL",
+      "command": "pnpm --filter @workspace/ayzen build",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2213\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "A4",
+      "description": "Build artifacts are present",
+      "status": "FAIL"
+    },
+    {
+      "id": "A6",
+      "description": "ZIOX-A certification",
+      "status": "FAIL"
+    },
+    {
+      "id": "B1",
+      "description": "Shared platform validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:shared-platform-1-30",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2236\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "B2",
+      "description": "API security backbone validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:api-security-backbone-1-50",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2259\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "B3",
+      "description": "Policy contract validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:policy-contract",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2282\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "B4",
+      "description": "Capability and enforcement validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:enforcement",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2305\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "B6",
+      "description": "Tenant isolation regression suite",
+      "status": "FAIL",
+      "command": "node --test tests/security/tenant-scope.test.mjs tests/admin-enforcement/admin-boundary.test.mjs",
+      "exitCode": 1,
+      "output": "TAP version 13\n# node:internal/modules/package_json_reader:314\n#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n#         ^\n# Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/policy-contract' imported from /home/claude/ayzencodex/ayzen-monolith/services/admin-gateway/src/index.mjs\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n#     at packageResolve (node:internal/modules/esm/resolve:772:81)\n#     at moduleResolve (node:internal/modules/esm/resolve:859:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: tests/admin-enforcement/admin-boundary.test.mjs\nnot ok 1 - tests/admin-enforcement/admin-boundary.test.mjs\n  ---\n  duration_ms: 46.404075\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/tests/admin-enforcement/admin-boundary.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n# node:internal/modules/package_json_reader:314\n#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n#         ^\n# Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/tracing' imported from /home/claude/ayzencodex/ayzen-monolith/packages/service-runtime/src/index.mjs\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n#     at packageResolve (node:internal/modules/esm/resolve:772:81)\n#     at moduleResolve (node:internal/modules/esm/resolve:859:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: tests/security/tenant-scope.test.mjs\nnot ok 2 - tests/security/tenant-scope.test.mjs\n  ---\n  duration_ms: 65.864895\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/tests/security/tenant-scope.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..2\n# tests 2\n# suites 0\n# pass 0\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 122.784979"
+    },
+    {
+      "id": "B8",
+      "description": "ZIOX-B certification",
+      "status": "FAIL"
+    },
+    {
+      "id": "C1",
+      "description": "Schema and migration inventory",
+      "status": "FAIL",
+      "migrationCount": 126,
+      "duplicatePrefixes": [
+        "125"
+      ]
+    },
+    {
+      "id": "C5",
+      "description": "Restore evidence regression",
+      "status": "FAIL",
+      "command": "node --test tests/restore/restore-evidence.test.mjs",
+      "exitCode": 1,
+      "output": "TAP version 13\n# node:internal/modules/package_json_reader:314\n#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n#         ^\n# Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/enforcement-core' imported from /home/claude/ayzencodex/ayzen-monolith/services/artifact-registry/src/index.mjs\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n#     at packageResolve (node:internal/modules/esm/resolve:772:81)\n#     at moduleResolve (node:internal/modules/esm/resolve:859:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: tests/restore/restore-evidence.test.mjs\nnot ok 1 - tests/restore/restore-evidence.test.mjs\n  ---\n  duration_ms: 53.468969\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/tests/restore/restore-evidence.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 63.866288"
+    },
+    {
+      "id": "C7",
+      "description": "ZIOX-C certification",
+      "status": "FAIL"
+    },
+    {
+      "id": "D1",
+      "description": "Event and backbone contract tests",
+      "status": "FAIL",
+      "command": "node --test tests/contracts/platform-contracts.test.mjs tests/event-contracts/compatibility.test.mjs",
+      "exitCode": 1,
+      "output": "TAP version 13\n# node:internal/modules/package_json_reader:314\n#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n#         ^\n# Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/platform-governance' imported from /home/claude/ayzencodex/ayzen-monolith/packages/contracts/src/platform.mjs\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n#     at packageResolve (node:internal/modules/esm/resolve:772:81)\n#     at moduleResolve (node:internal/modules/esm/resolve:859:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: tests/contracts/platform-contracts.test.mjs\nnot ok 1 - tests/contracts/platform-contracts.test.mjs\n  ---\n  duration_ms: 44.988861\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/tests/contracts/platform-contracts.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n# Subtest: event compatibility rejects removed required fields\nok 2 - event compatibility rejects removed required fields\n  ---\n  duration_ms: 0.675497\n  type: 'test'\n  ...\n1..2\n# tests 2\n# suites 0\n# pass 1\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 108.08627"
+    },
+    {
+      "id": "D2",
+      "description": "Workflow and scheduler tests",
+      "status": "FAIL",
+      "command": "node --test tests/scheduler/shared-scheduler.test.mjs apps/worker/src/schedule-trigger.test.mjs apps/worker/src/wait-for-event.test.mjs",
+      "exitCode": 1,
+      "output": "yzen/auth-client' imported from /home/claude/ayzencodex/ayzen-monolith/apps/worker/src/schedule-trigger.mjs\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n#     at packageResolve (node:internal/modules/esm/resolve:772:81)\n#     at moduleResolve (node:internal/modules/esm/resolve:859:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: apps/worker/src/schedule-trigger.test.mjs\nnot ok 1 - apps/worker/src/schedule-trigger.test.mjs\n  ---\n  duration_ms: 52.821896\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/apps/worker/src/schedule-trigger.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n# Subtest: waitForEvent resolves once a matching (eventType, correlationId) event is notified\nok 2 - waitForEvent resolves once a matching (eventType, correlationId) event is notified\n  ---\n  duration_ms: 1.431393\n  type: 'test'\n  ...\n# Subtest: waitForEvent times out if nothing matching ever arrives\nok 3 - waitForEvent times out if nothing matching ever arrives\n  ---\n  duration_ms: 20.665406\n  type: 'test'\n  ...\n# Subtest: with no timeoutMs, waitForEvent waits indefinitely until notified\nok 4 - with no timeoutMs, waitForEvent waits indefinitely until notified\n  ---\n  duration_ms: 30.074696\n  type: 'test'\n  ...\n# Subtest: two independent correlationIds for the same eventType don't cross-resolve\nok 5 - two independent correlationIds for the same eventType don't cross-resolve\n  ---\n  duration_ms: 0.39507\n  type: 'test'\n  ...\n# Subtest: waitForEvent requires an eventType and a correlationId\nok 6 - waitForEvent requires an eventType and a correlationId\n  ---\n  duration_ms: 0.424168\n  type: 'test'\n  ...\n# Subtest: a second wait on the same (eventType, correlationId) pair fails loudly instead of silently overwriting the first\nok 7 - a second wait on the same (eventType, correlationId) pair fails loudly instead of silently overwriting the first\n  ---\n  duration_ms: 21.306117\n  type: 'test'\n  ...\n# Subtest: notify() is a safe no-op when nothing is waiting\nok 8 - notify() is a safe no-op when nothing is waiting\n  ---\n  duration_ms: 0.268391\n  type: 'test'\n  ...\n# node:internal/modules/package_json_reader:314\n#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n#         ^\n# Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/leases' imported from /home/claude/ayzencodex/ayzen-monolith/services/scheduler/src/index.mjs\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n#     at packageResolve (node:internal/modules/esm/resolve:772:81)\n#     at moduleResolve (node:internal/modules/esm/resolve:859:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: tests/scheduler/shared-scheduler.test.mjs\nnot ok 3 - tests/scheduler/shared-scheduler.test.mjs\n  ---\n  duration_ms: 58.998566\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/tests/scheduler/shared-scheduler.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..9\n# tests 9\n# suites 0\n# pass 7\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 247.232732"
+    },
+    {
+      "id": "D7",
+      "description": "ZIOX-D certification",
+      "status": "FAIL"
+    },
+    {
+      "id": "F1",
+      "description": "Cloud hardening validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:cloud-phases",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2431\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "F5",
+      "description": "CI/CD promotion validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:cicd-phases",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2454\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "F6",
+      "description": "ZIOX-F certification",
+      "status": "FAIL"
+    },
+    {
+      "id": "G2",
+      "description": "Failure-injection contract tests",
+      "status": "FAIL",
+      "command": "node --test tests/failure-injection/matrix.test.mjs",
+      "exitCode": 1,
+      "output": "TAP version 13\n# node:internal/modules/package_json_reader:314\n#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n#         ^\n# Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/enforcement-core' imported from /home/claude/ayzencodex/ayzen-monolith/services/runtime-graph/src/index.mjs\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n#     at packageResolve (node:internal/modules/esm/resolve:772:81)\n#     at moduleResolve (node:internal/modules/esm/resolve:859:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: tests/failure-injection/matrix.test.mjs\nnot ok 1 - tests/failure-injection/matrix.test.mjs\n  ---\n  duration_ms: 41.962714\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/tests/failure-injection/matrix.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 49.586959"
+    },
+    {
+      "id": "G7",
+      "description": "ZIOX-G certification",
+      "status": "FAIL"
+    },
+    {
+      "id": "H10",
+      "description": "Full regression and UI circuit validator",
+      "status": "FAIL",
+      "command": "pnpm run validate:ui-circuit",
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_2490\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
+    },
+    {
+      "id": "J2",
+      "description": "No unresolved critical blocker",
+      "status": "FAIL",
+      "blockerCount": 24
+    },
+    {
+      "id": "J12",
+      "description": "ZIOX final certification",
+      "status": "FAIL",
+      "blockerCount": 25
+    }
+  ],
+  "nextActions": [
+    {
+      "id": "A2",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "A3",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "A4-api",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "A4-ui",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "A4",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "A6",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "B1",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "B2",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "B3",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "B4",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "B6",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "B8",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "C1",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "C5",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "C7",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "D1",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "D2",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "D7",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "F1",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "F5",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "F6",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "G2",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "G7",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "H10",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "J2",
+      "action": "fix reported failure and rerun"
+    },
+    {
+      "id": "J12",
+      "action": "fix reported failure and rerun"
+    }
+  ],
   "validator": "scripts/validate-ziox.mjs"
 }

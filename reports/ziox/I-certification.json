@@ -3,7 +3,7 @@
   "roadmap": "AYZEN ZIOX Public Production Readiness",
   "phase": "I",
   "name": "Release Engineering & Incident Drills",
-  "generatedAt": "2026-09-29T06:08:00.188Z",
+  "generatedAt": "2026-12-02T09:19:32.076Z",
   "status": "PASS",
   "implementation": "complete",
   "subphases": [
@@ -24,7 +24,7 @@
       "status": "PASS",
       "command": "node scripts/release-manifest.mjs --service=monolith --output=artifacts/release/release-manifest.json",
       "exitCode": 0,
-      "output": "{\n  \"output\": \"artifacts/release/release-manifest.json\",\n  \"releaseId\": \"local-1790662080181\",\n  \"service\": \"monolith\",\n  \"manifestHash\": \"0af58fc207388e38282ad4854c898c93559e5c1bfc3105d8f08c985b0dd009e5\"\n}"
+      "output": "{\n  \"output\": \"artifacts/release/release-manifest.json\",\n  \"releaseId\": \"local-1796203172070\",\n  \"service\": \"monolith\",\n  \"manifestHash\": \"e26157447b1e35f9b556e3403358020875396f2f80790935951f07c903c7ec55\"\n}"
     },
     {
       "id": "I2",
