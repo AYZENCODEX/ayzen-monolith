@@ -12,7 +12,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { History, Eye, PlusCircle, Pencil, Trash2, KeyRound, Wallet, RefreshCw, ChevronRight, ChevronLeft } from "lucide-react";
-import { Link } from "wouter";
 import { InlineError } from "@/components/console";
 import { getVaultActivity, type VaultActivityEntry } from "@/lib/vault-security-api";
 
@@ -80,24 +79,33 @@ export default function VaultActivity() {
             <span style={{ fontFamily: "var(--sans)" }}>Viewing, creating or editing an entity shows up here with the exact time.</span>
           </div>
         )}
-        {entries.map((entry) => {
-          const meta = metaFor(entry.action);
-          const { date, time, relative } = formatWhen(entry.createdAt);
-          const label = entry.entitySerial ?? (entry.entityId ? `Entity #${entry.entityId}` : "Vault");
-          const body = (
-            <>
-              <span className="mk">{meta.label.slice(0, 2).toUpperCase()}</span>
-              <div className="g">
-                <b>{label}</b>
-                <span>{entry.detail ? `${entry.detail} · ` : ""}{date} · {time} ({relative})</span>
-              </div>
-              <span className="pill">{meta.label}</span>
-            </>
-          );
-          return entry.entityId
-            ? <Link key={entry.id} href={`/vault/entity/${entry.entityId}`} className="row go" style={{ padding: "14px 18px" }}>{body}</Link>
-            : <div key={entry.id} className="row" style={{ padding: "14px 18px" }}>{body}</div>;
-        })}
+        {entries.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3" style={{ padding: 14 }}>
+            {entries.map((entry) => {
+              const meta = metaFor(entry.action);
+              const { date, time, relative } = formatWhen(entry.createdAt);
+              const label = entry.entitySerial ?? (entry.entityId ? `Entity #${entry.entityId}` : "Vault");
+              const Icon = meta.icon;
+              return (
+                <article key={entry.id} className="card" style={{ padding: 14, display: "grid", gap: 10 }}>
+                  <header style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span className={`inline-flex size-8 items-center justify-center rounded-md border ${meta.color}`}><Icon className="size-4" aria-hidden="true" /></span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <b style={{ display: "block", fontWeight: 600 }}>{meta.label}</b>
+                      <span className="mono" style={{ fontSize: 11, color: "var(--mu)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "block" }}>{label}{entry.detail ? ` · ${entry.detail}` : ""}</span>
+                    </div>
+                  </header>
+                  <dl className="mono" style={{ display: "grid", gridTemplateColumns: "72px 1fr", gap: "4px 10px", fontSize: 11.5, margin: 0 }}>
+                    <dt style={{ color: "var(--di)" }}>Action</dt><dd style={{ margin: 0 }}>{meta.label}</dd>
+                    <dt style={{ color: "var(--di)" }}>Device</dt><dd style={{ margin: 0 }}>{entry.device || "Unknown device"}</dd>
+                    <dt style={{ color: "var(--di)" }}>Location</dt><dd style={{ margin: 0 }}>{entry.location || (entry.ip ? `IP ${entry.ip}` : "Unknown location")}</dd>
+                    <dt style={{ color: "var(--di)" }}>Time</dt><dd style={{ margin: 0 }}>{date} · {time} ({relative})</dd>
+                  </dl>
+                </article>
+              );
+            })}
+          </div>
+        )}
         {totalPages > 1 && (
           <div className="tool" style={{ borderBottom: 0, borderTop: "1px solid var(--line)" }}>
             <span className="mono" style={{ color: "var(--di)", fontSize: 11, flex: 1 }}>Page {page} of {totalPages} · {total.toLocaleString()} events</span>

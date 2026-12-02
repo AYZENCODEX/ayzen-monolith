@@ -13,7 +13,16 @@ export interface NavLeaf { key: string; label: string; href: string; tone?: Tone
 export interface NavGroup { key: string; label: string; tone: Tone; href: string; match: string[]; kids?: NavLeaf[] }
 
 export const NAV: NavGroup[] = [
-  { key: "console", label: "Console", tone: "brass", href: "/vault", match: ["="] },
+  {
+    key: "console", label: "Console", tone: "brass", href: "/vault", match: ["=", "/vault/console"],
+    kids: [
+      { key: "console-entity", label: "Entity", href: "/vault/console/entity", tone: "brass", match: ["/vault/console/entity"] },
+      { key: "console-local", label: "Local account", href: "/vault/console/local", tone: "patina", match: ["/vault/console/local"] },
+      { key: "console-kyc", label: "KYC", href: "/vault/console/kyc", tone: "copper", match: ["/vault/console/kyc"] },
+      { key: "console-game", label: "Game", href: "/vault/console/game", tone: "slate", match: ["/vault/console/game"] },
+      { key: "console-enrollment", label: "Enrollment", href: "/vault/console/enrollment", tone: "slate", match: ["/vault/console/enrollment"] },
+    ],
+  },
   {
     key: "accounts", label: "Accounts", tone: "brass", href: accountPath("entity", "management"), match: [],
     kids: [
@@ -62,7 +71,15 @@ export const NAV: NavGroup[] = [
   {
     key: "other", label: "Other", tone: "patina", href: "/vault/2fa/overview", match: [],
     kids: [
-      { key: "2fa", label: "Two-factor", href: "/vault/2fa/overview", tone: "patina", match: ["/vault/2fa"] },
+      { key: "2fa", label: "Two-factor", href: "/vault/2fa/overview", tone: "patina", match: ["/vault/2fa/overview"],
+        kids: [
+          { key: "2fa-overview", label: "Overview", href: "/vault/2fa/overview", tone: "patina", match: ["/vault/2fa/overview"] },
+          { key: "2fa-entity", label: "Entity", href: "/vault/2fa/entity", tone: "brass", match: ["/vault/2fa/entity"] },
+          { key: "2fa-local", label: "Local account", href: "/vault/2fa/local", tone: "patina", match: ["/vault/2fa/local"] },
+          { key: "2fa-kyc", label: "KYC", href: "/vault/2fa/kyc", tone: "copper", match: ["/vault/2fa/kyc"] },
+          { key: "2fa-game", label: "Game", href: "/vault/2fa/game", tone: "slate", match: ["/vault/2fa/game"] },
+          { key: "2fa-enrollment", label: "Enrollment", href: "/vault/2fa/enrollment", tone: "slate", match: ["/vault/2fa/enrollment"] },
+        ] },
       { key: "wallet", label: "Wallet hub", href: "/vault/wallet-hub/overview", tone: "moss", match: ["/vault/wallet-hub"] },
       { key: "backup", label: "Backup codes", href: "/vault/backup/overview", tone: "patina", match: ["/vault/backup"] },
       { key: "emergency", label: "Emergency access", href: "/vault/emergency-access", tone: "patina", match: ["/vault/emergency-access"] },

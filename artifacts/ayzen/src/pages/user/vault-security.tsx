@@ -43,6 +43,7 @@ import { lockVault, lockEntityView, VAULT_UNLOCK_HOURS } from "@/lib/vault-lock"
 import { listPasskeys, registerPasskey, renamePasskey, deletePasskey, browserSupportsWebAuthn, type PasskeySummary } from "@/lib/passkey-api";
 import { ApiError } from "@workspace/api-client-react";
 import { useModuleAwareNavigate } from "@/components/module-link";
+import { BackupTab, CredentialsTab, EmailTab } from "@/components/sylo/security-account-tabs";
 
 const MIN_VAULT_PASSWORD_LENGTH = 8;
 
@@ -70,6 +71,12 @@ export default function VaultSecurity() {
   const { token, user } = useAuth() as any;
   const navigate = useModuleAwareNavigate();
   const vaultPinPrompt = useVaultPinPrompt();
+  type SecTab = "credentials" | "backup" | "email" | "security";
+  const SEC_TABS: { id: SecTab; label: string }[] = [
+    { id: "credentials", label: "Credentials" }, { id: "backup", label: "Backup codes" },
+    { id: "email", label: "Email" }, { id: "security", label: "Security" },
+  ];
+  const [secTab, setSecTab] = useState<SecTab>("credentials");
 
   const refresh = () => {
     setLoading(true);
@@ -102,7 +109,17 @@ export default function VaultSecurity() {
       description="Vault PIN, passkey, 2FA, entity-view PIN, auth policy & session"
       icon={ShieldCheck}
     >
-      {loading ? (
+      <div className="sx" style={{ marginBottom: 16 }}>
+        <div className="gtabs" role="tablist">
+          {SEC_TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={secTab === t.id} className={`gtab${secTab === t.id ? " on" : ""}`} onClick={() => setSecTab(t.id)}>{t.label}</button>
+          ))}
+        </div>
+      </div>
+      {secTab === "credentials" ? <div className="sx"><CredentialsTab /></div>
+      : secTab === "backup" ? <div className="sx"><BackupTab /></div>
+      : secTab === "email" ? <div className="sx"><EmailTab /></div>
+      : loading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-6 h-6 text-primary animate-spin" />
         </div>

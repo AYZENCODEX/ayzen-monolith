@@ -305,4 +305,28 @@ router.post("/security/recovery-email", requireAuth, async (req, res): Promise<v
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// ─── POST /security/primary-email — change the login email (needs the current password) ───
+router.post("/security/primary-email", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.user!.userId;
+  const { email, password } = req.body as { email?: string; password?: string };
+  const next = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!next || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next)) { res.status(400).json({ error: "Enter a valid email address" }); return; }
+  if (!password) { res.status(400).json({ error: "Current password is required" }); return; }
+  try {
+    const r = await pool.query("SELECT email, password_hash, recovery_email FROM users WHERE id=$1", [userId]);
+    const u = r.rows[0];
+    if (!u) { res.status(404).json({ error: "User not found" }); return; }
+    const { createHash } = await import("crypto");
+    if (createHash("sha256").update(password + "ayzen_salt").digest("hex") !== u.password_hash) {
+      res.status(403).json({ error: "Current password is incorrect" }); return;
+    }
+    if (String(u.email).toLowerCase() === next) { res.status(400).json({ error: "That is already your primary email" }); return; }
+    if (u.recovery_email && String(u.recovery_email).toLowerCase() === next) { res.status(400).json({ error: "Primary email must differ from your recovery email" }); return; }
+    const taken = await pool.query("SELECT 1 FROM users WHERE lower(email)=$1 AND id<>$2", [next, userId]);
+    if (taken.rowCount) { res.status(409).json({ error: "That email is already used by another account" }); return; }
+    await pool.query("UPDATE users SET email=$1, email_verified=FALSE WHERE id=$2", [next, userId]);
+    res.json({ email: next });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 export default router;

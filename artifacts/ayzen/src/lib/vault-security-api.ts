@@ -205,6 +205,9 @@ export interface VaultActivityEntry {
   userId: number;
   action: string;
   detail: string | null;
+  device?: string | null;
+  location?: string | null;
+  ip?: string | null;
   createdAt: string;
   entitySerial: string | null;
   entityId: number | null;

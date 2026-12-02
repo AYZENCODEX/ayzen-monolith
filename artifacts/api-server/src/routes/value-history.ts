@@ -16,6 +16,22 @@ const num = (v: unknown) => Number.isFinite(Number(v)) ? Number(v) : 0;
 // table/owner shape, reused for the two `/local-accounts/:id/...` routes below (C22).
 // VLT-GAP-01-C: ownership gate now comes from the Vault security module (was a local duplicate wrapper).
 
+// GET /console/series?metric=value|follower — latest recorded value per source per month
+// (the Console and per-category dashboards carry each source forward to draw worth / follower progress).
+router.get("/console/series", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.user!.userId;
+  const metric = req.query.metric === "follower" ? "follower" : "value";
+  try {
+    const r = await db.execute(sql`
+      SELECT DISTINCT ON (source_type, source_id, target, date_trunc('month', created_at))
+             source_type, source_id, target, to_char(date_trunc('month', created_at), 'YYYY-MM') AS month, value, buy_value
+        FROM value_history
+       WHERE user_id = ${userId} AND metric = ${metric}
+       ORDER BY source_type, source_id, target, date_trunc('month', created_at), created_at DESC, id DESC`);
+    res.json((r.rows as any[]).map((x) => ({ sourceType: x.source_type, sourceId: x.source_id, target: x.target, month: x.month, value: Number(x.value) || 0, buyValue: Number(x.buy_value) || 0 })));
+  } catch { res.status(500).json({ error: "Unable to load series" }); }
+});
+
 router.get("/value-history/pnl", requireAuth, async (req, res): Promise<void> => {
   const userId = req.user!.userId;
   const period = [7, 14, 28].includes(Number(req.query.period)) ? Number(req.query.period) : 7;
