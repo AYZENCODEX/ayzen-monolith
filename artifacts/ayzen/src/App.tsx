@@ -40,6 +40,7 @@ import { startSyloOidcLogin } from "@/lib/sylo-oidc-login";
 // rollout flag login.tsx's own cutover-redirect effect (5d-c) checks.
 import { getSyloOidcRolloutFlag } from "@/lib/sylo-oidc-rollout-flag";
 import { SpeedInsights } from "@vercel/speed-insights/react";
+import { Analytics } from "@vercel/analytics/react";
 
 // ─── Overlay components (lazy — not on initial paint) ─────────────────────────
 
@@ -393,6 +394,7 @@ export default function App() {
         </TooltipProvider>
       </QueryClientProvider>
       <SpeedInsights />
+      <Analytics />
     </ErrorBoundary>
   );
 }

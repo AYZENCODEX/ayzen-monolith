@@ -80,6 +80,7 @@
   "dependencies": {
     "@simplewebauthn/browser": "^13.1.0",
     "@supabase/supabase-js": "^2.108.2",
+    "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.0",
     "@workspace/api-client-react": "workspace:*",
     "canvas-confetti": "^1.9.4",
