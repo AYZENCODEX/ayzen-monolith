@@ -23,6 +23,8 @@ export interface KycEntryWrite {
   /** undefined on update = keep the stored flag. */
   paid: any;
   sellerName: any; socialAccount: any;
+  /** JSON text: [{asset, amount, usd}]. undefined on update = keep the stored balances. */
+  balances?: any;
 }
 
 export interface KycEntryFilter {
@@ -84,7 +86,7 @@ export function insertKycEntry(userId: number, w: KycEntryWrite) {
          account_buy_price, account_worth, followers,
          email_recovery, email_recovery_password, recovery_2fa, recovery_backup_code,
          data_entity_id,
-         platform, buy_price, location, connection, contact_number, buy_date, paid, seller_name, social_account)
+         platform, buy_price, location, connection, contact_number, buy_date, paid, seller_name, social_account, balances)
       VALUES
         (${userId}, ${val(w.category)}, ${val(w.username)}, ${val(w.accountPassword)}, ${val(w.notes)},
          ${val(w.email)}, ${val(w.emailPassword)}, ${val(w.email2fa)}, ${val(w.emailBackupCode)},
@@ -94,7 +96,7 @@ export function insertKycEntry(userId: number, w: KycEntryWrite) {
          ${val(w.emailRecovery)}, ${val(w.emailRecoveryPassword)}, ${val(w.recovery2fa)}, ${val(w.recoveryBackupCode)},
          ${w.dataEntityId ? numVal(w.dataEntityId) : null},
          ${val(w.platform)}, ${numVal(w.buyPrice)}, ${val(w.location)}, ${val(w.connection)},
-         ${val(w.contactNumber)}, ${val(w.buyDate)}, ${!!w.paid}, ${val(w.sellerName)}, ${val(w.socialAccount)})
+         ${val(w.contactNumber)}, ${val(w.buyDate)}, ${!!w.paid}, ${val(w.sellerName)}, ${val(w.socialAccount)}, ${val(w.balances)})
       RETURNING *
     `);
 }
@@ -130,6 +132,7 @@ export function updateKycEntry(id: number, userId: number, w: KycEntryWrite) {
         contact_number = ${val(w.contactNumber)}, buy_date = ${val(w.buyDate)},
         paid = ${w.paid !== undefined ? sql`${!!w.paid}` : sql`paid`},
         seller_name = ${val(w.sellerName)}, social_account = ${val(w.socialAccount)},
+        balances = ${w.balances !== undefined ? sql`${val(w.balances)}` : sql`balances`},
         updated_at = NOW()
       WHERE id = ${id} AND user_id = ${userId}
       RETURNING *

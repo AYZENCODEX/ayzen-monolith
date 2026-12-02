@@ -63,6 +63,7 @@ export async function createGameEntry(userId: number, body: unknown): Promise<Us
       level,
       accountAge,
       tags,
+      gameInfo: d(b.gameInfo, null),
     });
     return { status: 201, body: decryptRow(result.rows[0] as any, GAME_SENSITIVE_FIELDS) };
   } catch (err: any) {
@@ -100,7 +101,7 @@ export async function editGameEntry(userId: number, idParam: unknown, body: unkn
   const {
     category, username, accountPassword, notes,
     email, emailPassword, email2fa, emailBackupCode,
-    rank, level, accountAge, tags,
+    rank, level, accountAge, tags, gameInfo,
   } = body as any;
 
   try {
@@ -117,6 +118,7 @@ export async function editGameEntry(userId: number, idParam: unknown, body: unkn
       level,
       accountAge,
       tags,
+      gameInfo,
     });
     if (!result.rows.length) return { status: 404, body: { error: "Not found or forbidden" } };
     return { status: 200, body: decryptRow(result.rows[0] as any, GAME_SENSITIVE_FIELDS) };

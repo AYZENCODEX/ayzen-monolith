@@ -33,6 +33,7 @@ export interface GameEntry {
   level: string | null;
   account_age: string | null;
   tags: string[] | null;
+  game_info?: string | null;
   created_at: string;
 }
 

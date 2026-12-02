@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Eye, EyeOff, Copy, Check, KeyRound, Mail, BarChart2, Store } from "lucide-react";
+import { Search, Eye, EyeOff, Copy, Check, KeyRound, Mail, BarChart2, Store, History, TrendingUp, Users } from "lucide-react";
 import { customFetch } from "@workspace/api-client-react";
 import { InlineError, EmptyState, PageHeader } from "@/components/console";
 import { useAuth } from "@/hooks/use-auth";
@@ -16,7 +16,7 @@ import { EntityPinGate } from "@/components/vault/entity-pin-gate";
 import { HealthChecklistCard } from "@/components/vault/health-checklist";
 import { LOCAL_ACCOUNT_HEALTH_CHECKS } from "@/config/columns/entity-view";
 import { ValuePnlPanel } from "@/components/value-pnl-panel";
-import { ValueEntryDialog, ValueEntryButton } from "@/components/value-entry-dialog";
+import { ValueEntryDialog, ValueEntryButton, FollowerEntryDialog } from "@/components/value-entry-dialog";
 import { ImapSmtpForm, type EmailAccount } from "@/components/mail/imap-smtp-form";
 import { CategoryLogo } from "@/components/sylo/category-logo";
 import { SYLO_HOME } from "@/lib/sylo-routes";
@@ -105,9 +105,26 @@ export function LocalHub({ mode }: { mode: LocalMode }) {
 }
 
 /* ── detail pieces ────────────────────────────────────────────────────── */
-function Row({ label, value, secret }: { label: string; value?: string | null; secret?: boolean }) {
+function Row({ label, value, secret, field, accId, onChanged }: { label: string; value?: string | null; secret?: boolean; field?: string; accId?: number; onChanged?: () => void }) {
   const [shown, setShown] = useState(!secret);
   const [copied, setCopied] = useState(false);
+  const [edit, setEdit] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (edit === null || !field || accId == null) return;
+    setBusy(true);
+    try { await customFetch(`/api/local-accounts/${accId}/field`, { method: "PATCH", body: JSON.stringify({ field, value: edit }) }); setEdit(null); onChanged?.(); }
+    catch { /* keep the editor open so nothing is lost */ } finally { setBusy(false); }
+  };
+  if (edit !== null) return (
+    <div className="flex items-center gap-2 py-2.5 border-b border-border/20 last:border-0">
+      <span className="text-[10px] font-mono text-muted-foreground/50 uppercase tracking-wider w-28 flex-shrink-0">{label}</span>
+      <input autoFocus value={edit} onChange={(e) => setEdit(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void save(); if (e.key === "Escape") setEdit(null); }}
+        className="flex-1 min-w-0 h-8 rounded-md border border-input bg-input px-2 font-mono text-xs" aria-label={label} />
+      <button type="button" className="btn sm p" disabled={busy} onClick={() => void save()}>Save</button>
+      <button type="button" className="btn sm g" onClick={() => setEdit(null)}>Cancel</button>
+    </div>
+  );
   const copy = async () => { if (!value) return; await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
     <div className="flex items-center gap-3 py-3 border-b border-border/20 last:border-0">
@@ -117,6 +134,7 @@ function Row({ label, value, secret }: { label: string; value?: string | null; s
       </span>
       {value && secret && <button onClick={() => setShown((s) => !s)} className="p-1 text-muted-foreground/40 hover:text-primary" aria-label={shown ? "Hide" : "Reveal"}>{shown ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}</button>}
       {value && <button onClick={() => void copy()} className={`p-1 ${copied ? "text-emerald-400" : "text-muted-foreground/40 hover:text-primary"}`} aria-label="Copy">{copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}</button>}
+      {field && accId != null && <button type="button" onClick={() => setEdit(value ?? "")} className="font-mono text-[10px] uppercase tracking-wider text-primary hover:underline">Change</button>}
     </div>
   );
 }
@@ -163,6 +181,64 @@ function Seg<T extends string>({ items, value, onChange }: { items: { id: T; lab
 }
 
 /* ── detail ───────────────────────────────────────────────────────────── */
+
+/** Credentials → History: tap a field to see every past value and when it changed. */
+const HISTORY_GROUPS: { id: "main" | "recovery"; label: string; fields: [string, string, boolean][] }[] = [
+  { id: "main", label: "Main", fields: [["Username", "username", false], ["Email", "email", false], ["Password", "password", true], ["2FA", "twofa", true]] },
+  { id: "recovery", label: "Recovery", fields: [["Rec. email", "recovery_email", false], ["Rec. pass", "recovery_email_password", true], ["Rec. 2FA", "recovery_email_twofa", true], ["Backup codes", "backup_codes", true]] },
+];
+interface FieldHist { id: number; field: string; fieldLabel: string; oldValue: string | null; newValue: string | null; changedAt: string }
+function LocalHistory({ a }: { a: Acc }) {
+  const [grp, setGrp] = useState<"main" | "recovery">("main");
+  const [open, setOpen] = useState<{ label: string; field: string; secret: boolean } | null>(null);
+  const [rows, setRows] = useState<FieldHist[] | null>(null);
+  const [shown, setShown] = useState<Set<number>>(new Set());
+  const g = HISTORY_GROUPS.find((x) => x.id === grp)!;
+  const pick = async (label: string, field: string, secret: boolean) => {
+    setOpen({ label, field, secret }); setRows(null); setShown(new Set());
+    try { setRows(await customFetch<FieldHist[]>(`/api/local-accounts/${a.id}/field-history?field=${encodeURIComponent(field)}`)); } catch { setRows([]); }
+  };
+  const mask = (v: string | null) => (v === null || v === "" ? "empty" : "•".repeat(Math.min(v.length, 12)));
+  return (
+    <div className="space-y-3">
+      <Seg items={HISTORY_GROUPS.map((x) => ({ id: x.id, label: x.label }))} value={grp} onChange={(v) => { setGrp(v); setOpen(null); }} />
+      <Panel title={`History · ${g.label}`}>
+        {g.fields.map(([label, field, secret]) => {
+          const cur = (a as unknown as Record<string, string | null>)[field];
+          return (
+            <button key={field} type="button" onClick={() => void pick(label, field, secret)} className="w-full flex items-center justify-between gap-3 py-2.5 border-b border-border/20 last:border-0 text-left">
+              <span className="text-[10px] font-mono text-muted-foreground/50 uppercase tracking-wider">{label}</span>
+              <span className="flex items-center gap-1.5 font-mono text-xs text-foreground/80 truncate">
+                <span className="truncate max-w-[160px]">{cur ? (secret ? "••••••••" : cur) : "Not set"}</span>
+                <History className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+              </span>
+            </button>
+          );
+        })}
+        <p className="font-mono text-[10px] text-muted-foreground/40 py-2">Tap a field to see every previous value and when it changed.</p>
+      </Panel>
+      {open && (
+        <Panel title={`${open.label} · changes`} tint="text-amber-400">
+          {rows === null && <p className="font-mono text-xs py-4 text-center" role="status">Loading…</p>}
+          {rows && rows.length === 0 && <p className="font-mono text-xs py-4 text-center text-muted-foreground/50">No changes recorded yet. Edits made from now on show up here.</p>}
+          {rows?.map((h) => {
+            const reveal = shown.has(h.id) || !open.secret;
+            return (
+              <div key={h.id} className="py-2.5 border-b border-border/20 last:border-0 font-mono text-xs">
+                <div className="flex items-center justify-between gap-2 text-muted-foreground/50 text-[10px]">
+                  <span>{new Date(h.changedAt).toLocaleString()}</span>
+                  {open.secret && <button type="button" className="text-primary uppercase tracking-wider" onClick={() => setShown((s) => { const n = new Set(s); n.has(h.id) ? n.delete(h.id) : n.add(h.id); return n; })}>{reveal ? "Hide" : "Reveal"}</button>}
+                </div>
+                <div className="mt-1 break-all"><span className="text-red-400/80 line-through">{reveal ? (h.oldValue || "empty") : mask(h.oldValue)}</span>{" → "}<span className="text-emerald-400">{reveal ? (h.newValue || "empty") : mask(h.newValue)}</span></div>
+              </div>
+            );
+          })}
+        </Panel>
+      )}
+    </div>
+  );
+}
+
 export function LocalView({ view }: { view: LocalMode }) {
   return <EntityPinGate><LocalViewInner view={view} /></EntityPinGate>;
 }
@@ -173,7 +249,9 @@ function LocalViewInner({ view }: { view: LocalMode }) {
   const { token } = useAuth() as any;
   const q = useQuery({ queryKey: ["sylo", "local-hub", "one", id], queryFn: () => customFetch<Acc>(`/api/local-accounts/${encodeURIComponent(id)}`) });
   const [dtab, setDtab] = useState<"overview" | "pnl" | "health">("overview");
-  const [sub, setSub] = useState<"main" | "recovery">("main");
+  const [sub, setSub] = useState<"main" | "recovery" | "history">("main");
+  const [statTab, setStatTab] = useState<"value" | "followers">("value");
+  const [folOpen, setFolOpen] = useState(false);
   const [valueOpen, setValueOpen] = useState(false);
   const [mailAccts, setMailAccts] = useState<EmailAccount[]>([]);
   const [mailLoading, setMailLoading] = useState(false);
@@ -241,14 +319,14 @@ function LocalViewInner({ view }: { view: LocalMode }) {
       );
       return (
         <div className="space-y-3">
-          <Seg items={[{ id: "main", label: "Main" }, { id: "recovery", label: "Recovery" }]} value={sub} onChange={setSub} />
-          {sub === "main" ? (
+          <Seg items={[{ id: "main", label: "Main" }, { id: "recovery", label: "Recovery" }, { id: "history", label: "History" }]} value={sub} onChange={setSub} />
+          {sub === "history" ? <LocalHistory a={a} /> : sub === "main" ? (
             <Panel title={`${a.category} · Main`}>
-              <Row label="Username" value={a.username} secret /><Row label="Email" value={a.email} secret /><Row label="Password" value={a.password} secret /><Row label="2FA" value={a.twofa} secret />
+              <Row label="Username" value={a.username} secret field="username" accId={a.id} onChanged={() => void q.refetch()} /><Row label="Email" value={a.email} secret field="email" accId={a.id} onChanged={() => void q.refetch()} /><Row label="Password" value={a.password} secret field="password" accId={a.id} onChanged={() => void q.refetch()} /><Row label="2FA" value={a.twofa} secret field="twofa" accId={a.id} onChanged={() => void q.refetch()} />
             </Panel>
           ) : (
             <Panel title={`${a.category} · Recovery`}>
-              <Row label="Rec. email" value={a.recovery_email} secret /><Row label="Rec. pass" value={a.recovery_email_password} secret /><Row label="Rec. 2FA" value={a.recovery_email_twofa} secret /><Row label="Backup codes" value={a.backup_codes} secret />
+              <Row label="Rec. email" value={a.recovery_email} secret field="recovery_email" accId={a.id} onChanged={() => void q.refetch()} /><Row label="Rec. pass" value={a.recovery_email_password} secret field="recovery_email_password" accId={a.id} onChanged={() => void q.refetch()} /><Row label="Rec. 2FA" value={a.recovery_email_twofa} secret field="recovery_email_twofa" accId={a.id} onChanged={() => void q.refetch()} /><Row label="Backup codes" value={a.backup_codes} secret />
             </Panel>
           )}
         </div>
@@ -270,10 +348,31 @@ function LocalViewInner({ view }: { view: LocalMode }) {
       </Panel>
     );
     return (
-      <Panel title="Followers & value" tint="text-amber-400">
-        <Row label="Followers" value={a.followers} /><Row label="Worth" value={money(worth)} /><Row label="Buy price" value={money(buy)} />
-        <Row label="Created" value={day(a.account_create_date)} /><Row label="Bought" value={day(a.account_buy_date)} /><Row label="Last login" value={day(a.account_last_login_date)} />
-      </Panel>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Stat label="Followers" value={a.followers ? Number(a.followers).toLocaleString() : "—"} tone="text-sky-400" />
+          <Stat label="Value" value={money(worth) ?? "$0"} tone="text-amber-400" />
+          <Stat label="Buy price" value={money(buy) ?? "$0"} tone="text-cyan-400" />
+          <Stat label="ROI" value={roi === null ? "—" : `${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%`} tone={roi === null ? undefined : roi >= 0 ? "text-emerald-400" : "text-red-400"} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn sm p" onClick={() => setValueOpen(true)}><TrendingUp className="w-3.5 h-3.5" /> Add value</button>
+          <button type="button" className="btn sm" onClick={() => setFolOpen(true)}><Users className="w-3.5 h-3.5" /> Add followers</button>
+        </div>
+        <Seg items={[{ id: "value", label: "Value PnL" }, { id: "followers", label: "Follower growth" }]} value={statTab} onChange={setStatTab} />
+        {statTab === "value"
+          ? <ValuePnlPanel compact sourceType="local" sourceId={a.id} />
+          : <ValuePnlPanel compact metric="follower" title="Follower growth" sourceType="local" sourceId={a.id} />}
+        <Panel title="Dates" tint="text-amber-400">
+          <Row label="Created" value={day(a.account_create_date)} field="account_create_date" accId={a.id} onChanged={() => void q.refetch()} />
+          <Row label="Bought" value={day(a.account_buy_date)} field="account_buy_date" accId={a.id} onChanged={() => void q.refetch()} />
+          <Row label="Last login" value={day(a.account_last_login_date)} field="account_last_login_date" accId={a.id} onChanged={() => void q.refetch()} />
+        </Panel>
+        <ValueEntryDialog open={valueOpen} onOpenChange={setValueOpen} sourceType="local" sourceId={a.id} title={nameOf(a)}
+          targets={[{ value: "account", label: "Local account", currentValue: worth, currentBuyValue: buy }]} onSaved={() => void q.refetch()} />
+        <FollowerEntryDialog open={folOpen} onOpenChange={setFolOpen} sourceType="local" sourceId={a.id} title={nameOf(a)}
+          targets={[{ value: "account", label: "Local account" }]} onSaved={() => void q.refetch()} />
+      </div>
     );
   })();
 

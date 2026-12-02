@@ -14,6 +14,7 @@ import {
   removeLocalAccountCategory, getLocalAccount, listLocalAccountPoints, createLocalAccountPoint,
   removeLocalAccountPoint,
 } from "../vault/application/local-account/accounts";
+import { loadLocalRow, recordLocalDiff, updateLocalField, listLocalFieldHistory, saveLocalFollowers } from "../vault/application/local-account/history";
 import {
   createLocalAccountReceipt, revokeLocalAccountReceipt, resolvePublicLocalReceipt, createCategoryReceipt,
   revokeCategoryReceipt, resolvePublicCategoryReceipt, emailCategoryReceipt,
@@ -43,7 +44,27 @@ router.post("/local-accounts", requireAuth, async (req, res): Promise<void> => {
 
 // ─── PUT /local-accounts/:id — update account ────────────────────────────────
 router.put("/local-accounts/:id", requireAuth, requireLocalAccountOwnership("local_account.update", denyNotFoundOrForbidden), async (req, res): Promise<void> => {
-  const out = await editLocalAccount(req.user!.userId, req.params.id, req.body);
+  const uid = req.user!.userId; const before = await loadLocalRow(uid, Number(req.params.id)).catch(() => null);
+  const out = await editLocalAccount(uid, req.params.id, req.body);
+  if (out.status >= 200 && out.status < 300) void recordLocalDiff(uid, Number(req.params.id), before, out.body as Record<string, unknown>);
+  res.status(out.status).json(out.body);
+});
+
+// ─── PATCH /local-accounts/:id/field — change one field (recorded in the history) ───
+router.patch("/local-accounts/:id/field", requireAuth, requireLocalAccountOwnership("local_account.field.update", denyNotFoundOrForbidden), async (req, res): Promise<void> => {
+  const out = await updateLocalField(req.user!.userId, req.params.id, req.body ?? {});
+  res.status(out.status).json(out.body);
+});
+
+// ─── GET /local-accounts/:id/field-history — per-field change log (owner only) ───
+router.get("/local-accounts/:id/field-history", requireAuth, requireLocalAccountOwnership("local_account.field_history.read", denyNotFound), async (req, res): Promise<void> => {
+  const out = await listLocalFieldHistory(req.user!.userId, req.params.id, req.query);
+  res.status(out.status).json(out.body);
+});
+
+// ─── POST /local-accounts/:id/followers — add / set followers (tracked) ───
+router.post("/local-accounts/:id/followers", requireAuth, requireLocalAccountOwnership("local_account.followers.update", denyNotFound), async (req, res): Promise<void> => {
+  const out = await saveLocalFollowers(req.user!.userId, req.params.id, req.body ?? {});
   res.status(out.status).json(out.body);
 });
 

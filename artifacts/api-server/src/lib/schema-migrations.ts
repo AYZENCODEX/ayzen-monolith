@@ -31,10 +31,14 @@ export const MIGRATIONS = [
   // config/fields/kyc-create.ts photo1Url/photo2Url (type: "image").
   "ALTER TABLE kyc_entries ADD COLUMN IF NOT EXISTS photo1_url TEXT",
   "ALTER TABLE kyc_entries ADD COLUMN IF NOT EXISTS photo2_url TEXT",
+  // KYC balances held on the exchange account — JSON text [{asset, amount, usd}]
+  "ALTER TABLE kyc_entries ADD COLUMN IF NOT EXISTS balances TEXT",
   // Game vault entities — same shape as kyc_entries (fixed category list)
   // but with an Info tab (rank/level/account age/tags) instead of KYC/Seller
   // fields. See config/vault-game.ts and config/fields/game-create.ts.
   "CREATE TABLE IF NOT EXISTS game_entries (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL, category TEXT NOT NULL DEFAULT 'Other', username TEXT, account_password TEXT, notes TEXT, email TEXT, email_password TEXT, email_2fa TEXT, email_backup_code TEXT, rank TEXT, level TEXT, account_age TEXT, tags JSONB NOT NULL DEFAULT '[]'::jsonb, created_at TIMESTAMP NOT NULL DEFAULT NOW(), updated_at TIMESTAMP NOT NULL DEFAULT NOW())",
+  // Game account in-game info (weapons, skins, region…) — JSON text
+  "ALTER TABLE game_entries ADD COLUMN IF NOT EXISTS game_info TEXT",
   // Developer API keys (routes/api-keys.ts, lib/db/src/schema/api-keys.ts) —
   // the route/middleware/crypto code already existed but this table was
   // never created, so every /api/api-keys call 500'd. Matches the drizzle
@@ -2001,6 +2005,17 @@ export const MIGRATIONS = [
   )`,
   "CREATE INDEX IF NOT EXISTS vault_field_history_entry_idx ON vault_field_history (vault_entry_id)",
   "CREATE INDEX IF NOT EXISTS vault_field_history_field_idx ON vault_field_history (vault_entry_id, field)",
+  // Same commit log for local accounts (GET /local-accounts/:id/field-history); values encrypted at rest.
+  `CREATE TABLE IF NOT EXISTS local_field_history (
+    id SERIAL PRIMARY KEY,
+    local_account_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    field TEXT NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    changed_at TIMESTAMP NOT NULL DEFAULT NOW()
+  )`,
+  "CREATE INDEX IF NOT EXISTS local_field_history_acct_idx ON local_field_history (local_account_id, field)",
 
   // ── Data Entity: 5th surface added to the daily health scan ──────────────
   // Extends the same Multi-type scan (see the "Multi-type automatic health

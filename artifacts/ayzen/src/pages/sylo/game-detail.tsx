@@ -6,6 +6,7 @@ import { NotFoundPage, InlineError } from "@/components/console";
 import type { GameEntry } from "@/components/game-entries";
 import { accountPath } from "@/lib/sylo-routes";
 import { Back } from "./credit-ui";
+import { parseGameInfo } from "@/config/game-info";
 import { EntryDetail, day, OutOfCredits, isOutOfCredits } from "./entry-detail";
 
 export default function SyloGameDetail() {
@@ -30,6 +31,7 @@ export default function SyloGameDetail() {
 
   const e = q.data;
   const tags = Array.isArray(e.tags) ? e.tags : [];
+  const gi = parseGameInfo(e.game_info);
   return (
     <EntryDetail
       tone="t-slate" backHref={back} backLabel="Game accounts" eyebrow={`Game · ${e.category}`}
@@ -37,14 +39,20 @@ export default function SyloGameDetail() {
       manageHref={back} manageLabel="All games" editHref={`/vault/account/game/${e.id}/edit`}
       kpis={[["Rank", e.rank ?? "—"], ["Level", e.level ?? "—"], ["Account age", e.account_age ?? "—"], ["Added", day(e.created_at) ?? "—"]]}
       sections={[
-        { title: "Account", rows: [
+        { title: "Game info", group: "Game info", note: "what this account has in the game", rows: [
+          { label: "Rank", value: e.rank }, { label: "Level", value: e.level }, { label: "Account age", value: e.account_age },
+          { label: "Weapons", value: gi.weapons }, { label: "Skins", value: gi.skins }, { label: "Characters", value: gi.characters },
+          { label: "Server / region", value: gi.region }, { label: "Hours played", value: gi.hours },
+          { label: "Inventory value", value: gi.inventoryValue ? `$${gi.inventoryValue}` : null }, { label: "Other items", value: gi.items },
+        ] },
+        { title: "Account", group: "Credentials", rows: [
           { label: "Username", value: e.username }, { label: "Password", value: e.account_password, secret: true },
         ] },
-        { title: "Email", rows: [
+        { title: "Email", group: "Credentials", rows: [
           { label: "Email", value: e.email }, { label: "Email pass", value: e.email_password, secret: true },
           { label: "Email 2FA", value: e.email_2fa, secret: true }, { label: "Backup code", value: e.email_backup_code, secret: true },
         ] },
-        { title: "Notes", rows: [{ label: "Notes", value: e.notes }, { label: "Tags", value: tags.length ? tags.map((t) => `#${t}`).join("  ") : null }] },
+        { title: "Notes", group: "Credentials", rows: [{ label: "Notes", value: e.notes }, { label: "Tags", value: tags.length ? tags.map((t) => `#${t}`).join("  ") : null }] },
       ]}
       onDelete={() => del.mutate()} deleting={del.isPending}
       deleteError={del.error ? "Couldn’t delete this entry. Try again." : null}

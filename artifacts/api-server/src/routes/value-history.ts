@@ -146,7 +146,7 @@ router.post("/vault/:id/followers", requireAuth, requireVaultEntryOwnership("vau
 // application owner (vault/application/local-account/value); the ownership gate comes from
 // the Vault security module. Paths, order and middleware chains are unchanged.
 router.get("/local-accounts/:id/value-history", requireAuth, requireLocalAccountOwnership("local_account.value_history.read", (_req, res) => { res.json([]); }), async (req, res): Promise<void> => {
-  const out = await listLocalAccountValueHistory(req.user!.userId, req.params.id);
+  const out = await listLocalAccountValueHistory(req.user!.userId, req.params.id, req.query.metric);
   res.status(out.status).json(out.body);
 });
 

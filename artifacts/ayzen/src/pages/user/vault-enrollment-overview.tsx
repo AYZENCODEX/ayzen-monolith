@@ -6,7 +6,7 @@
  * individual entity cards — click any card to open the entity detail page.
  */
 import { useEffect, useState, useCallback } from "react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import {
   LayoutDashboard, Shield, FolderGit2,
   TrendingUp, Users, CheckCircle2, Activity,
@@ -65,7 +65,7 @@ export default function VaultEnrollmentOverview() {
   const totalCompleted = lb.reduce((s, r) => s + r.completedProjects, 0);
 
   return (
-    <VaultSectionPage
+    <VaultSectionPage headerExtra={<Link href="/vault/enrollment/new" className="btn p">+ Enroll</Link>}
       title="Enrollment"
       description="All enrolled entities — click any card to view details"
       icon={LayoutDashboard}

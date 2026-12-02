@@ -30,6 +30,9 @@ export default function SyloKycDetail() {
 
   const k = q.data;
   const buy = k.account_buy_price ?? k.buy_price;
+  let bals: { asset: string; amount?: string; usd?: string }[] = [];
+  try { const b = JSON.parse((k as any).balances ?? "[]"); if (Array.isArray(b)) bals = b; } catch { /* ignore */ }
+  const balTotal = bals.reduce((n, b) => n + (Number(b.usd) || 0), 0);
   return (
     <EntryDetail
       tone="t-copper" backHref={back} backLabel="KYC entries" eyebrow={`KYC · ${k.category}`}
@@ -54,6 +57,8 @@ export default function SyloKycDetail() {
           { label: "Email 2FA", value: k.email_2fa, secret: true }, { label: "Email backup", value: k.email_backup_code, secret: true },
           { label: "Recovery email", value: k.email_recovery }, { label: "Recovery pass", value: k.email_recovery_password, secret: true },
         ] },
+        { title: "Balance", group: "Balance", note: bals.length ? `Total $${balTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : undefined,
+          rows: bals.map((b) => ({ label: b.asset, value: [b.amount && `${b.amount} tokens`, b.usd && `$${b.usd}`].filter(Boolean).join(" · ") || "—" })) },
         { title: "Dates", rows: [
           { label: "Created", value: day(k.account_create_date) }, { label: "Bought", value: day(k.account_buy_date) },
         ] },

@@ -6,7 +6,7 @@
  * (/vault/enrollment/project/:id) which shows the enrolled entities.
  */
 import { useEffect, useState, useCallback } from "react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import {
   FolderGit2, Loader2, ChevronRight,
   CheckCircle2, Activity, XCircle, Users,
@@ -59,7 +59,7 @@ export default function VaultEnrollmentProject() {
   useEffect(() => { loadProjects(); }, [loadProjects]);
 
   return (
-    <VaultSectionPage
+    <VaultSectionPage headerExtra={<Link href="/vault/enrollment/new" className="btn p">+ Enroll</Link>}
       title="Projects"
       description="Projects your entities are enrolled in — click to view enrolled entities"
       icon={FolderGit2}
