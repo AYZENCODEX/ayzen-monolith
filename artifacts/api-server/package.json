@@ -30,6 +30,7 @@
   "dependencies": {
     "@ayzen/capabilities": "workspace:*",
     "@ayzen/identity-context": "workspace:*",
+    "@ayzen/coaching-core": "workspace:*",
     "@ayzen/module-registry": "workspace:*",
     "@ayzen/telegram": "workspace:*",
     "@opentelemetry/api": "^1.10.0",

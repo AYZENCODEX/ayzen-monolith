@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS module_accounts (
   source TEXT NOT NULL DEFAULT 'signup',
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  CONSTRAINT module_accounts_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth')),
+  CONSTRAINT module_accounts_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')),
   CONSTRAINT module_accounts_status_chk CHECK (status IN ('active','suspended','closed')),
   CONSTRAINT module_accounts_source_chk CHECK (source IN ('backfill','signup','lazy','admin')),
   CONSTRAINT module_accounts_uid_chk CHECK (module_uid ~ '^[A-Z]{3}-[0-9]{6,}$')
@@ -34,6 +34,7 @@ CREATE SEQUENCE IF NOT EXISTS module_uid_seq_skarn;
 CREATE SEQUENCE IF NOT EXISTS module_uid_seq_warde;
 CREATE SEQUENCE IF NOT EXISTS module_uid_seq_wisp;
 CREATE SEQUENCE IF NOT EXISTS module_uid_seq_zynth;
+CREATE SEQUENCE IF NOT EXISTS module_uid_seq_okas;
 
 -- Pad to 6 digits; once a module passes 999999 the number simply grows (lpad would truncate).
 CREATE OR REPLACE FUNCTION ayzen_format_module_uid(p_prefix TEXT, p_seq BIGINT) RETURNS TEXT
@@ -54,7 +55,7 @@ DECLARE
 BEGIN
   v_prefix := CASE p_module
     WHEN 'sylo' THEN 'SYL' WHEN 'ryft' THEN 'RFT' WHEN 'fyra' THEN 'FYR' WHEN 'verve' THEN 'VRV'
-    WHEN 'skarn' THEN 'SKR' WHEN 'warde' THEN 'WRD' WHEN 'wisp' THEN 'WSP' WHEN 'zynth' THEN 'ZYN'
+    WHEN 'skarn' THEN 'SKR' WHEN 'warde' THEN 'WRD' WHEN 'wisp' THEN 'WSP' WHEN 'zynth' THEN 'ZYN' WHEN 'okas' THEN 'OKS'
     ELSE NULL END;
   IF v_prefix IS NULL THEN
     RAISE EXCEPTION 'unknown module: %', p_module USING ERRCODE = '22023';

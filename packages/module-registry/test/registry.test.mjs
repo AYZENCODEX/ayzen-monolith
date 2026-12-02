@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { MODULES, MODULE_IDS, getModule, getModuleIdForPath, getModulesByOrder } from "../src/index.mjs";
 
-test("eight modules with unique ids, uid prefixes, hosts and orders", () => {
-  assert.equal(MODULES.length, 8);
+test("nine modules with unique ids, uid prefixes, hosts and orders", () => {
+  assert.equal(MODULES.length, 9);
   for (const key of ["id", "uidPrefix", "defaultHost", "hostEnv", "order"]) {
-    assert.equal(new Set(MODULES.map((m) => m[key])).size, 8, `${key} must be unique`);
+    assert.equal(new Set(MODULES.map((m) => m[key])).size, 9, `${key} must be unique`);
   }
   for (const m of MODULES) assert.match(m.uidPrefix, /^[A-Z]{3}$/);
 });
@@ -27,9 +27,9 @@ test("path resolution and ordering", () => {
   assert.equal(getModuleIdForPath("/finance/receipt/abc"), "fyra");
   assert.equal(getModuleIdForPath("/projects?rollup=x"), "skarn");
   assert.equal(getModuleIdForPath("/nope"), null);
-  assert.deepEqual(getModulesByOrder().map((m) => m.id), ["sylo", "ryft", "fyra", "wisp", "verve", "skarn", "zynth", "warde"]);
+  assert.deepEqual(getModulesByOrder().map((m) => m.id), ["sylo", "ryft", "fyra", "wisp", "verve", "skarn", "zynth", "warde", "okas"]);
   assert.equal(getModule("zynth")?.homePath, "/assistant");
-  assert.equal(MODULE_IDS.length, 8);
+  assert.equal(MODULE_IDS.length, 9);
 });
 
 test("registry is frozen", () => {

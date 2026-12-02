@@ -38,6 +38,7 @@ export const SOURCES = Object.freeze({
     { table: "users", column: "id", where: "s.ayzen_email IS NOT NULL" },
   ],
   zynth: [],
+  okas: [{ table: "coaching_members", column: "user_id" }],
 });
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;

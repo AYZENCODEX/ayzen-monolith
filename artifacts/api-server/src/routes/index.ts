@@ -168,6 +168,13 @@ import projectTemplatesRouter from "./project-templates";
 import sharedRouter from "./shared";
 import workspacesRouter from "./workspaces";
 import platformRouter from "./platform";
+import coachingRouter from "./coaching";
+import coachingBatchesRouter from "./coaching-batches";
+import coachingStudentsRouter from "./coaching-students";
+import coachingSyllabusRouter from "./coaching-syllabus";
+import coachingPresenceRouter from "./coaching-presence";
+import coachingPresenceReportRouter from "./coaching-presence-report";
+import coachingPaymentsRouter from "./coaching-payments";
 
 const router: IRouter = Router();
 
@@ -329,5 +336,13 @@ router.use(resendWebhookRouter);
 router.use(clerkWebhookRouter);
 router.use(ayzenMailboxRouter);
 router.use(resendAdminRouter);
+
+router.use(coachingRouter);
+router.use(coachingBatchesRouter);
+router.use(coachingStudentsRouter);
+router.use(coachingSyllabusRouter);
+router.use(coachingPresenceRouter);
+router.use(coachingPresenceReportRouter);
+router.use(coachingPaymentsRouter);
 
 export default router;

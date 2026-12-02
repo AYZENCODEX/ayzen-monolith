@@ -41,7 +41,7 @@ const RULES = [
     const reg = MODULES.map((m) => m.id).sort().join(","); const have = [...t.ids].sort().join(",");
     return reg === have ? null : `registry ${reg} vs landings ${have}`;
   }],
-  ["8 content sets are distinct: hero title, lead, tagline and brand accent are unique per module", (t) => {
+  ["9 content sets are distinct: hero title, lead, tagline and brand accent are unique per module", (t) => {
     const L = t.landings ?? LANDINGS;
     for (const k of ["hero.title", "hero.lead", "tagline", "brand.accent", "brand.bg"]) {
       const vals = Object.values(L).map((l) => k.split(".").reduce((o, p) => o[p], l));
@@ -110,8 +110,8 @@ const RULES = [
     }
     return null;
   }],
-  ["designs: every module has its design file; the designed set is exactly the 8 modules", (t) => {
-    const have = [...t.designs].sort().join(","); const want = ["fyra", "ryft", "skarn", "sylo", "verve", "warde", "wisp", "zynth"].join(",");
+  ["designs: every module has its design file; the designed set is exactly the 9 modules", (t) => {
+    const have = [...t.designs].sort().join(","); const want = ["fyra", "okas", "ryft", "skarn", "sylo", "verve", "warde", "wisp", "zynth"].join(",");
     return have === want && hasDesign("sylo") ? null : `designs: ${have}`;
   }],
   ["demo auth is neutralised: no anchor/form/button reaches a design's demo sign-in; sign-in goes to /login and /register", (t) => {

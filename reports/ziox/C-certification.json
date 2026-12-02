@@ -3,9 +3,9 @@
   "roadmap": "AYZEN ZIOX Public Production Readiness",
   "phase": "C",
   "name": "Data & Migration Safety",
-  "generatedAt": "2026-09-29T06:07:57.799Z",
-  "status": "PASS",
-  "implementation": "complete",
+  "generatedAt": "2026-12-02T09:19:22.936Z",
+  "status": "BLOCKED",
+  "implementation": "blocked",
   "subphases": [
     "C1",
     "C2",
@@ -19,9 +19,11 @@
     {
       "id": "C1",
       "description": "Schema and migration inventory",
-      "status": "PASS",
-      "migrationCount": 107,
-      "duplicatePrefixes": []
+      "status": "FAIL",
+      "migrationCount": 126,
+      "duplicatePrefixes": [
+        "125"
+      ]
     },
     {
       "id": "C2",
@@ -56,10 +58,10 @@
     {
       "id": "C5",
       "description": "Restore evidence regression",
-      "status": "PASS",
+      "status": "FAIL",
       "command": "node --test tests/restore/restore-evidence.test.mjs",
-      "exitCode": 0,
-      "output": "✔ artifact digest verification is deterministic (1.014783ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 67.799501"
+      "exitCode": 1,
+      "output": "TAP version 13\n# node:internal/modules/package_json_reader:314\n#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n#         ^\n# Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/enforcement-core' imported from /home/claude/ayzencodex/ayzen-monolith/services/artifact-registry/src/index.mjs\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n#     at packageResolve (node:internal/modules/esm/resolve:772:81)\n#     at moduleResolve (node:internal/modules/esm/resolve:859:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: tests/restore/restore-evidence.test.mjs\nnot ok 1 - tests/restore/restore-evidence.test.mjs\n  ---\n  duration_ms: 53.468969\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/tests/restore/restore-evidence.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 63.866288"
     },
     {
       "id": "C6",
@@ -74,10 +76,33 @@
     {
       "id": "C7",
       "description": "ZIOX-C certification",
-      "status": "PASS"
+      "status": "FAIL"
     }
   ],
-  "failures": [],
+  "failures": [
+    {
+      "id": "C1",
+      "description": "Schema and migration inventory",
+      "status": "FAIL",
+      "migrationCount": 126,
+      "duplicatePrefixes": [
+        "125"
+      ]
+    },
+    {
+      "id": "C5",
+      "description": "Restore evidence regression",
+      "status": "FAIL",
+      "command": "node --test tests/restore/restore-evidence.test.mjs",
+      "exitCode": 1,
+      "output": "TAP version 13\n# node:internal/modules/package_json_reader:314\n#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n#         ^\n# Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/enforcement-core' imported from /home/claude/ayzencodex/ayzen-monolith/services/artifact-registry/src/index.mjs\n#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n#     at packageResolve (node:internal/modules/esm/resolve:772:81)\n#     at moduleResolve (node:internal/modules/esm/resolve:859:18)\n#     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n#     at \\#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: tests/restore/restore-evidence.test.mjs\nnot ok 1 - tests/restore/restore-evidence.test.mjs\n  ---\n  duration_ms: 53.468969\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/tests/restore/restore-evidence.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 63.866288"
+    },
+    {
+      "id": "C7",
+      "description": "ZIOX-C certification",
+      "status": "FAIL"
+    }
+  ],
   "evidence": {
     "sourceDocument": "attached_assets/AYZEN_ZIOX_Public_Production_Readiness_Roadmap_1790636953669.md",
     "validator": "scripts/validate-ziox.mjs"

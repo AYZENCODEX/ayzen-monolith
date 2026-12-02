@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "roadmap": "AYZEN Product Readiness 100% Closure Roadmap",
-  "generatedAt": "2026-09-29T06:08:04.864Z",
-  "status": "PASS",
-  "score": 100,
-  "implementation": "complete",
+  "generatedAt": "2026-12-02T09:18:56.303Z",
+  "status": "BLOCKED",
+  "score": 60,
+  "implementation": "blocked",
   "providerGatedPhases": [
     30,
     31,
@@ -14,19 +14,25 @@
     40
   ],
   "phaseCount": 40,
-  "failures": [],
+  "failures": [
+    "Validator failed: phase-1-15",
+    "Validator failed: phase-16-25",
+    "Validator failed: api-security-backbone",
+    "Validator failed: typecheck-libraries",
+    "Validator failed: typecheck-scripts"
+  ],
   "validators": [
     {
       "name": "phase-1-15",
-      "passed": true,
-      "exitCode": 0,
-      "output": "{\"schemaVersion\":1,\"id\":\"dba2b33e-ad8c-46af-8702-09800332185e\",\"occurredAt\":\"2026-09-29T06:08:00.802Z\",\"service\":\"event-bus\",\"action\":\"event.published.sensitive\",\"outcome\":\"success\",\"resource\":{\"eventType\":\"finance.transaction.created\",\"eventId\":\"6e0967fe-c527-4c0c-90cc-7218639aef77\"},\"requestId\":\"b866d59f-81b0-4775-b605-4d8a7ef81491\",\"traceId\":\"b866d59f-81b0-4775-b605-4d8a7ef81491\",\"metadata\":{\"redactedPaths\":[],\"sensitive\":true},\"previousHash\":\"GENESIS\",\"hash\":\"3175f7ba5c0f47fe00541fe24edd36761cb85c06aee868935484eb18857a5cbc\",\"event\":\"audit.recorded\"}\n{\"schemaVersion\":1,\"id\":\"96d934d4-e570-4099-bbed-cb38201add8e\",\"occurredAt\":\"2026-09-29T06:08:00.804Z\",\"service\":\"event-bus\",\"action\":\"event.published.sensitive\",\"outcome\":\"success\",\"resource\":{\"eventType\":\"finance.transaction.created\",\"eventId\":\"6e0967fe-c527-4c0c-90cc-7218639aef77\"},\"requestId\":\"b866d59f-81b0-4775-b605-4d8a7ef81491\",\"traceId\":\"b866d59f-81b0-4775-b605-4d8a7ef81491\",\"metadata\":{\"redactedPaths\":[],\"sensitive\":true},\"previousHash\":\"GENESIS\",\"hash\":\"f47f789729f83bbf45f44f2ba829a22a0ea847bd8497e6df13d92ee408820762\",\"event\":\"audit.recorded\"}\nPhase 1–15 validation passed (16 evidence files, 14 syntax checks)"
+      "passed": false,
+      "exitCode": 1,
+      "output": "node:internal/modules/package_json_reader:314\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/contracts' imported from /home/claude/ayzencodex/ayzen-monolith/packages/domain-boundaries/src/index.mjs\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n    at packageResolve (node:internal/modules/esm/resolve:772:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:989:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n    at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n    at ModuleJob._link (node:internal/modules/esm/module_job:182:49)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v22.23.4"
     },
     {
       "name": "phase-16-25",
-      "passed": true,
-      "exitCode": 0,
-      "output": "Phase 16–25 validation passed (14 evidence files)"
+      "passed": false,
+      "exitCode": 1,
+      "output": "node:internal/modules/package_json_reader:314\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@ayzen/contracts' imported from /home/claude/ayzencodex/ayzen-monolith/packages/domain-boundaries/src/index.mjs\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n    at packageResolve (node:internal/modules/esm/resolve:772:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:989:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n    at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n    at ModuleJob._link (node:internal/modules/esm/module_job:182:49)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v22.23.4"
     },
     {
       "name": "platform",
@@ -44,7 +50,7 @@
       "name": "enforcement-7-40",
       "passed": true,
       "exitCode": 0,
-      "output": "{\n  \"schemaVersion\": 1,\n  \"roadmap\": \"phases-7-40\",\n  \"generatedAt\": \"2026-09-29T06:08:01.875Z\",\n  \"status\": \"passed\",\n  \"phases\": 34,\n  \"failures\": []\n}"
+      "output": "{\n  \"schemaVersion\": 1,\n  \"roadmap\": \"phases-7-40\",\n  \"generatedAt\": \"2026-12-02T09:18:49.576Z\",\n  \"status\": \"passed\",\n  \"phases\": 34,\n  \"failures\": []\n}"
     },
     {
       "name": "cicd",
@@ -54,9 +60,9 @@
     },
     {
       "name": "api-security-backbone",
-      "passed": true,
-      "exitCode": 0,
-      "output": "API/security/backbone validation passed: 50 phases, app API contracts, security boundaries, connectivity, EventBus, workflow, outbox/inbox, replay, observability, and circuit evidence."
+      "passed": false,
+      "exitCode": 1,
+      "output": "82:49) {\n#   code: 'ERR_MODULE_NOT_FOUND'\n# }\n# Node.js v22.23.4\n# Subtest: packages/outbox/test/index.test.mjs\nnot ok 6 - packages/outbox/test/index.test.mjs\n  ---\n  duration_ms: 40.512219\n  type: 'test'\n  location: '/home/claude/ayzencodex/ayzen-monolith/packages/outbox/test/index.test.mjs:1:1'\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  signal: ~\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n# Subtest: creates bounded failure policy\nok 17 - creates bounded failure policy\n  ---\n  duration_ms: 0.945125\n  type: 'test'\n  ...\n# Subtest: enforces target, audience, scope, and sensitive step-up\nok 18 - enforces target, audience, scope, and sensitive step-up\n  ---\n  duration_ms: 0.940288\n  type: 'test'\n  ...\n# Subtest: API compatibility preserves version and trace envelope\nok 19 - API compatibility preserves version and trace envelope\n  ---\n  duration_ms: 1.362817\n  type: 'test'\n  ...\n# Subtest: cross-app requests are denied by the app security boundary\nok 20 - cross-app requests are denied by the app security boundary\n  ---\n  duration_ms: 1.07236\n  type: 'test'\n  ...\n1..20\n# tests 20\n# suites 0\n# pass 19\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 605.388671"
     },
     {
       "name": "production-readiness-evidence",
@@ -68,24 +74,24 @@
       "name": "ui-circuit",
       "passed": true,
       "exitCode": 0,
-      "output": "UI circuit gate passed: 0 critical findings (129 warning(s): mock/static pages + dead pages, tracked but non-blocking)."
+      "output": "UI circuit gate passed: 0 critical findings (228 warning(s): mock/static pages + dead pages, tracked but non-blocking)."
     },
     {
       "name": "typecheck-libraries",
-      "passed": true,
-      "exitCode": 0,
-      "output": "> workspace@0.0.0 typecheck:libs /home/runner/workspace\n> tsc --build"
+      "passed": false,
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_1524\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
     },
     {
       "name": "typecheck-scripts",
-      "passed": true,
-      "exitCode": 0,
-      "output": "> @workspace/scripts@0.0.0 typecheck /home/runner/workspace/scripts\n> tsc -p tsconfig.json --noEmit"
+      "passed": false,
+      "exitCode": 1,
+      "output": "ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/pnpm: request to https://registry.npmjs.org/pnpm failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n\nThis error happened while installing a direct dependency of /root/.local/share/pnpm/.tools/pnpm/10.26.1_tmp_1549\n ERROR  Command failed with exit code 1: pnpm add pnpm@10.26.1 --loglevel=error --allow-build=@pnpm/exe --no-dangerously-allow-all-builds --config.node-linker=hoisted --config.bin=bin\nFor help, run: pnpm help run"
     }
   ],
   "scorecard": {
-    "score": 100,
-    "status": "PASS",
+    "score": 60,
+    "status": "BLOCKED",
     "categories": [
       {
         "id": "architecture-and-circuits",
@@ -95,7 +101,7 @@
       {
         "id": "security-and-authorization",
         "weight": 20,
-        "status": "PASS"
+        "status": "FAIL"
       },
       {
         "id": "operations-and-recovery",
@@ -110,10 +116,15 @@
       {
         "id": "build-and-delivery",
         "weight": 20,
-        "status": "PASS"
+        "status": "FAIL"
       }
     ],
-    "blockers": []
+    "blockers": [
+      {
+        "type": "build-failure",
+        "reason": "Validator failed: phase-1-15; Validator failed: phase-16-25; Validator failed: api-security-backbone; Validator failed: typecheck-libraries; Validator failed: typecheck-scripts"
+      }
+    ]
   },
   "evidence": {
     "registry": "config/product-readiness/roadmap-1-40.json",

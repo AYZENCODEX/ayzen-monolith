@@ -63,6 +63,16 @@
       }
     },
     {
+      "id": "okas",
+      "host": "okass.ayzen.tech",
+      "vercelProject": "ayzen-okas",
+      "config": "deploy/modules/okas/vercel.json",
+      "buildEnv": {
+        "VITE_MODULE": "okas",
+        "VITE_API_URL": "https://api.ayzen.tech"
+      }
+    },
+    {
       "id": "wisp",
       "host": "wisp.ayzen.tech",
       "vercelProject": "ayzen-wisp",

@@ -3099,7 +3099,7 @@ $f11_finance_payment_agreements$`,
   source TEXT NOT NULL DEFAULT 'signup',
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  CONSTRAINT module_accounts_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth')),
+  CONSTRAINT module_accounts_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')),
   CONSTRAINT module_accounts_status_chk CHECK (status IN ('active','suspended','closed')),
   CONSTRAINT module_accounts_source_chk CHECK (source IN ('backfill','signup','lazy','admin')),
   CONSTRAINT module_accounts_uid_chk CHECK (module_uid ~ '^[A-Z]{3}-[0-9]{6,}$')
@@ -3116,6 +3116,7 @@ $f11_finance_payment_agreements$`,
   `CREATE SEQUENCE IF NOT EXISTS module_uid_seq_warde`,
   `CREATE SEQUENCE IF NOT EXISTS module_uid_seq_wisp`,
   `CREATE SEQUENCE IF NOT EXISTS module_uid_seq_zynth`,
+  `CREATE SEQUENCE IF NOT EXISTS module_uid_seq_okas`,
   `CREATE OR REPLACE FUNCTION ayzen_format_module_uid(p_prefix TEXT, p_seq BIGINT) RETURNS TEXT
 LANGUAGE sql IMMUTABLE AS $$
   SELECT p_prefix || '-' || CASE WHEN p_seq > 999999 THEN p_seq::text ELSE lpad(p_seq::text, 6, '0') END
@@ -3130,7 +3131,7 @@ DECLARE
 BEGIN
   v_prefix := CASE p_module
     WHEN 'sylo' THEN 'SYL' WHEN 'ryft' THEN 'RFT' WHEN 'fyra' THEN 'FYR' WHEN 'verve' THEN 'VRV'
-    WHEN 'skarn' THEN 'SKR' WHEN 'warde' THEN 'WRD' WHEN 'wisp' THEN 'WSP' WHEN 'zynth' THEN 'ZYN'
+    WHEN 'skarn' THEN 'SKR' WHEN 'warde' THEN 'WRD' WHEN 'wisp' THEN 'WSP' WHEN 'zynth' THEN 'ZYN' WHEN 'okas' THEN 'OKS'
     ELSE NULL END;
   IF v_prefix IS NULL THEN
     RAISE EXCEPTION 'unknown module: %', p_module USING ERRCODE = '22023';
@@ -3219,7 +3220,7 @@ ON CONFLICT (service_key, table_name) DO NOTHING`,
   user_agent TEXT,
   detail JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  CONSTRAINT module_auth_events_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth')),
+  CONSTRAINT module_auth_events_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')),
   CONSTRAINT module_auth_events_event_chk CHECK (event IN ('signup','login','logout','continue','password_reset_requested','password_reset_completed')),
   CONSTRAINT module_auth_events_outcome_chk CHECK (outcome IN ('success','failure'))
 )`,
@@ -3232,7 +3233,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'user_sessions_module_chk') THEN
     ALTER TABLE user_sessions ADD CONSTRAINT user_sessions_module_chk CHECK (
       (module IS NULL AND module_account_id IS NULL)
-      OR (module IS NOT NULL AND module_account_id IS NOT NULL AND module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth'))
+      OR (module IS NOT NULL AND module_account_id IS NOT NULL AND module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas'))
     ) NOT VALID;
     ALTER TABLE user_sessions VALIDATE CONSTRAINT user_sessions_module_chk;
   END IF;
@@ -3263,7 +3264,7 @@ ON CONFLICT (service_key, table_name) DO NOTHING`,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   last_login_at TIMESTAMP,
   CONSTRAINT module_external_identities_account_fk FOREIGN KEY (module_account_id, module) REFERENCES module_accounts(id, module) ON DELETE CASCADE,
-  CONSTRAINT module_external_identities_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth')),
+  CONSTRAINT module_external_identities_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')),
   CONSTRAINT module_external_identities_provider_chk CHECK (provider IN ('clerk')),
   CONSTRAINT module_external_identities_clerk_id_chk CHECK (provider <> 'clerk' OR external_id ~ '^user_[A-Za-z0-9]{8,64}$')
 )`,
@@ -3286,7 +3287,7 @@ ON CONFLICT (service_key, table_name) DO NOTHING`,
   used_at TIMESTAMP,
   requested_ip TEXT,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  CONSTRAINT module_otps_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth')),
+  CONSTRAINT module_otps_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')),
   CONSTRAINT module_otps_purpose_chk CHECK (purpose IN ('signup','login','reset'))
 )`,
   `CREATE INDEX IF NOT EXISTS module_otps_lookup_idx ON module_otps(module, purpose, identifier_norm, created_at DESC)`,
@@ -3386,4 +3387,280 @@ ON CONFLICT (id) DO NOTHING`,
   `INSERT INTO service_table_ownership (service_key, table_name) VALUES
   ('vault', 'sylo_payment_methods'), ('vault', 'sylo_credit_pricing'), ('vault', 'sylo_credit_orders')
 ON CONFLICT (service_key, table_name) DO NOTHING`,
+  // 132_coaching_foundation
+  `CREATE TABLE IF NOT EXISTS coaching_plans (
+  key TEXT PRIMARY KEY,
+  student_limit INTEGER NOT NULL CHECK (student_limit > 0),
+  price_bdt INTEGER NOT NULL CHECK (price_bdt >= 0),
+  extra_student_price_bdt INTEGER NOT NULL DEFAULT 20
+)`,
+  `INSERT INTO coaching_plans (key, student_limit, price_bdt, extra_student_price_bdt) VALUES
+  ('starter', 50, 800, 20), ('standard', 100, 1500, 20), ('growth', 200, 3000, 20), ('pro', 300, 4500, 20)
+ON CONFLICT (key) DO NOTHING`,
+  `CREATE TABLE IF NOT EXISTS coaching_workspaces (
+  id SERIAL PRIMARY KEY,
+  owner_user_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  plan_key TEXT NOT NULL DEFAULT 'starter' REFERENCES coaching_plans(key),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused')),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_workspaces_owner_idx ON coaching_workspaces(owner_user_id)`,
+  `CREATE TABLE IF NOT EXISTS coaching_members (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('owner','assistant')),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_members_unique_idx ON coaching_members(workspace_id, user_id)`,
+  `CREATE INDEX IF NOT EXISTS coaching_members_user_idx ON coaching_members(user_id)`,
+  // 133_coaching_batches
+  `CREATE TABLE IF NOT EXISTS coaching_batches (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  class_level TEXT NOT NULL,
+  class_days TEXT[] NOT NULL,
+  start_time TEXT NOT NULL CHECK (start_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  end_time TEXT NOT NULL CHECK (end_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  location TEXT,
+  capacity INTEGER NOT NULL CHECK (capacity BETWEEN 1 AND 500),
+  monthly_fee INTEGER NOT NULL DEFAULT 0 CHECK (monthly_fee >= 0),
+  institution_type TEXT NOT NULL DEFAULT 'mixed' CHECK (institution_type IN ('specific','mixed')),
+  institution_names TEXT[] NOT NULL DEFAULT '{}',
+  curriculum_type TEXT NOT NULL DEFAULT 'mixed' CHECK (curriculum_type IN ('specific','mixed')),
+  curriculum_values TEXT[] NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
+  archived_at TIMESTAMP,
+  created_by INTEGER NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  CHECK (end_time > start_time),
+  CHECK (cardinality(class_days) >= 1),
+  CHECK (class_days <@ ARRAY['sat','sun','mon','tue','wed','thu','fri']::text[])
+)`,
+  `CREATE INDEX IF NOT EXISTS coaching_batches_workspace_idx ON coaching_batches(workspace_id, status)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_batches_active_name_idx
+  ON coaching_batches(workspace_id, lower(name)) WHERE status = 'active'`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES
+  ('coaching', 'coaching_plans'), ('coaching', 'coaching_workspaces'),
+  ('coaching', 'coaching_members'), ('coaching', 'coaching_batches')
+ON CONFLICT (service_key, table_name) DO NOTHING`,
+  // 134_coaching_students
+  `CREATE TABLE IF NOT EXISTS coaching_students (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  nickname TEXT,
+  school_college TEXT,
+  curriculum TEXT,
+  father_name TEXT,
+  mother_name TEXT,
+  address TEXT,
+  residential_address TEXT,
+  created_by INTEGER NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+)`,
+  `CREATE INDEX IF NOT EXISTS coaching_students_workspace_name_idx ON coaching_students(workspace_id, lower(full_name))`,
+  `CREATE TABLE IF NOT EXISTS coaching_guardians (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+  name TEXT,
+  phone TEXT NOT NULL CHECK (phone ~ '^[+]8801[3-9][0-9]{8}$'),
+  relation TEXT NOT NULL DEFAULT 'father' CHECK (relation IN ('father','mother','other')),
+  whatsapp_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+  opted_in_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+)`,
+  `CREATE INDEX IF NOT EXISTS coaching_guardians_student_idx ON coaching_guardians(student_id)`,
+  `CREATE INDEX IF NOT EXISTS coaching_guardians_phone_idx ON coaching_guardians(workspace_id, phone)`,
+  `CREATE TABLE IF NOT EXISTS coaching_enrollments (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  batch_id INTEGER NOT NULL REFERENCES coaching_batches(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+  fee_override INTEGER CHECK (fee_override IS NULL OR fee_override >= 0),
+  joined_at DATE NOT NULL DEFAULT CURRENT_DATE,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','dropped')),
+  left_at TIMESTAMP,
+  created_by INTEGER NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_enrollments_active_idx ON coaching_enrollments(batch_id, student_id) WHERE status = 'active'`,
+  `CREATE INDEX IF NOT EXISTS coaching_enrollments_batch_idx ON coaching_enrollments(batch_id, status)`,
+  `CREATE INDEX IF NOT EXISTS coaching_enrollments_student_idx ON coaching_enrollments(workspace_id, student_id)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES
+  ('coaching', 'coaching_students'), ('coaching', 'coaching_guardians'), ('coaching', 'coaching_enrollments')
+ON CONFLICT (service_key, table_name) DO NOTHING`,
+  // 135_coaching_syllabus
+  `CREATE TABLE IF NOT EXISTS coaching_batch_topics (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  batch_id INTEGER NOT NULL REFERENCES coaching_batches(id) ON DELETE CASCADE,
+  title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 160),
+  position INTEGER NOT NULL CHECK (position >= 1),
+  planned_classes INTEGER NOT NULL DEFAULT 1 CHECK (planned_classes BETWEEN 1 AND 60),
+  planned_start DATE,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','in_progress','done')),
+  completed_at TIMESTAMP,
+  created_by INTEGER NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  CHECK ((status = 'done') = (completed_at IS NOT NULL))
+)`,
+  `CREATE INDEX IF NOT EXISTS coaching_batch_topics_batch_idx ON coaching_batch_topics(batch_id, position)`,
+  `CREATE TABLE IF NOT EXISTS coaching_class_sessions (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  batch_id INTEGER NOT NULL REFERENCES coaching_batches(id) ON DELETE CASCADE,
+  session_date DATE NOT NULL,
+  target_topic_id INTEGER REFERENCES coaching_batch_topics(id) ON DELETE SET NULL,
+  taught_topic_id INTEGER REFERENCES coaching_batch_topics(id) ON DELETE SET NULL,
+  topic_completed BOOLEAN NOT NULL DEFAULT FALSE,
+  status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','held','cancelled')),
+  note TEXT CHECK (note IS NULL OR char_length(note) <= 500),
+  held_at TIMESTAMP,
+  created_by INTEGER NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_class_sessions_batch_date_idx ON coaching_class_sessions(batch_id, session_date)`,
+  `CREATE INDEX IF NOT EXISTS coaching_class_sessions_taught_idx ON coaching_class_sessions(taught_topic_id) WHERE taught_topic_id IS NOT NULL`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES
+  ('coaching', 'coaching_batch_topics'), ('coaching', 'coaching_class_sessions')
+ON CONFLICT (service_key, table_name) DO NOTHING`,
+  // 136_coaching_attendance
+  `CREATE TABLE IF NOT EXISTS coaching_attendance (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  session_id INTEGER NOT NULL REFERENCES coaching_class_sessions(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('present','absent','late')),
+  minutes_late INTEGER CHECK (minutes_late IS NULL OR minutes_late BETWEEN 1 AND 180),
+  marked_by INTEGER NOT NULL,
+  marked_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  CHECK ((status = 'late') = (minutes_late IS NOT NULL))
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_attendance_session_student_idx ON coaching_attendance(session_id, student_id)`,
+  `CREATE INDEX IF NOT EXISTS coaching_attendance_student_idx ON coaching_attendance(workspace_id, student_id)`,
+  `CREATE TABLE IF NOT EXISTS coaching_alert_queue (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  attendance_id INTEGER NOT NULL REFERENCES coaching_attendance(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('absent','late')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent','cancelled')),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_alert_queue_attendance_kind_idx ON coaching_alert_queue(attendance_id, kind)`,
+  `CREATE INDEX IF NOT EXISTS coaching_alert_queue_status_idx ON coaching_alert_queue(workspace_id, status)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES
+  ('coaching', 'coaching_attendance'), ('coaching', 'coaching_alert_queue')
+ON CONFLICT (service_key, table_name) DO NOTHING`,
+  // 137_coaching_payments
+  `CREATE TABLE IF NOT EXISTS coaching_payment_settings (
+  workspace_id INTEGER PRIMARY KEY REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  invoice_due_day INTEGER NOT NULL DEFAULT 10 CHECK (invoice_due_day BETWEEN 1 AND 28),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+)`,
+  `CREATE TABLE IF NOT EXISTS coaching_invoices (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  batch_id INTEGER NOT NULL REFERENCES coaching_batches(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+  enrollment_id INTEGER REFERENCES coaching_enrollments(id) ON DELETE SET NULL,
+  period TEXT NOT NULL CHECK (period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  due_at DATE NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','claimed','paid','rejected','void')),
+  paid_at TIMESTAMP,
+  void_note TEXT CHECK (void_note IS NULL OR char_length(void_note) <= 300),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  CHECK ((status = 'paid') = (paid_at IS NOT NULL))
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_invoices_batch_student_period_idx ON coaching_invoices(batch_id, student_id, period)`,
+  `CREATE INDEX IF NOT EXISTS coaching_invoices_workspace_status_due_idx ON coaching_invoices(workspace_id, status, due_at)`,
+  `CREATE INDEX IF NOT EXISTS coaching_invoices_workspace_period_idx ON coaching_invoices(workspace_id, period)`,
+  `CREATE INDEX IF NOT EXISTS coaching_invoices_student_idx ON coaching_invoices(workspace_id, student_id)`,
+  `CREATE TABLE IF NOT EXISTS coaching_payments (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  invoice_id INTEGER NOT NULL REFERENCES coaching_invoices(id) ON DELETE CASCADE,
+  method TEXT NOT NULL CHECK (method IN ('cash','gateway')),
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  status TEXT NOT NULL DEFAULT 'claimed' CHECK (status IN ('claimed','verified','rejected')),
+  claim_source TEXT NOT NULL DEFAULT 'manual' CHECK (claim_source IN ('manual','whatsapp','gateway')),
+  gateway_ref TEXT,
+  note TEXT CHECK (note IS NULL OR char_length(note) <= 300),
+  reject_reason TEXT CHECK (reject_reason IS NULL OR char_length(reject_reason) <= 300),
+  claimed_by INTEGER,
+  claimed_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  verified_by INTEGER,
+  verified_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  CHECK (method <> 'gateway' OR gateway_ref IS NOT NULL)
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_payments_one_open_claim_idx ON coaching_payments(invoice_id) WHERE status = 'claimed'`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_payments_gateway_ref_idx ON coaching_payments(method, gateway_ref) WHERE gateway_ref IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS coaching_payments_workspace_status_idx ON coaching_payments(workspace_id, status, claimed_at)`,
+  `CREATE INDEX IF NOT EXISTS coaching_payments_invoice_idx ON coaching_payments(invoice_id)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES
+  ('coaching', 'coaching_payment_settings'), ('coaching', 'coaching_invoices'), ('coaching', 'coaching_payments')
+ON CONFLICT (service_key, table_name) DO NOTHING`,
+  // OKAS module: uid sequence/prefix and the module CHECK lists learn about 'okas'
+  `CREATE SEQUENCE IF NOT EXISTS module_uid_seq_okas`,
+  `CREATE OR REPLACE FUNCTION ayzen_provision_module_account(p_user_id INTEGER, p_module TEXT, p_source TEXT DEFAULT 'signup')
+RETURNS module_accounts
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_prefix TEXT;
+  v_seq BIGINT;
+  v_row module_accounts;
+BEGIN
+  v_prefix := CASE p_module
+    WHEN 'sylo' THEN 'SYL' WHEN 'ryft' THEN 'RFT' WHEN 'fyra' THEN 'FYR' WHEN 'verve' THEN 'VRV'
+    WHEN 'skarn' THEN 'SKR' WHEN 'warde' THEN 'WRD' WHEN 'wisp' THEN 'WSP' WHEN 'zynth' THEN 'ZYN' WHEN 'okas' THEN 'OKS'
+    ELSE NULL END;
+  IF v_prefix IS NULL THEN
+    RAISE EXCEPTION 'unknown module: %', p_module USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_row FROM module_accounts WHERE user_id = p_user_id AND module = p_module;
+  IF FOUND THEN
+    RETURN v_row;
+  END IF;
+
+  v_seq := nextval(format('module_uid_seq_%s', p_module)::regclass);
+  INSERT INTO module_accounts (user_id, module, module_uid, seq, source)
+  VALUES (p_user_id, p_module, ayzen_format_module_uid(v_prefix, v_seq), v_seq, p_source)
+  ON CONFLICT (user_id, module) DO NOTHING
+  RETURNING * INTO v_row;
+
+  IF v_row.id IS NULL THEN
+    -- Lost a race with a concurrent provision for the same (user, module): return the winner.
+    SELECT * INTO v_row FROM module_accounts WHERE user_id = p_user_id AND module = p_module;
+  END IF;
+  RETURN v_row;
+END
+$$`,
+  `ALTER TABLE module_accounts DROP CONSTRAINT IF EXISTS module_accounts_module_chk`,
+  `ALTER TABLE module_accounts ADD CONSTRAINT module_accounts_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas'))`,
+  `ALTER TABLE module_auth_events DROP CONSTRAINT IF EXISTS module_auth_events_module_chk`,
+  `ALTER TABLE module_auth_events ADD CONSTRAINT module_auth_events_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas'))`,
+  `ALTER TABLE module_external_identities DROP CONSTRAINT IF EXISTS module_external_identities_module_chk`,
+  `ALTER TABLE module_external_identities ADD CONSTRAINT module_external_identities_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas'))`,
+  `ALTER TABLE module_otps DROP CONSTRAINT IF EXISTS module_otps_module_chk`,
+  `ALTER TABLE module_otps ADD CONSTRAINT module_otps_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas'))`,
+  `ALTER TABLE user_sessions DROP CONSTRAINT IF EXISTS user_sessions_module_chk`,
+  `ALTER TABLE user_sessions ADD CONSTRAINT user_sessions_module_chk CHECK ((module IS NULL AND module_account_id IS NULL) OR (module IS NOT NULL AND module_account_id IS NOT NULL AND module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')))`,
 ];

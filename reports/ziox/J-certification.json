@@ -3,9 +3,9 @@
   "roadmap": "AYZEN ZIOX Public Production Readiness",
   "phase": "J",
   "name": "Public Production Gate",
-  "generatedAt": "2026-09-29T06:08:00.194Z",
-  "status": "PASS",
-  "implementation": "complete",
+  "generatedAt": "2026-12-02T09:19:32.078Z",
+  "status": "BLOCKED",
+  "implementation": "blocked",
   "subphases": [
     "J1",
     "J2",
@@ -26,22 +26,22 @@
       "description": "Full validator sweep has run",
       "status": "PASS",
       "phaseStatuses": {
-        "A": "PASS",
-        "B": "PASS",
-        "C": "PASS",
-        "D": "PASS",
+        "A": "BLOCKED",
+        "B": "BLOCKED",
+        "C": "BLOCKED",
+        "D": "BLOCKED",
         "E": "PASS",
-        "F": "PASS",
-        "G": "PASS",
-        "H": "PASS",
+        "F": "BLOCKED",
+        "G": "BLOCKED",
+        "H": "BLOCKED",
         "I": "PASS"
       }
     },
     {
       "id": "J2",
       "description": "No unresolved critical blocker",
-      "status": "PASS",
-      "blockerCount": 0
+      "status": "FAIL",
+      "blockerCount": 24
     },
     {
       "id": "J3",
@@ -138,11 +138,24 @@
     {
       "id": "J12",
       "description": "ZIOX final certification",
-      "status": "PASS",
-      "blockerCount": 0
+      "status": "FAIL",
+      "blockerCount": 25
     }
   ],
-  "failures": [],
+  "failures": [
+    {
+      "id": "J2",
+      "description": "No unresolved critical blocker",
+      "status": "FAIL",
+      "blockerCount": 24
+    },
+    {
+      "id": "J12",
+      "description": "ZIOX final certification",
+      "status": "FAIL",
+      "blockerCount": 25
+    }
+  ],
   "evidence": {
     "sourceDocument": "attached_assets/AYZEN_ZIOX_Public_Production_Readiness_Roadmap_1790636953669.md",
     "validator": "scripts/validate-ziox.mjs"

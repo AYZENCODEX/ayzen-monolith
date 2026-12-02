@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseId": "local-1790662080181",
+  "releaseId": "local-1796203172070",
   "gitCommit": "local",
   "service": "monolith",
   "package": "@workspace/api-server",
@@ -15,6 +15,6 @@
     "readiness": "/ready",
     "rollback": "previous-image"
   },
-  "generatedAt": "2026-09-29T06:08:00.181Z",
-  "manifestHash": "0af58fc207388e38282ad4854c898c93559e5c1bfc3105d8f08c985b0dd009e5"
+  "generatedAt": "2026-12-02T09:19:32.070Z",
+  "manifestHash": "e26157447b1e35f9b556e3403358020875396f2f80790935951f07c903c7ec55"
 }

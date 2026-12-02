@@ -4,13 +4,13 @@
   "name": "Repository & Build Integrity",
   "owner": "platform",
   "priority": "P0",
-  "generatedAt": "2026-09-29T06:06:07.456Z",
-  "status": "PASS",
+  "generatedAt": "2026-12-02T09:18:44.749Z",
+  "status": "BLOCKED",
   "required": 6,
-  "passed": 6,
-  "failed": 0,
+  "passed": 2,
+  "failed": 4,
   "waived": 0,
-  "criticalFailures": 0,
+  "criticalFailures": 4,
   "productionReady": false,
   "externalGates": [
     {
@@ -22,6 +22,11 @@
       "status": "UNVERIFIED"
     }
   ],
-  "findings": [],
+  "findings": [
+    "ANTAS-01.1 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01.3 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01.4 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01 missing evidence: docs/antas/build/reproducibility.md"
+  ],
   "note": "PASS means repository evidence and static controls are present; it does not certify runtime or production behavior."
 }

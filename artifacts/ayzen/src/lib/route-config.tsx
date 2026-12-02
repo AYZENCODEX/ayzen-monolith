@@ -98,6 +98,7 @@ const UserDeveloper     = lazy(() => import("@/pages/user/developer"));
 const SyloConsole       = lazy(() => import("@/pages/sylo/console"));
 const SyloAccount       = lazy(() => import("@/pages/sylo/account"));
 const SyloConnectors    = lazy(() => import("@/pages/sylo/connectors"));
+const CoachingPage = lazy(() => import("@/pages/coaching/page"));
 const SyloAccessList    = lazy(() => import("@/pages/sylo/access-list"));
 const SyloEnrollmentNew = lazy(() => import("@/pages/sylo/enrollment-new"));
 const SyloAccessAccount = lazy(() => import("@/pages/sylo/access-account"));
@@ -517,6 +518,31 @@ export const USER_ROUTES: RouteConfig[] = [
   // Catch-all landing page for sidebar entries added from the User tab of
   // the Sidebar Builder that don't point at an existing route — keep last.
   { path: "/user/custom/:slug",  component: UserCustomPage },
+  // OKAS (coaching)
+  { path: "/coaching/console", component: CoachingPage },
+  { path: "/coaching/batches", component: CoachingPage },
+  { path: "/coaching/batches/new", component: CoachingPage },
+  { path: "/coaching/batches/edit/:id", component: CoachingPage },
+  { path: "/coaching/batches/progress", component: CoachingPage },
+  { path: "/coaching/batches/syllabus/:id", component: CoachingPage },
+  { path: "/coaching/batches/payment", component: CoachingPage },
+  { path: "/coaching/students/new", component: CoachingPage },
+  { path: "/coaching/students", component: CoachingPage },
+  { path: "/coaching/students/view/:id", component: CoachingPage },
+  { path: "/coaching/students/edit/:id", component: CoachingPage },
+  { path: "/coaching/students/tests", component: CoachingPage },
+  { path: "/coaching/students/progress", component: CoachingPage },
+  { path: "/coaching/presence", component: CoachingPage },
+  { path: "/coaching/presence/batch/:id", component: CoachingPage },
+  { path: "/coaching/presence/report", component: CoachingPage },
+  { path: "/coaching/payments", component: CoachingPage },
+  { path: "/coaching/payments/due", component: CoachingPage },
+  { path: "/coaching/payments/verify", component: CoachingPage },
+  { path: "/coaching/payments/invoices", component: CoachingPage },
+  { path: "/coaching/guardians", component: CoachingPage },
+  { path: "/coaching/notes", component: CoachingPage },
+  { path: "/coaching/subscription", component: CoachingPage },
+  { path: "/coaching/settings", component: CoachingPage },
 ];
 
 // ─── Page list for the per-page theme/layout override picker ──────────────────

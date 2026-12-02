@@ -1,0 +1,141 @@
+// Payment / invoice domain rules (Phase 4A). Pure functions: no DB, no clock. Money is whole BDT.
+import { addDays } from "./syllabus.mjs";
+import { daysBetween } from "./dates.mjs";
+
+// Stored invoice status. "due" from the roadmap is derived (an unpaid invoice past its due date), not stored,
+// so nothing has to flip a row when midnight passes.
+export const INVOICE_STATUSES = Object.freeze(["pending", "claimed", "paid", "rejected", "void"]);
+export const PAYMENT_METHODS = Object.freeze(["cash", "gateway"]);
+export const PAYMENT_STATUSES = Object.freeze(["claimed", "verified", "rejected"]);
+export const CLAIM_SOURCES = Object.freeze(["manual", "whatsapp", "gateway"]);
+export const INVOICE_ACTIONS = Object.freeze(["claim", "mark_paid", "confirm", "reject", "void"]);
+
+export const PAYMENT_LIMITS = Object.freeze({
+  dueDayMin: 1,
+  dueDayMax: 28, // every month has these days
+  defaultDueDay: 10,
+  noteMax: 300,
+  /** A student who joins mid-month gets at least this many days to pay their first invoice. */
+  newJoinGraceDays: 7,
+  pageSizeMax: 100,
+  pageSizeDefault: 50,
+  recentPeriods: 12,
+});
+
+export function isPeriod(value) {
+  if (typeof value !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return false;
+  return Number(value.slice(0, 4)) >= 2000;
+}
+
+/** "2026-12-02" -> "2026-12" */
+export function periodOf(iso) { return iso.slice(0, 7); }
+export function periodStart(period) { return `${period}-01`; }
+export function periodEnd(period) {
+  const y = Number(period.slice(0, 4));
+  const m = Number(period.slice(5, 7));
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${period}-${String(last).padStart(2, "0")}`;
+}
+/** The last `n` periods ending at today's, newest first. */
+export function recentPeriods(todayIso, n = PAYMENT_LIMITS.recentPeriods) {
+  const out = [];
+  let y = Number(todayIso.slice(0, 4));
+  let m = Number(todayIso.slice(5, 7));
+  for (let i = 0; i < n; i++) {
+    out.push(`${y}-${String(m).padStart(2, "0")}`);
+    m -= 1;
+    if (m === 0) { m = 12; y -= 1; }
+  }
+  return out;
+}
+
+/**
+ * Due date of an invoice: `dueDay` of the billing month, or - for a student who joined after the 1st - at least
+ * `newJoinGraceDays` after they joined, whichever is later. (The invoice generator's SQL mirrors this rule.)
+ */
+export function dueDateFor({ period, dueDay, joinedAt }) {
+  const base = `${period}-${String(dueDay).padStart(2, "0")}`;
+  if (joinedAt && joinedAt > periodStart(period)) {
+    const grace = addDays(joinedAt, PAYMENT_LIMITS.newJoinGraceDays);
+    return grace > base ? grace : base;
+  }
+  return base;
+}
+
+/** Whole days past the due date (0 when not late yet). */
+export function daysLate(dueIso, todayIso) {
+  return Math.max(0, daysBetween(dueIso, todayIso));
+}
+
+/** "INV-202612-000123": stable, human-readable invoice number from the period and row id. */
+export function invoiceNumber(period, id) {
+  return `INV-${period.replace("-", "")}-${String(id).padStart(6, "0")}`;
+}
+
+/** What the screens show: paid / claimed / rejected / void as stored, otherwise overdue or pending by date. */
+export function displayStatus(inv, todayIso) {
+  if (inv.status === "pending") return inv.dueAt < todayIso ? "overdue" : "pending";
+  return inv.status;
+}
+
+// action -> { from: [...], to }
+const TRANSITIONS = Object.freeze({
+  claim: { from: ["pending", "rejected"], to: "claimed" },
+  mark_paid: { from: ["pending", "rejected"], to: "paid" },
+  confirm: { from: ["claimed"], to: "paid" },
+  reject: { from: ["claimed"], to: "rejected" },
+  void: { from: ["pending", "rejected"], to: "void" },
+});
+
+/** The status an invoice moves to, or null when `action` is not allowed from `status`. */
+export function nextInvoiceStatus(status, action) {
+  const t = TRANSITIONS[action];
+  return t && t.from.includes(status) ? t.to : null;
+}
+
+/** Whole 1..28, from a number or numeric string. */
+export function validateDueDay(raw) {
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && /^\d{1,2}$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+  if (!Number.isInteger(n) || n < PAYMENT_LIMITS.dueDayMin || n > PAYMENT_LIMITS.dueDayMax) {
+    return { ok: false, error: `Due day must be ${PAYMENT_LIMITS.dueDayMin} to ${PAYMENT_LIMITS.dueDayMax}` };
+  }
+  return { ok: true, value: n };
+}
+
+/** Optional free-text note / reject reason: trimmed, empty -> null, max 300 characters. */
+export function validatePaymentNote(raw) {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  if (typeof raw !== "string") return { ok: false, error: "Note must be text" };
+  const v = raw.trim();
+  if (v.length > PAYMENT_LIMITS.noteMax) return { ok: false, error: `Note is too long (max ${PAYMENT_LIMITS.noteMax} characters)` };
+  return { ok: true, value: v || null };
+}
+
+/**
+ * Totals for a set of invoices ({ amount, status, dueAt }). Void invoices are ignored.
+ *  billed       everything invoiced
+ *  paid         collected (verified)
+ *  claimed      guardian says paid, waiting for the teacher to verify
+ *  outstanding  "koto baki": pending + rejected + claimed (not collected yet)
+ *  overdue      outstanding invoices past their due date and not merely waiting for verification
+ */
+export function summarizeInvoices(rows, todayIso) {
+  const s = {
+    count: 0, billed: 0,
+    paidCount: 0, paid: 0,
+    claimedCount: 0, claimed: 0,
+    outstandingCount: 0, outstanding: 0,
+    overdueCount: 0, overdue: 0,
+    collectionPct: 0,
+  };
+  for (const r of rows) {
+    if (r.status === "void") continue;
+    s.count++; s.billed += r.amount;
+    if (r.status === "paid") { s.paidCount++; s.paid += r.amount; continue; }
+    s.outstandingCount++; s.outstanding += r.amount;
+    if (r.status === "claimed") { s.claimedCount++; s.claimed += r.amount; continue; }
+    if (r.dueAt < todayIso) { s.overdueCount++; s.overdue += r.amount; }
+  }
+  s.collectionPct = s.billed ? Math.round((s.paid * 100) / s.billed) : 0;
+  return s;
+}

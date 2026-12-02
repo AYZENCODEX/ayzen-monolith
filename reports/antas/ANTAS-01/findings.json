@@ -1,5 +1,10 @@
 {
-  "failures": [],
+  "failures": [
+    "ANTAS-01.1 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01.3 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01.4 missing evidence: docs/antas/build/reproducibility.md",
+    "ANTAS-01 missing evidence: docs/antas/build/reproducibility.md"
+  ],
   "externalGates": [
     {
       "gate": "clean reinstall in CI",

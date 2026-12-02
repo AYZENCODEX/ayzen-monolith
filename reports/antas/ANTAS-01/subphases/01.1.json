@@ -3,8 +3,8 @@
   "subphase": "ANTAS-01.1",
   "phase": "ANTAS-01",
   "name": "Toolchain",
-  "generatedAt": "2026-09-29T06:06:06.715Z",
-  "repositoryStatus": "PASS",
+  "generatedAt": "2026-12-02T09:18:39.919Z",
+  "repositoryStatus": "BLOCKED",
   "runtimeStatus": "UNVERIFIED",
   "productionStatus": "UNVERIFIED",
   "requiredEvidence": [
@@ -13,7 +13,9 @@
     "scripts/antas/verify-toolchain.mjs",
     "docs/antas/build/reproducibility.md"
   ],
-  "missingEvidence": [],
+  "missingEvidence": [
+    "docs/antas/build/reproducibility.md"
+  ],
   "productionReady": false,
   "rule": "Repository evidence does not establish runtime, staging, provider, or production behavior."
 }

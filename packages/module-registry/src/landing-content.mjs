@@ -252,6 +252,47 @@ export const CONTENT = Object.freeze({
     brand: { bg: "#f4f1e9", surface: "#fbfaf6", fg: "#17251f", muted: "#65716a", accent: "#153b2d", ink: "#c9f36b" },
   },
 
+  okas: {
+    category: "Coaching management",
+    tagline: "Run the whole batch: students, attendance, syllabus and fees.",
+    summary: "OKAS is the coaching-centre module of AYZEN: batches, students, daily attendance, syllabus progress, presence reports and monthly fees.",
+    hero: { eyebrow: "OKAS — coaching", title: "Run the whole batch", lead: "OKAS brings your coaching centre into one place: batches, students, attendance, syllabus progress and monthly fees." },
+    features: [
+      { title: "Batches", text: "Create batches with schedule and capacity, and enrol students with a capacity check." },
+      { title: "Students", text: "Student list with search and filters, and a detail page per student." },
+      { title: "Daily attendance", text: "Mark present, absent or late with minutes, and queue guardian alerts." },
+      { title: "Syllabus and progress", text: "Topics with a daily target and batch progress against the schedule." },
+      { title: "Presence reports", text: "Absent, repeat-late and per-student performance by batch and date range." },
+      { title: "Fees", text: "Monthly invoices, a payment batch, a due list and cash claims with owner verification." },
+    ],
+    areas: [
+      { title: "Teach", text: "Batches and syllabus.", items: ["Batches with schedule and capacity", "Syllabus topics and daily target", "Batch progress against schedule"] },
+      { title: "Track", text: "Who showed up.", items: ["Daily attendance sheet", "Guardian alert queue", "Presence reports by batch and date range"] },
+      { title: "Collect", text: "Fees without chasing.", items: ["Monthly invoices generated nightly", "Due list", "Cash claim and verify", "Owner and assistant roles"] },
+    ],
+    steps: [
+      { title: "Set up", text: "Create your workspace and batches." },
+      { title: "Enrol", text: "Add students to a batch." },
+      { title: "Run the day", text: "Take attendance and follow the syllabus." },
+      { title: "Collect fees", text: "Review invoices and the due list." },
+    ],
+    useCases: ["A coaching centre with several batches", "Tracking attendance and alerting guardians", "Monthly fee collection and dues"],
+    limits: ["Values and labels on the landing page are illustrative, not a real centre's data."],
+    pricing: CREDIT_NOTE,
+    faq: [
+      ["What is OKAS?", "OKAS is the coaching-centre module of AYZEN."],
+      ["Who can see fees?", "Fees and invoices are owner-only; assistants handle attendance and students."],
+      ["Does it message guardians?", "Guardian alerts are queued; WhatsApp delivery is a later phase."],
+      ["How do I add students?", "Create a batch, then enrol students into it; the capacity of the batch is checked for you."],
+      ["How is attendance taken?", "Open the batch for the day and mark each student present, absent or late, with minutes for late."],
+      ["Can I track the syllabus?", "Yes. Add topics with a daily target and see batch progress against the schedule."],
+      ["How are fees handled?", "Monthly invoices are generated nightly; the due list shows who owes, and cash claims are verified by the owner."],
+      ["Is OKAS connected to other AYZEN modules?", "OKAS is one of the AYZEN modules, with its own account and session."],
+    ],
+    related: ["warde", "sylo", "wisp"],
+    brand: { bg: "#f2ece1", surface: "#faf6ee", fg: "#2a1a12", muted: "#7a6a5e", accent: "#8a3b12", ink: "#ffd27a" },
+  },
+
   wisp: {
     category: "Email and mailbox",
     tagline: "Mail at your own @ayzen.tech address, with rules, scheduled send and your own accounts.",
