@@ -4,6 +4,7 @@ import express, { type Express, type RequestHandler } from "express";
 import pinoHttp from "pino-http";
 import cookieParser from "cookie-parser";
 import { moduleRequestContext } from "./lib/module-request-context";
+import { requestOriginContext } from "./lib/request-origin";
 import path from "path";
 import fs from "fs";
 import { robotsTxt, sitemapXml, llmsTxt, llmsFullTxt, aboutDocument, getLandingContent, hasDocs, docsDocument, findDocsPage, publicDocument, findPublicPage } from "@ayzen/module-registry/landing";
@@ -147,6 +148,7 @@ app.use(cookieParser());
 // W1-P2: records which module this request is acting for (first-party Origin, else Host) so getUserFromToken() can
 // refuse a module session anywhere but its own module. Must run before every router that authenticates.
 app.use(moduleRequestContext);
+app.use(requestOriginContext);
 // Resend's inbound webhook needs the RAW body to verify its Svix signature
 // (see routes/resend-webhook.ts) — carve it out before the global json/urlencoded
 // parsers touch anything under /api, or the raw bytes are gone by the time we see them.

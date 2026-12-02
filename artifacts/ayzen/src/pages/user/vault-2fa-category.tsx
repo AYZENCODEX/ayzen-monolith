@@ -12,10 +12,10 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { TOTPCard } from "@/components/vault/totp-card";
-import { VaultSectionPage, CategoryTabBar } from "@/components/layout/vault-sidebar";
+import { VaultSectionPage } from "@/components/layout/vault-sidebar";
 import { useModuleAwareNavigate } from "@/components/module-link";
 
-type Category = "overview" | "kyc" | "local" | "entity" | "game" | "other";
+type Category = "overview" | "kyc" | "local" | "entity" | "game" | "enrollment" | "other";
 
 const CATEGORY_META: Record<Category, { label: string; icon: React.ElementType; desc: string }> = {
   overview: { label: "Overview", icon: LayoutDashboard, desc: "All 2FA codes across Entity, Local, KYC & Game" },
@@ -23,15 +23,16 @@ const CATEGORY_META: Record<Category, { label: string; icon: React.ElementType; 
   local:  { label: "Local",  icon: Smartphone,  desc: "2FA codes from local accounts" },
   entity: { label: "Entity", icon: Shield,      desc: "2FA codes from vault entities" },
   game:   { label: "Game",   icon: Gamepad2,    desc: "2FA codes from game accounts" },
+  enrollment: { label: "Enrollment", icon: QrCode, desc: "2FA codes for enrollment accounts" },
   other:  { label: "Other",  icon: QrCode,      desc: "Manually added 2FA codes" },
 };
 
 interface Row { id: number | string; name: string; count: number; }
-interface OverviewRow extends Row { category: Exclude<Category, "overview" | "other">; }
+interface OverviewRow extends Row { category: Exclude<Category, "overview" | "other" | "enrollment">; }
 
 // Shared row-computation so both the single-category view and the Overview
 // roll-up derive rows the same way from the same three raw sources.
-function computeRows(category: Exclude<Category, "overview" | "other">, vaultData: any[], raw: any[]): Row[] {
+function computeRows(category: Exclude<Category, "overview" | "other" | "enrollment">, vaultData: any[], raw: any[]): Row[] {
   if (category === "entity") {
     return vaultData
       .filter(e => e.twitter2fa || e.discord2fa || e.telegram2fa)
@@ -178,7 +179,7 @@ function OtherTwoFaList() {
 }
 
 // ─── Category → entity list (kyc / local / entity / game) ─────────────────────
-function EntityTwoFaList({ category }: { category: Exclude<Category, "overview" | "other"> }) {
+function EntityTwoFaList({ category }: { category: Exclude<Category, "overview" | "other" | "enrollment"> }) {
   const navigate = useModuleAwareNavigate();
   const { data: vaultData, isLoading: vaultLoading } = useListVaultEntries();
   const [raw, setRaw] = useState<any[]>([]);
@@ -274,8 +275,14 @@ function OverviewTwoFaList() {
 }
 
 // ─── Page ───────────────────────────────────────────────────────────────────
-const TABS = (["overview", "entity", "local", "kyc", "game", "other"] as const)
-  .map(id => ({ id, label: CATEGORY_META[id].label, icon: CATEGORY_META[id].icon }));
+function EnrollmentTwoFa() {
+  const navigate = useModuleAwareNavigate();
+  return (
+    <div className="card">
+      <TwoFaRow name="Enrollment accounts" sub="Open the enrollment access list to see their 2FA codes" onOpen={() => navigate("/vault/access/enrollment")} />
+    </div>
+  );
+}
 
 export default function VaultTwoFaCategory() {
   const params = useParams<{ category: string }>();
@@ -290,8 +297,8 @@ export default function VaultTwoFaCategory() {
   return (
     <VaultSectionPage title="2FA" description={meta.desc} icon={ShieldCheck}>
       <div className="space-y-4">
-        <CategoryTabBar basePath="/vault/2fa" active={category} tabs={TABS} />
         {category === "overview" ? <OverviewTwoFaList />
+          : category === "enrollment" ? <EnrollmentTwoFa />
           : category === "other" ? <OtherTwoFaList />
           : <EntityTwoFaList category={category} />}
       </div>

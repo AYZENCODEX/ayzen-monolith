@@ -2,6 +2,7 @@
 // Do not add business logic here — repositories only run queries.
 import { db, vaultActivityLogTable, vaultEntriesTable } from "@workspace/db";
 import { desc, eq, sql } from "drizzle-orm";
+import { currentRequestOrigin } from "../../../lib/request-origin";
 
 export function selectVaultActivityLogForListMyVaultActivity(userId: number, limitNum: number, offset: number) {
   return db
@@ -31,7 +32,7 @@ export function selectVaultActivityLogForListEntityActivity(id: number) {
 }
 
 export function insertVaultActivityLogForLogVaultActivity(vaultEntryId: number, userId: number, action: string, detail: string | undefined) {
-  return db.insert(vaultActivityLogTable).values({ vaultEntryId, userId, action, detail: detail ?? null });
+  return db.insert(vaultActivityLogTable).values({ vaultEntryId, userId, action, detail: detail ?? null, ...(({ device, location, ip }) => ({ device, location, ip }))(currentRequestOrigin()) });
 }
 
 export function executeVaultEntriesForLogVaultActivity(vaultEntryId: number) {

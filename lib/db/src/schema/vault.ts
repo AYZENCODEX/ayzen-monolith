@@ -189,6 +189,9 @@ export const vaultActivityLogTable = pgTable("vault_activity_log", {
   userId: integer("user_id").notNull(),
   action: text("action").notNull(),
   detail: text("detail"),
+  device: text("device"),
+  location: text("location"),
+  ip: text("ip"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

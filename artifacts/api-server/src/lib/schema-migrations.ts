@@ -3663,4 +3663,8 @@ $$`,
   `ALTER TABLE module_otps ADD CONSTRAINT module_otps_module_chk CHECK (module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas'))`,
   `ALTER TABLE user_sessions DROP CONSTRAINT IF EXISTS user_sessions_module_chk`,
   `ALTER TABLE user_sessions ADD CONSTRAINT user_sessions_module_chk CHECK ((module IS NULL AND module_account_id IS NULL) OR (module IS NOT NULL AND module_account_id IS NOT NULL AND module IN ('sylo','ryft','fyra','verve','skarn','warde','wisp','zynth','okas')))`,
+  // Activity log: where each event came from (device label, geo from the edge headers, IP).
+  "ALTER TABLE vault_activity_log ADD COLUMN IF NOT EXISTS device TEXT",
+  "ALTER TABLE vault_activity_log ADD COLUMN IF NOT EXISTS location TEXT",
+  "ALTER TABLE vault_activity_log ADD COLUMN IF NOT EXISTS ip TEXT",
 ];

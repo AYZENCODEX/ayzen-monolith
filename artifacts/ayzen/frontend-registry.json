@@ -12,11 +12,11 @@
     "reports/lineage/lineage.json (Phase 04 -- backend endpoint resolution)"
   ],
   "completeness": {
-    "totalRoutes": 259,
-    "resolvedToPage": 259,
-    "totalPageFiles": 251,
+    "totalRoutes": 260,
+    "resolvedToPage": 260,
+    "totalPageFiles": 252,
     "deadPages": 33,
-    "routesWithNoApiCalls": 195,
+    "routesWithNoApiCalls": 196,
     "routesWithOrphanCalls": 0,
     "routesOk": 64
   },
@@ -350,6 +350,12 @@
       "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/wallet-hub/:subtab",
       "pageFile": "pages/user/vault-wallet-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/console/:cat",
+      "pageFile": "pages/sylo/console-board.tsx"
     },
     {
       "severity": "warning",
@@ -4351,6 +4357,19 @@
       "allowedRoles": [],
       "source": "USER_ROUTES",
       "pageFile": "pages/user/vault-wallet-hub.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/console/:cat",
+      "component": "SyloConsoleBoard",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/console-board.tsx",
       "resolution": {
         "status": "resolved",
         "apiCalls": [],

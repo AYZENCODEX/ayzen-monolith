@@ -16,6 +16,9 @@ import { Button } from "@/components/ui/button";
 import { ActivityWidget, AttentionWidget } from "@/components/sylo/widgets";
 import { useKycSummary, useLocalSummary, useVaultAnalytics } from "@/hooks/use-sylo-data";
 import { formatUsd } from "@/lib/format-money";
+import { useQuery } from "@tanstack/react-query";
+import { customFetch } from "@workspace/api-client-react";
+import { TrendChart, carry } from "@/components/sylo/trend";
 import { accountPath, resolveLegacyTab } from "@/lib/sylo-routes";
 
 const UNAVAILABLE = { value: "—", hint: "Couldn’t load" } as const;
@@ -53,6 +56,22 @@ function PortfolioTiles() {
         hint={kyc.data ? `${kyc.data.paid} paid · ${formatUsd(kyc.data.totalWorth)}` : UNAVAILABLE.hint}
       />
     </div>
+  );
+}
+
+function WorthTrendWidget() {
+  const q = useQuery({ queryKey: ["console-series", "value"], queryFn: () => customFetch<any[]>("/api/console/series?metric=value") });
+  const pts = carry(q.data ?? []);
+  const cats = [["entity", "Entity"], ["local", "Local account"], ["kyc", "KYC"], ["game", "Game"], ["enrollment", "Enrollment"]];
+  return (
+    <Widget title="Worth progress">
+      <TrendChart points={pts} kind="value" height={200} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        {cats.map(([id, label]) => (
+          <Link key={id} href={`/vault/console/${id}`} className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/40">{label} board →</Link>
+        ))}
+      </div>
+    </Widget>
   );
 }
 
@@ -104,6 +123,7 @@ function Console() {
         }
       />
       <PortfolioTiles />
+      <WorthTrendWidget />
       <div className="grid gap-4 lg:grid-cols-3">
         <AttentionWidget className="lg:col-span-2" />
         <ShortcutsWidget />

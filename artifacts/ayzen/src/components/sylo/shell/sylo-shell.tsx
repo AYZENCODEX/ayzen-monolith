@@ -54,6 +54,16 @@ export function SyloShell({ children }: { children: ReactNode }) {
   const crumbs = crumbsFor(path);
   const initials = (user?.username ?? "SY").slice(0, 2).toUpperCase();
   const [menu, setMenu] = useState(false);
+  // Nav groups: all closed by default; the active group opens itself. Choice is remembered.
+  const [openGroups, setOpenGroups] = useState<string[]>(() => {
+    try { const v = JSON.parse(localStorage.getItem("sylo.groups") ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+  });
+  const toggleGroup = (key: string) => setOpenGroups((cur) => {
+    const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
+    try { localStorage.setItem("sylo.groups", JSON.stringify(next)); } catch { /* storage blocked */ }
+    return next;
+  });
+  const isOpen = (key: string) => openGroups.includes(key) || group?.key === key;
   const [acct, setAcct] = useState(false);
   // Desktop rail: collapsed by default, remembered per browser.
   const [collapsed, setCollapsed] = useState<boolean>(() => {
@@ -95,9 +105,11 @@ export function SyloShell({ children }: { children: ReactNode }) {
             <div key={g.key}>
               <NavLink to={g.href} className={group?.key === g.key && !leaf ? "on" : ""} style={{ ["--c" as string]: COL[g.tone] }}>
                 <span className="d" /><b className="ini" aria-hidden>{g.label[0]}</b><span className="lb">{g.label}</span>
-                {g.kids ? <em className="chev">⌄</em> : g.key === "zynth" ? <em>AI</em> : null}
+                {g.kids ? <em className="chev" role="button" tabIndex={0} aria-label={`${isOpen(g.key) ? "Collapse" : "Expand"} ${g.label}`} aria-expanded={isOpen(g.key)}
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleGroup(g.key); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); toggleGroup(g.key); } }}>{isOpen(g.key) ? "⌃" : "⌄"}</em> : g.key === "zynth" ? <em>AI</em> : null}
               </NavLink>
-              {g.kids && (
+              {g.kids && isOpen(g.key) && (
                 <div className="subnav">
                   {g.kids.map((k) => (
                     <div key={k.key}>

@@ -16,6 +16,13 @@ import { EntityPinGate } from "@/components/vault/entity-pin-gate";
 import { HealthChecklistCard } from "@/components/vault/health-checklist";
 import { LOCAL_ACCOUNT_HEALTH_CHECKS } from "@/config/columns/entity-view";
 import { ValuePnlPanel } from "@/components/value-pnl-panel";
+import { AccountTrend, ProgressCard, useAccountSeries } from "@/components/sylo/trend";
+
+function AccountProgress({ id, kind, label, nowValue }: { id: number; kind: "value" | "follower"; label: string; nowValue: number | null }) {
+  const q = useAccountSeries("local", id, kind);
+  const pts = q.data ?? [];
+  return <ProgressCard label={label} kind={kind} first={pts.length ? pts[0].value : null} now={nowValue ?? (pts.length ? pts[pts.length - 1].value : null)} />;
+}
 import { ValueEntryDialog, ValueEntryButton, FollowerEntryDialog } from "@/components/value-entry-dialog";
 import { ImapSmtpForm, type EmailAccount } from "@/components/mail/imap-smtp-form";
 import { CategoryLogo } from "@/components/sylo/category-logo";
@@ -288,10 +295,22 @@ function LocalViewInner({ view }: { view: LocalMode }) {
               <Stat label="Age" value={age(a.account_create_date) ?? "—"} />
               <Stat label="Owned for" value={age(a.account_buy_date) ?? "—"} />
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <AccountProgress id={a.id} kind="value" label="Value improvement" nowValue={worth || null} />
+              <AccountProgress id={a.id} kind="follower" label="Follower improvement" nowValue={Number(String(a.followers ?? "").replace(/[^\d.]/g, "")) || null} />
+            </div>
             <div className="flex justify-end"><ValueEntryButton onClick={() => setValueOpen(true)} /></div>
           </>
         )}
-        {dtab === "pnl" && <ValuePnlPanel compact sourceType="local" sourceId={a.id} />}
+        {dtab === "pnl" && (
+          <div style={{ display: "grid", gap: 14 }}>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <AccountTrend sourceType="local" id={a.id} kind="value" title="Value" />
+              <AccountTrend sourceType="local" id={a.id} kind="follower" title="Followers" color="var(--copper)" />
+            </div>
+            <ValuePnlPanel compact sourceType="local" sourceId={a.id} />
+          </div>
+        )}
         {dtab === "health" && <HealthChecklistCard title="Local Account Health" checks={LOCAL_ACCOUNT_HEALTH_CHECKS} entry={a} />}
         <ValueEntryDialog open={valueOpen} onOpenChange={setValueOpen} sourceType="local" sourceId={a.id} title={nameOf(a)}
           targets={[{ value: "account", label: "Local account", currentValue: worth, currentBuyValue: buy }]} onSaved={() => void q.refetch()} />
