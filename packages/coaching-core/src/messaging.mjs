@@ -109,10 +109,10 @@ export function isRetryableStatus(status) {
 export function parseInboundIntent(body) {
   const text = typeof body === "string" ? body.trim().toLowerCase().slice(0, MESSAGE_LIMITS.inboundBodyMax) : "";
   if (!text) return "unknown";
-  if (/^(stop|unsubscribe|band koro|বন্ধ|স্টপ)\b/.test(text)) return "stop";
-  if (/^(help|সাহায্য)\b/.test(text)) return "help";
-  if (/^(balance|due|কত বাকি|বাকি)\b/.test(text)) return "balance";
-  if (/^(1|paid|paid✅|pay done|payment done|paid hoyeche|hoyechi|পেমেন্ট দিয়েছি|দিয়ে দিয়েছি|দিয়েছি|পেইড)\b/.test(text)) return "paid";
+  if (/^(stop|unsubscribe|band koro)\b/.test(text) || /^(বন্ধ|স্টপ)/.test(text)) return "stop";
+  if (/^(help)\b/.test(text) || /^সাহায্য/.test(text)) return "help";
+  if (/^(balance|due|baki)\b/.test(text) || /^(কত বাকি|বাকি|ব্যালেন্স)/.test(text)) return "balance";
+  if (/^(1|paid|pay done|payment done|paid hoyeche|hoyechi)\b/.test(text) || /^(পেমেন্ট দিয়েছি|দিয়ে দিয়েছি|দিয়েছি|পেইড)/.test(text)) return "paid";
   if (/(paid|পেমেন্ট|দিয়েছি)/.test(text)) return "paid";
   return "unknown";
 }

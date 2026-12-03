@@ -153,11 +153,13 @@ app.use(requestOriginContext);
 // (see routes/resend-webhook.ts) — carve it out before the global json/urlencoded
 // parsers touch anything under /api, or the raw bytes are gone by the time we see them.
 const RESEND_WEBHOOK_PATH = "/api/webhooks/resend/inbound";
+const COACHING_WEBHOOK_PREFIX = "/api/webhooks/coaching";
 app.use(RESEND_WEBHOOK_PATH, express.raw({ type: "*/*", limit: "10mb" }));
 // W1-P5: Clerk (Svix) webhooks, one path per module, also signature-verified over the raw body (routes/clerk-webhook.ts).
 const CLERK_WEBHOOK_PREFIX = "/api/webhooks/clerk";
 app.use(CLERK_WEBHOOK_PREFIX, express.raw({ type: "*/*", limit: "1mb" }));
-const hasRawBody = (url: string) => url === RESEND_WEBHOOK_PATH || url.startsWith(`${CLERK_WEBHOOK_PREFIX}/`);
+app.use(COACHING_WEBHOOK_PREFIX, express.raw({ type: "*/*", limit: "1mb" }));
+const hasRawBody = (url: string) => url === RESEND_WEBHOOK_PATH || url.startsWith(`${CLERK_WEBHOOK_PREFIX}/`) || url.startsWith(`${COACHING_WEBHOOK_PREFIX}/`);
 app.use((req, res, next) => (hasRawBody(req.originalUrl) ? next() : express.json({ limit: JSON_BODY_LIMIT })(req, res, next)));
 app.use((req, res, next) => (hasRawBody(req.originalUrl) ? next() : express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT })(req, res, next)));
 // Accepts raw CSV body (e.g. vault bulk import/export) alongside JSON.
