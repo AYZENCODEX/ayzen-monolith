@@ -16,6 +16,8 @@ export const NAV: NavGroup[] = [
   {
     key: "console", label: "Console", tone: "brass", href: "/vault", match: ["=", "/vault/console"],
     kids: [
+      // match [] on purpose: highlighted by the shell when the group is active and no other leaf is.
+      { key: "console-dashboard", label: "Dashboard", href: "/vault", tone: "brass", match: [] },
       { key: "console-entity", label: "Entity", href: "/vault/console/entity", tone: "brass", match: ["/vault/console/entity"] },
       { key: "console-local", label: "Local account", href: "/vault/console/local", tone: "patina", match: ["/vault/console/local"] },
       { key: "console-kyc", label: "KYC", href: "/vault/console/kyc", tone: "copper", match: ["/vault/console/kyc"] },
@@ -94,13 +96,13 @@ export const NAV: NavGroup[] = [
       { key: "usage", label: "Usage", href: "/vault/credit/usage", tone: "moss", match: ["/vault/credit/usage"] },
     ],
   },
-  { key: "zynth", label: "Zynth AI", tone: "patina", href: "/assistant", match: ["/assistant"] },
+  { key: "zynth", label: "Zynth AI", tone: "patina", href: "/vault/zynth", match: ["/vault/zynth", "/assistant"] },
   {
     key: "settings", label: "Settings", tone: "slate", href: "/vault/settings", match: ["="],
     kids: [
       { key: "security", label: "Security", href: "/vault/security", tone: "patina", match: ["/vault/security"] },
       { key: "connectors", label: "Connectors", href: "/vault/settings/connectors", tone: "slate", match: ["/vault/settings/connectors"] },
-      { key: "devkeys", label: "Developer keys", href: "/developer", tone: "slate", match: ["/developer"] },
+      { key: "devkeys", label: "Developer keys", href: "/vault/developer", tone: "slate", match: ["/vault/developer", "/developer"] },
     ],
   },
 ];
@@ -146,7 +148,7 @@ export const MORE_ITEMS: { label: string; href: string; group: string }[] = [
   { label: "Credit · Payment methods", href: "/vault/credit/payment-methods", group: "credit" },
   { label: "Credit · Usage", href: "/vault/credit/usage", group: "credit" },
   { label: "Subscription", href: "/vault/credit/plans", group: "credit" },
-  { label: "Zynth AI", href: "/assistant", group: "zynth" },
+  { label: "Zynth AI", href: "/vault/zynth", group: "zynth" },
 ];
 
 /** Groups that light the same mobile tab (KYC is reached through Accounts on mobile). */

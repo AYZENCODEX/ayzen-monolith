@@ -1,16 +1,12 @@
 /**
  * lib/receipt-theme.ts
  * ─────────────────────────────────────────────────────────────────────────────
- * One shared, "fantastic"-looking PDFKit template for every public receipt
- * type in AYZEN (finance ledger entries already have their own plainer
- * receipt in routes/finance.ts — this is the richer template used by the
- * newer Local Entity / Vault Entity / Project P&L receipts). Kept as a
- * single function so all three surfaces stay visually consistent and a
- * future 4th receipt type doesn't need to reinvent the layout.
- *
- * PDFKit has no native gradients, so the "gradient" header is faked with a
- * dark base band plus a lighter overlay band beneath it — reads as a duotone
- * banner rather than flat single-color.
+ * One shared enterprise invoice-style PDFKit template for every public receipt
+ * type in AYZEN (Local Entity / Vault Entity / Project P&L / Task / Payment).
+ * White paper layout: brand + document title, meta block (number, date, issuer),
+ * subject block, a line-item table built from `stats`, a totals box built from the
+ * hero figure, notes and a verification footer. The config shape is unchanged, so
+ * every receipt surface picks up the layout without code changes.
  */
 import PDFDocument from "pdfkit";
 import type { Response } from "express";
@@ -44,101 +40,111 @@ export interface FantasticReceiptConfig {
   filenamePrefix: string;
 }
 
-const BRAND = "#00a89f";
-const BRAND_DARK = "#026b66";
-const INK = "#12181c";
-const MUTED = "#8a97a0";
-const LINE = "#e4e9eb";
-const GREEN = "#0f9d58";
-const RED = "#e4453a";
-const CARD_BG = "#f6f9f9";
+const INK = "#111827";
+const MUTED = "#6b7280";
+const LINE = "#e5e7eb";
+const HEAD_BG = "#111827";
+const ZEBRA = "#f9fafb";
+const GREEN = "#047857";
+const RED = "#b91c1c";
+
+/** AYZ-VEN-000123 style document number; non-numeric ids are used as given. */
+export function receiptNumber(prefix: string, id: string | number): string {
+  const code = prefix.replace(/[^a-z]/gi, "").slice(0, 3).toUpperCase() || "RCP";
+  const n = typeof id === "number" || /^\d+$/.test(String(id)) ? String(id).padStart(6, "0") : String(id);
+  return `AYZ-${code}-${n}`;
+}
 
 export function streamFantasticReceiptPdf(res: Response, cfg: FantasticReceiptConfig): void {
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="ayzen-${cfg.filenamePrefix}-${cfg.receiptId}.pdf"`);
 
-  const doc = new PDFDocument({ margin: 0, size: "A4" });
+  const doc = new PDFDocument({ margin: 0, size: "A4", info: { Title: `Receipt ${receiptNumber(cfg.filenamePrefix, cfg.receiptId)}`, Author: "AYZEN" } });
   doc.pipe(res);
 
-  const pageWidth = doc.page.width;
-  const marginX = 48;
-  const contentWidth = pageWidth - marginX * 2;
+  const W = doc.page.width;
+  const H = doc.page.height;
+  const mx = 48;
+  const cw = W - mx * 2;
+  const number = receiptNumber(cfg.filenamePrefix, cfg.receiptId);
+  const issued = new Date();
+  const dateStr = issued.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "2-digit" });
 
-  // ── Duotone header band ─────────────────────────────────────────────────
-  doc.rect(0, 0, pageWidth, 168).fill(BRAND_DARK);
-  doc.rect(0, 108, pageWidth, 60).fill(BRAND);
+  // ── Top rule + brand / title ────────────────────────────────────────────
+  doc.rect(0, 0, W, 6).fill(HEAD_BG);
+  doc.font("Helvetica-Bold").fontSize(20).fillColor(INK).text("AYZEN", mx, 40, { characterSpacing: 2 });
+  doc.font("Helvetica").fontSize(9).fillColor(MUTED).text(cfg.kicker.toUpperCase(), mx, 66, { characterSpacing: 1.2 });
+  doc.font("Helvetica-Bold").fontSize(26).fillColor(INK).text("RECEIPT", mx, 38, { width: cw, align: "right", characterSpacing: 3 });
 
-  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(22).text("AYZEN", marginX, 42);
-  doc.font("Helvetica").fontSize(10).fillColor("#d9f5f2").text(cfg.kicker.toUpperCase(), marginX, 70, { characterSpacing: 1.5 });
+  // ── Meta block (right) + subject block (left) ───────────────────────────
+  const metaTop = 104;
+  doc.moveTo(mx, metaTop - 10).lineTo(W - mx, metaTop - 10).lineWidth(0.75).strokeColor(LINE).stroke();
 
-  doc.font("Helvetica").fontSize(9).fillColor("#d9f5f2").text(
-    `Receipt #${cfg.receiptId}  ·  Generated ${new Date().toLocaleString()}`,
-    marginX, 42, { width: contentWidth, align: "right" },
-  );
+  doc.font("Helvetica-Bold").fontSize(8).fillColor(MUTED).text("SUBJECT", mx, metaTop, { characterSpacing: 1 });
+  doc.font("Helvetica-Bold").fontSize(15).fillColor(INK).text(cfg.title, mx, metaTop + 14, { width: cw * 0.55 });
+  if (cfg.subtitle) doc.font("Helvetica").fontSize(10).fillColor(MUTED).text(cfg.subtitle, mx, doc.y + 2, { width: cw * 0.55 });
+  const leftBottom = doc.y;
 
-  // Avatar badge — circle with the entity's first letter, sitting on the
-  // seam between the two header bands.
-  const avatarCx = marginX + 34;
-  const avatarCy = 138;
-  doc.circle(avatarCx, avatarCy, 30).fill("#ffffff");
-  doc.font("Helvetica-Bold").fontSize(22).fillColor(BRAND_DARK)
-    .text(cfg.avatarLetter.slice(0, 1).toUpperCase(), avatarCx - 30, avatarCy - 13, { width: 60, align: "center" });
-
-  doc.font("Helvetica-Bold").fontSize(20).fillColor("#ffffff")
-    .text(cfg.title, marginX + 80, 122, { width: contentWidth - 80 });
-  if (cfg.subtitle) {
-    doc.font("Helvetica").fontSize(11).fillColor("#eafffb")
-      .text(cfg.subtitle, marginX + 80, 146, { width: contentWidth - 80 });
+  const metaX = mx + cw * 0.62;
+  const metaW = cw * 0.38;
+  const meta: [string, string][] = [["Receipt no.", number], ["Issue date", dateStr], ["Issued by", cfg.issuedBy || "AYZEN"], ["Status", "Issued"]];
+  let my = metaTop;
+  for (const [k, v] of meta) {
+    doc.font("Helvetica").fontSize(8.5).fillColor(MUTED).text(k.toUpperCase(), metaX, my, { width: metaW * 0.45, characterSpacing: 0.6 });
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(INK).text(v, metaX + metaW * 0.45, my - 1, { width: metaW * 0.55, align: "right" });
+    my += 20;
   }
 
-  // ── Hero stat card ───────────────────────────────────────────────────────
-  const heroTop = 196;
-  const heroColor = cfg.heroPositive === true ? GREEN : cfg.heroPositive === false ? RED : INK;
-  doc.roundedRect(marginX, heroTop, contentWidth, 92, 14).fillAndStroke(CARD_BG, LINE);
-  doc.font("Helvetica").fontSize(10).fillColor(MUTED)
-    .text(cfg.heroLabel.toUpperCase(), marginX + 24, heroTop + 20, { characterSpacing: 1.2 });
-  doc.font("Helvetica-Bold").fontSize(38).fillColor(heroColor)
-    .text(cfg.heroValue, marginX + 22, heroTop + 36, { width: contentWidth - 44 });
+  // ── Line items table ────────────────────────────────────────────────────
+  let y = Math.max(leftBottom, my) + 26;
+  const colDesc = mx + 14;
+  const colAmtW = cw * 0.4;
+  const rowH = 28;
 
-  // ── Stat grid (2 columns) ────────────────────────────────────────────────
-  const gridTop = heroTop + 92 + 24;
-  const colGap = 16;
-  const colWidth = (contentWidth - colGap) / 2;
-  const rowHeight = 58;
-  let x = marginX;
-  let y = gridTop;
+  const tableHeader = (top: number) => {
+    doc.rect(mx, top, cw, 26).fill(HEAD_BG);
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#ffffff")
+      .text("DESCRIPTION", colDesc, top + 9, { characterSpacing: 1 })
+      .text("DETAILS", mx + cw - colAmtW - 14, top + 9, { width: colAmtW, align: "right", characterSpacing: 1 });
+    return top + 26;
+  };
+  y = tableHeader(y);
   cfg.stats.forEach((stat, i) => {
-    const col = i % 2;
-    if (col === 0 && i !== 0) y += rowHeight + 12;
-    x = marginX + col * (colWidth + colGap);
-
-    doc.roundedRect(x, y, colWidth, rowHeight, 10).fillAndStroke("#ffffff", LINE);
-    doc.font("Helvetica").fontSize(8.5).fillColor(MUTED)
-      .text(stat.label.toUpperCase(), x + 14, y + 12, { width: colWidth - 28, characterSpacing: 1 });
-    doc.font("Helvetica-Bold").fontSize(14).fillColor(stat.color ?? INK)
-      .text(stat.value, x + 14, y + 30, { width: colWidth - 28 });
+    if (y + rowH > H - 150) { doc.addPage({ margin: 0, size: "A4" }); y = tableHeader(48); }
+    if (i % 2 === 1) doc.rect(mx, y, cw, rowH).fill(ZEBRA);
+    doc.font("Helvetica").fontSize(10).fillColor(INK).text(stat.label, colDesc, y + 9, { width: cw - colAmtW - 28 });
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(stat.color ?? INK)
+      .text(stat.value, mx + cw - colAmtW - 14, y + 9, { width: colAmtW, align: "right", lineBreak: false, ellipsis: true });
+    y += rowH;
   });
+  doc.moveTo(mx, y).lineTo(W - mx, y).lineWidth(0.75).strokeColor(LINE).stroke();
 
-  let cursorY = y + rowHeight + 28;
+  // ── Totals box ──────────────────────────────────────────────────────────
+  if (y + 90 > H - 110) { doc.addPage({ margin: 0, size: "A4" }); y = 48; }
+  const boxW = cw * 0.5;
+  const boxX = mx + cw - boxW;
+  const boxTop = y + 20;
+  const heroColor = cfg.heroPositive === true ? GREEN : cfg.heroPositive === false ? RED : INK;
+  doc.rect(boxX, boxTop, boxW, 64).lineWidth(1).strokeColor(INK).stroke();
+  doc.rect(boxX, boxTop, 4, 64).fill(heroColor);
+  doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED).text(cfg.heroLabel.toUpperCase(), boxX + 18, boxTop + 12, { characterSpacing: 1 });
+  doc.font("Helvetica-Bold").fontSize(24).fillColor(heroColor).text(cfg.heroValue, boxX + 18, boxTop + 28, { width: boxW - 30, lineBreak: false, ellipsis: true });
+  y = boxTop + 64;
 
+  // ── Notes ───────────────────────────────────────────────────────────────
   if (cfg.notes) {
-    doc.font("Helvetica-Bold").fontSize(9).fillColor(MUTED).text("NOTES", marginX, cursorY, { characterSpacing: 1 });
-    cursorY += 14;
-    doc.font("Helvetica").fontSize(10.5).fillColor(INK).text(cfg.notes, marginX, cursorY, { width: contentWidth });
-    cursorY = doc.y + 20;
+    const nTop = y + 24;
+    doc.font("Helvetica-Bold").fontSize(8).fillColor(MUTED).text("NOTES", mx, nTop, { characterSpacing: 1 });
+    doc.font("Helvetica").fontSize(10).fillColor(INK).text(cfg.notes, mx, nTop + 14, { width: cw * 0.62 });
+    y = doc.y;
   }
 
-  if (cfg.issuedBy) {
-    doc.font("Helvetica").fontSize(9.5).fillColor(MUTED).text(`Issued by ${cfg.issuedBy}`, marginX, cursorY);
-    cursorY += 20;
-  }
-
-  // ── Footer ───────────────────────────────────────────────────────────────
-  const footerY = Math.max(cursorY + 12, doc.page.height - 90);
-  doc.moveTo(marginX, footerY).lineTo(pageWidth - marginX, footerY).strokeColor(LINE).stroke();
-  doc.font("Helvetica").fontSize(8).fillColor(MUTED).text(
-    "This is a system-generated receipt from AYZEN. Anyone holding this link can view it — nothing else in the account is reachable from here.",
-    marginX, footerY + 12, { width: contentWidth },
+  // ── Footer ──────────────────────────────────────────────────────────────
+  const fy = Math.max(y + 36, H - 84);
+  doc.moveTo(mx, fy).lineTo(W - mx, fy).lineWidth(0.75).strokeColor(LINE).stroke();
+  doc.font("Helvetica").fontSize(7.5).fillColor(MUTED).text(
+    `System-generated by AYZEN on ${issued.toISOString().slice(0, 10)}. Receipt ${number}. This document is read-only; anyone holding the link can view it and nothing else in the account is reachable from it.`,
+    mx, fy + 10, { width: cw, lineGap: 2 },
   );
 
   doc.end();

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "registryId": "frontend-registry",
-  "generatedAt": "2026-12-02",
+  "generatedAt": "2026-12-03",
   "generatedBy": "tools/ui-circuit-validator/build.mjs",
   "schema": "schemas/ui-circuit/frontend-route-entry.v1.json",
   "sourceRegistries": [
@@ -12,11 +12,11 @@
     "reports/lineage/lineage.json (Phase 04 -- backend endpoint resolution)"
   ],
   "completeness": {
-    "totalRoutes": 260,
-    "resolvedToPage": 260,
-    "totalPageFiles": 252,
+    "totalRoutes": 263,
+    "resolvedToPage": 263,
+    "totalPageFiles": 255,
     "deadPages": 33,
-    "routesWithNoApiCalls": 196,
+    "routesWithNoApiCalls": 199,
     "routesWithOrphanCalls": 0,
     "routesOk": 64
   },
@@ -350,6 +350,24 @@
       "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/wallet-hub/:subtab",
       "pageFile": "pages/user/vault-wallet-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/developer",
+      "pageFile": "pages/sylo/dev-keys.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/zynth",
+      "pageFile": "pages/sylo/zynth.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/profile",
+      "pageFile": "pages/sylo/profile.tsx"
     },
     {
       "severity": "warning",
@@ -4357,6 +4375,45 @@
       "allowedRoles": [],
       "source": "USER_ROUTES",
       "pageFile": "pages/user/vault-wallet-hub.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/developer",
+      "component": "SyloDevKeys",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/dev-keys.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/zynth",
+      "component": "SyloZynth",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/zynth.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/profile",
+      "component": "SyloProfile",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/profile.tsx",
       "resolution": {
         "status": "resolved",
         "apiCalls": [],

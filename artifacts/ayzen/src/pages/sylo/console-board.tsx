@@ -136,7 +136,7 @@ export default function ConsoleBoardPage() {
   if (!c) return <Redirect to="/vault" />;
   return (
     <div className="stack page-enter">
-      <Link href="/vault" className="back">‹ Console</Link>
+      <Link href="/vault" className="back">‹ Dashboard</Link>
       <div className="ph"><div><div className="eb">Console</div><h1>{c.label}</h1></div></div>
       <ConsoleBoard cat={c.id} />
     </div>

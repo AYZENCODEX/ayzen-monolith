@@ -76,6 +76,7 @@ function serializeKey(key: typeof apiKeysTable.$inferSelect) {
   return {
     id: key.id,
     name: key.name,
+    module: key.module,
     keyPrefix: key.keyPrefix,
     type: key.type,
     scopes: key.type === "scoped" ? (key.scopes as string[]) : undefined,
@@ -96,10 +97,12 @@ router.get("/api-keys", requireAuth, async (req, res): Promise<void> => {
   const user = getRequestUser(req);
   if (!user) { res.status(401).json({ error: "Unauthorized" }); return; }
   try {
+    // ?module=sylo → only that module's own keys; no param keeps the old "everything" behaviour.
+    const mod = typeof req.query.module === "string" && /^[a-z]{2,16}$/.test(req.query.module) ? req.query.module : null;
     const keys = await db
       .select()
       .from(apiKeysTable)
-      .where(eq(apiKeysTable.userId, user.userId))
+      .where(mod ? and(eq(apiKeysTable.userId, user.userId), eq(apiKeysTable.module, mod)) : eq(apiKeysTable.userId, user.userId))
       .orderBy(apiKeysTable.createdAt);
     res.json({ keys: keys.map(serializeKey) });
   } catch (e: any) {
@@ -118,6 +121,7 @@ router.post("/api-keys", requireSessionAuth, async (req, res): Promise<void> => 
   if (!name) { res.status(400).json({ error: "name is required" }); return; }
 
   const type = req.body?.type === "scoped" ? "scoped" : "full";
+  const keyModule = typeof req.body?.module === "string" && /^[a-z]{2,16}$/.test(req.body.module) ? req.body.module : "";
   let scopes: string[] = [];
   if (type === "scoped") {
     const requested = Array.isArray(req.body?.scopes) ? req.body.scopes : [];
@@ -153,6 +157,7 @@ router.post("/api-keys", requireSessionAuth, async (req, res): Promise<void> => 
         keyHash: generated.hash,
         type,
         scopes,
+        module: keyModule,
       })
       .returning();
 

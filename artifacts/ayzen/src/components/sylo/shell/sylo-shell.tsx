@@ -31,11 +31,11 @@ function resolve(path: string): { href: string; external: boolean } {
   return { href: owner ? moduleUrl(owner, path) : centralUrl(path), external: true };
 }
 
-function NavLink({ to, className, style, children }: { to: string; className?: string; style?: React.CSSProperties; children: ReactNode }) {
+function NavLink({ to, className, style, children, onClick, ...aria }: { to: string; className?: string; style?: React.CSSProperties; children: ReactNode; onClick?: (e: React.MouseEvent) => void; "aria-expanded"?: boolean }) {
   const r = resolve(to);
   return r.external
-    ? <a href={r.href} className={className} style={style}>{children}</a>
-    : <Link href={r.href} className={className} style={style}>{children}</Link>;
+    ? <a href={r.href} className={className} style={style} onClick={onClick} {...aria}>{children}</a>
+    : <Link href={r.href} className={className} style={style} onClick={onClick} {...aria}>{children}</Link>;
 }
 
 function crumbsFor(path: string): string[] {
@@ -63,7 +63,10 @@ export function SyloShell({ children }: { children: ReactNode }) {
     try { localStorage.setItem("sylo.groups", JSON.stringify(next)); } catch { /* storage blocked */ }
     return next;
   });
-  const isOpen = (key: string) => openGroups.includes(key) || group?.key === key;
+  const isOpen = (key: string) => openGroups.includes(key);
+  // Landing on a page opens its own group once; the person can still collapse it afterwards.
+  const activeKey = group?.key;
+  useEffect(() => { if (activeKey) setOpenGroups((cur) => (cur.includes(activeKey) ? cur : [...cur, activeKey])); }, [activeKey]);
   const [acct, setAcct] = useState(false);
   // Desktop rail: collapsed by default, remembered per browser.
   const [collapsed, setCollapsed] = useState<boolean>(() => {
@@ -103,17 +106,18 @@ export function SyloShell({ children }: { children: ReactNode }) {
         <nav className="nav">
           {NAV.map((g) => (
             <div key={g.key}>
-              <NavLink to={g.href} className={group?.key === g.key && !leaf ? "on" : ""} style={{ ["--c" as string]: COL[g.tone] }}>
+              <NavLink to={g.href} className={group?.key === g.key && !leaf && !g.kids ? "on" : ""} style={{ ["--c" as string]: COL[g.tone] }}
+                aria-expanded={g.kids ? isOpen(g.key) : undefined}
+                // A group head with children only opens/closes — it never navigates (icon-only rail still navigates).
+                onClick={g.kids && !collapsed ? (e) => { e.preventDefault(); toggleGroup(g.key); } : undefined}>
                 <span className="d" /><b className="ini" aria-hidden>{g.label[0]}</b><span className="lb">{g.label}</span>
-                {g.kids ? <em className="chev" role="button" tabIndex={0} aria-label={`${isOpen(g.key) ? "Collapse" : "Expand"} ${g.label}`} aria-expanded={isOpen(g.key)}
-                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleGroup(g.key); }}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); toggleGroup(g.key); } }}>{isOpen(g.key) ? "⌃" : "⌄"}</em> : g.key === "zynth" ? <em>AI</em> : null}
+                {g.kids ? <em className="chev" aria-hidden>{isOpen(g.key) ? "⌃" : "⌄"}</em> : g.key === "zynth" ? <em>AI</em> : null}
               </NavLink>
               {g.kids && isOpen(g.key) && (
                 <div className="subnav">
                   {g.kids.map((k) => (
                     <div key={k.key}>
-                      <NavLink to={k.href} className={leaf?.key === k.key ? "on" : ""} style={{ ["--c" as string]: COL[k.tone ?? g.tone] }}>
+                      <NavLink to={k.href} className={leaf?.key === k.key || (k.match.length === 0 && group?.key === g.key && !leaf) ? "on" : ""} style={{ ["--c" as string]: COL[k.tone ?? g.tone] }}>
                         <span className="lb">{k.label}</span><em />
                       </NavLink>
                       {k.kids && (
@@ -166,7 +170,7 @@ export function SyloShell({ children }: { children: ReactNode }) {
                 <div className="g"><h1 style={{ fontSize: 20 }}>{user?.username ?? "Account"}</h1><div className="mmeta">{user?.email}</div></div>
               </div>
               <div className="agrp">
-                <NavLink to="/profile" className="arow"><span className="g"><b>Profile</b><small>Name, avatar, password, security</small></span><em>›</em></NavLink>
+                <NavLink to="/vault/profile" className="arow"><span className="g"><b>Profile</b><small>Name, avatar, password, security</small></span><em>›</em></NavLink>
                 <NavLink to="/vault/settings" className="arow"><span className="g"><b>Settings</b><small>Vault, Telegram, connectors</small></span><em>›</em></NavLink>
                 {user?.role === "admin" && <NavLink to="/admin/vault/portal" className="arow"><span className="g"><b>Admin portal</b><small>Orders, users, pricing</small></span><em>›</em></NavLink>}
               </div>

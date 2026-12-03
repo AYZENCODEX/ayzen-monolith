@@ -3667,4 +3667,6 @@ $$`,
   "ALTER TABLE vault_activity_log ADD COLUMN IF NOT EXISTS device TEXT",
   "ALTER TABLE vault_activity_log ADD COLUMN IF NOT EXISTS location TEXT",
   "ALTER TABLE vault_activity_log ADD COLUMN IF NOT EXISTS ip TEXT",
+  // Developer keys: per-module ownership ('' = shared / legacy).
+  "ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS module TEXT NOT NULL DEFAULT ''",
 ];
