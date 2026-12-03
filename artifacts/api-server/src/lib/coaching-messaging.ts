@@ -1,0 +1,294 @@
+/**
+ * Phase 5 — guardian messaging engine.
+ *
+ * Flow: something happens (invoice generated, guardian emailed, attendance marked absent, a test marked, a cash claim
+ * rejected) -> a row lands in `coaching_messages` with a `dedupe_key` -> the sweep sends it through the WhatsApp adapter
+ * and writes the outcome back. Because every enqueue is deduped and every send is retried with backoff, the sweep can run
+ * as often as we like, from as many instances as we like, without double-messaging a guardian.
+ *
+ * Nothing in here throws at the caller for a provider problem: a messaging failure is recorded, never propagated into a
+ * teacher's invoice or attendance request.
+ */
+
+import { sql } from "drizzle-orm";
+import { db } from "@workspace/db";
+import {
+  MESSAGE_LIMITS, MESSAGE_TEMPLATES, renderMessage, retryDelaySeconds,
+  type MessageTemplate,
+} from "@ayzen/coaching-core";
+import { sendWhatsapp, whatsappConfigured } from "./coaching-wa";
+
+export type EnqueueInput = {
+  workspaceId: number;
+  studentId: number | null;
+  template: MessageTemplate;
+  ctx?: Record<string, unknown>;
+  dedupeKey: string;
+  invoiceId?: number | null;
+  alertId?: number | null;
+  channel?: "whatsapp" | "sms" | "log";
+};
+
+export type EnqueueResult = { id: number | null; skipped?: string };
+
+type GuardianRow = { id: number; phone: string | null; optIn: boolean };
+
+/** The guardian we message: the student's first guardian that has a phone and has not opted out. */
+async function primaryGuardian(studentId: number, workspaceId: number): Promise<GuardianRow | null> {
+  const res = await db.execute(sql`
+    SELECT id, phone, whatsapp_opt_in
+    FROM coaching_guardians
+    WHERE student_id = ${studentId}::int AND workspace_id = ${workspaceId}::int
+    ORDER BY whatsapp_opt_in DESC, (phone IS NULL OR phone = '') ASC, id ASC
+    LIMIT 1
+  `);
+  const row = res.rows[0] as { id: number; phone: string | null; whatsapp_opt_in: boolean } | undefined;
+  if (!row) return null;
+  return { id: row.id, phone: row.phone, optIn: row.whatsapp_opt_in !== false };
+}
+
+/**
+ * Queue one message. Skips (and records why) when the student has no guardian, the guardian has no usable number, or the
+ * guardian opted out — a "skipped" row is audit evidence, not a silent drop.
+ */
+export async function enqueueMessage(input: EnqueueInput): Promise<EnqueueResult> {
+  const { workspaceId, studentId, template, dedupeKey } = input;
+  if (!studentId) return { id: null, skipped: "no_student" };
+
+  const guardian = await primaryGuardian(studentId, workspaceId);
+  const body = renderMessage(template, input.ctx ?? {});
+  if (!body) return { id: null, skipped: "unknown_template" };
+
+  let status = "queued";
+  let reason: string | null = null;
+  let phone: string | null = null;
+
+  if (!guardian) {
+    status = "skipped";
+    reason = "no_guardian";
+  } else if (!guardian.optIn) {
+    status = "skipped";
+    reason = "opted_out";
+    phone = guardian.phone;
+  } else if (!guardian.phone) {
+    status = "skipped";
+    reason = "no_phone";
+  } else {
+    phone = guardian.phone;
+  }
+
+  try {
+    const res = await db.execute(sql`
+      INSERT INTO coaching_messages
+        (workspace_id, student_id, guardian_id, invoice_id, alert_id, channel, template, to_phone, body, payload,
+         status, next_attempt_at, last_error, dedupe_key)
+      VALUES
+        (${workspaceId}::int, ${studentId}::int, ${guardian?.id ?? null}::int, ${input.invoiceId ?? null}::int,
+         ${input.alertId ?? null}::int, ${input.channel ?? "whatsapp"}, ${template}, ${phone}, ${body},
+         ${JSON.stringify(input.ctx ?? {})}::jsonb, ${status}, NOW(), ${reason}, ${dedupeKey})
+      ON CONFLICT (workspace_id, dedupe_key) DO NOTHING
+      RETURNING id
+    `);
+    const id = (res.rows[0] as { id: number } | undefined)?.id ?? null;
+    return { id, skipped: id ? undefined : "duplicate", ...(id && status === "skipped" ? { skipped: reason ?? "skipped" } : {}) };
+  } catch (err) {
+    // A messaging problem must never fail the business action that triggered it.
+    console.error("[coaching-messaging] enqueue failed", err instanceof Error ? err.message : err);
+    return { id: null, skipped: "enqueue_failed" };
+  }
+}
+
+/** Convenience wrapper for the routes: the student id is all they have. */
+export async function notifyStudent(opts: {
+  workspaceId: number;
+  studentId: number;
+  template: MessageTemplate;
+  ctx?: Record<string, unknown>;
+  dedupeKey: string;
+  invoiceId?: number | null;
+}): Promise<EnqueueResult> {
+  return enqueueMessage({
+    workspaceId: opts.workspaceId,
+    studentId: opts.studentId,
+    template: opts.template,
+    ctx: opts.ctx,
+    dedupeKey: opts.dedupeKey,
+    invoiceId: opts.invoiceId ?? null,
+  });
+}
+
+/** Invoices created in the last two days with no message yet -> `invoice_created`. */
+export async function queueInvoiceMessages(limit = MESSAGE_LIMITS.batchSize): Promise<number> {
+  const res = await db.execute(sql`
+    SELECT i.id, i.workspace_id, i.student_id, i.period, i.amount, i.due_at,
+           s.full_name, b.title AS batch_title
+    FROM coaching_invoices i
+    JOIN coaching_students s ON s.id = i.student_id
+    JOIN coaching_batches b ON b.id = i.batch_id
+    WHERE i.status <> 'void'
+      AND i.created_at > NOW() - INTERVAL '2 days'
+      AND NOT EXISTS (
+        SELECT 1 FROM coaching_messages m
+        WHERE m.workspace_id = i.workspace_id AND m.dedupe_key = 'invoice:' || i.id::text || ':created'
+      )
+    ORDER BY i.id DESC
+    LIMIT ${limit}::int
+  `);
+  let queued = 0;
+  for (const row of res.rows as {
+    id: number; workspace_id: number; student_id: number; period: string; amount: number; due_at: string;
+    full_name: string; batch_title: string;
+  }[]) {
+    const out = await enqueueMessage({
+      workspaceId: row.workspace_id,
+      studentId: row.student_id,
+      template: MESSAGE_TEMPLATES.invoiceCreated,
+      invoiceId: row.id,
+      dedupeKey: `invoice:${row.id}:created`,
+      ctx: {
+        student: row.full_name,
+        batch: row.batch_title,
+        period: row.period,
+        amount: row.amount,
+        due: String(row.due_at).slice(0, 10),
+      },
+    });
+    if (out.id) queued += 1;
+  }
+  return queued;
+}
+
+/** Pending absence/late alerts -> guardian messages. The alert is marked `sent` once its message exists. */
+export async function queueAlertMessages(limit = MESSAGE_LIMITS.batchSize): Promise<number> {
+  const res = await db.execute(sql`
+    SELECT a.id, a.workspace_id, a.kind, at.minutes_late, at.student_id, sess.session_date, s.full_name
+    FROM coaching_alert_queue a
+    JOIN coaching_attendance at ON at.id = a.attendance_id
+    JOIN coaching_class_sessions sess ON sess.id = at.session_id
+    JOIN coaching_students s ON s.id = at.student_id
+    WHERE a.status = 'pending'
+    ORDER BY a.id ASC
+    LIMIT ${limit}::int
+  `);
+  let queued = 0;
+  for (const row of res.rows as {
+    id: number; workspace_id: number; kind: "absent" | "late"; minutes_late: number | null;
+    student_id: number; session_date: string; full_name: string;
+  }[]) {
+    const template = row.kind === "absent" ? MESSAGE_TEMPLATES.absent : MESSAGE_TEMPLATES.late;
+    const out = await enqueueMessage({
+      workspaceId: row.workspace_id,
+      studentId: row.student_id,
+      template,
+      alertId: row.id,
+      dedupeKey: `alert:${row.id}`,
+      ctx: {
+        student: row.full_name,
+        date: String(row.session_date).slice(0, 10),
+        minutes: row.minutes_late ?? 0,
+      },
+    });
+    if (out.id) {
+      await db.execute(sql`
+        UPDATE coaching_alert_queue SET status = 'sent', updated_at = NOW() WHERE id = ${row.id}::int
+      `);
+      queued += 1;
+    }
+  }
+  return queued;
+}
+
+/**
+ * Send the queued messages that are due. `FOR UPDATE SKIP LOCKED` keeps two instances from claiming the same row; rows
+ * move to `sending` before the network call so a crash mid-send retries after the backoff instead of stalling.
+ */
+export async function drainMessages(limit = MESSAGE_LIMITS.batchSize): Promise<{ sent: number; failed: number; skipped: number }> {
+  const claimed = await db.execute(sql`
+    WITH picked AS (
+      SELECT id FROM coaching_messages
+      WHERE status = 'queued' AND next_attempt_at <= NOW()
+      ORDER BY next_attempt_at ASC, id ASC
+      FOR UPDATE SKIP LOCKED
+      LIMIT ${limit}::int
+    )
+    UPDATE coaching_messages m
+    SET status = 'sending', updated_at = NOW()
+    FROM picked
+    WHERE m.id = picked.id
+    RETURNING m.id, m.to_phone, m.body, m.attempts
+  `);
+
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+
+  for (const row of claimed.rows as { id: number; to_phone: string | null; body: string | null; attempts: number }[]) {
+    if (!whatsappConfigured()) {
+      await db.execute(sql`
+        UPDATE coaching_messages
+        SET status = 'skipped', last_error = 'whatsapp_not_configured', updated_at = NOW()
+        WHERE id = ${row.id}::int
+      `);
+      skipped += 1;
+      continue;
+    }
+    if (!row.to_phone || !row.body) {
+      await db.execute(sql`
+        UPDATE coaching_messages SET status = 'skipped', last_error = 'missing_phone_or_body', updated_at = NOW()
+        WHERE id = ${row.id}::int
+      `);
+      skipped += 1;
+      continue;
+    }
+
+    const result = await sendWhatsapp(row.to_phone, row.body);
+    if (result.ok) {
+      await db.execute(sql`
+        UPDATE coaching_messages
+        SET status = 'sent', provider_message_id = ${result.providerId}, sent_at = NOW(), last_error = NULL,
+            updated_at = NOW()
+        WHERE id = ${row.id}::int
+      `);
+      sent += 1;
+      continue;
+    }
+
+    const attempts = row.attempts + 1;
+    const giveUp = !result.retryable || attempts >= MESSAGE_LIMITS.maxAttempts;
+    const delay = retryDelaySeconds(attempts);
+    await db.execute(sql`
+      UPDATE coaching_messages
+      SET status = ${giveUp ? "failed" : "queued"},
+          attempts = ${attempts}::int,
+          last_error = ${result.error.slice(0, 400)},
+          next_attempt_at = NOW() + (${delay}::int * INTERVAL '1 second'),
+          updated_at = NOW()
+      WHERE id = ${row.id}::int
+    `);
+    failed += 1;
+  }
+
+  return { sent, failed, skipped };
+}
+
+/** One sweep: invoice messages, alert messages, then send. Safe to call from a cron and from the manual "Run now". */
+export async function runMessageSweep(): Promise<{
+  invoicesQueued: number; alertsQueued: number; sent: number; failed: number; skipped: number;
+}> {
+  const invoicesQueued = await queueInvoiceMessages();
+  const alertsQueued = await queueAlertMessages();
+  const { sent, failed, skipped } = await drainMessages();
+  return { invoicesQueued, alertsQueued, sent, failed, skipped };
+}
+
+/** Status counts for the console/notification tab. */
+export async function messageSummary(workspaceId: number): Promise<Record<string, number>> {
+  const res = await db.execute(sql`
+    SELECT status, COUNT(*)::int AS n FROM coaching_messages
+    WHERE workspace_id = ${workspaceId}::int
+    GROUP BY status
+  `);
+  const out: Record<string, number> = { queued: 0, sending: 0, sent: 0, failed: 0, skipped: 0 };
+  for (const row of res.rows as { status: string; n: number }[]) out[row.status] = row.n;
+  return out;
+}

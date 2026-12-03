@@ -19,6 +19,10 @@ import authorizationTelemetryRouter from "./authorization-telemetry";
 import aiRouter from "./ai";
 import emailRoutingRouter from "./email-routing";
 import resendWebhookRouter from "./resend-webhook";
+import coachingGatewayRouter, { coachingGatewayWebhookRouter } from "./coaching-gateway";
+import coachingMessagesRouter, { coachingWhatsappWebhookRouter } from "./coaching-messages";
+import coachingTestsRouter from "./coaching-tests";
+import coachingConsoleRouter from "./coaching-console";
 import clerkWebhookRouter from "./clerk-webhook";
 import ayzenMailboxRouter from "./ayzen-mailbox";
 import resendAdminRouter from "./resend-admin";
@@ -334,6 +338,9 @@ router.use(projectTemplatesRouter);
 router.use(sharedRouter);
 router.use(resendWebhookRouter);
 router.use(clerkWebhookRouter);
+// Coaching public webhooks: signed, raw body, mounted next to the other webhooks.
+router.use("/webhooks/coaching", coachingGatewayWebhookRouter);
+router.use("/webhooks/coaching", coachingWhatsappWebhookRouter);
 router.use(ayzenMailboxRouter);
 router.use(resendAdminRouter);
 
@@ -344,5 +351,9 @@ router.use(coachingSyllabusRouter);
 router.use(coachingPresenceRouter);
 router.use(coachingPresenceReportRouter);
 router.use(coachingPaymentsRouter);
+router.use(coachingGatewayRouter);
+router.use(coachingMessagesRouter);
+router.use(coachingTestsRouter);
+router.use(coachingConsoleRouter);
 
 export default router;

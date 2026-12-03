@@ -522,6 +522,7 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/user/custom/:slug",  component: UserCustomPage },
   // OKAS (coaching)
   { path: "/coaching/console", component: CoachingPage },
+  { path: "/coaching/messages", component: CoachingPage },
   { path: "/coaching/batches", component: CoachingPage },
   { path: "/coaching/batches/new", component: CoachingPage },
   { path: "/coaching/batches/edit/:id", component: CoachingPage },
