@@ -68,3 +68,5 @@ export * from "./coaching-students";
 export * from "./coaching-syllabus";
 export * from "./coaching-attendance";
 export * from "./coaching-payments";
+export * from "./coaching-messaging";
+export * from "./coaching-tests";
