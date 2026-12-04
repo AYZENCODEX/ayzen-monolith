@@ -197,7 +197,7 @@
 @media(max-width:899px){.wc{display:none}}@media(prefers-reduced-motion:reduce){.mis i{animation:none}}</style></head>
 <body style="margin:0;background:#f4f1e9">
 <div class="zp">
-<section class="zp-brand" aria-label="About OKAS"><a class="zp-logo" href="/"><span>OKAS</span><small>coaching, run well</small></a><div class="wc" aria-hidden="true"><div class="av"><b style="--c:#d86743">A</b><b style="--c:#214d3b">R</b><b style="--c:#c9f36b;color:#153b2d">M</b><b style="--c:#65716a">+4</b></div><p class="bub l">Mission 12 is live. Who is in? 🌱</p><p class="bub r">Locked in. Wallets ready.</p><div class="mis"><span>Weekly missions</span><div><i style="width:72%"></i></div><small>18 / 25 done</small></div></div><div class="zp-pitch"><h1>Teams that<br><em>move together.</em></h1><p>Sign in to your farming teams, chat and missions. Your AYZEN account works across every module.</p><div class="zp-status">Passkeys, email codes and new-location checks</div></div></section>
+<section class="zp-brand" aria-label="About OKAS"><a class="zp-logo" href="/"><span>OKAS</span><small>coaching, run well</small></a><div class="wc" aria-hidden="true"><div class="av"><b style="--c:#d86743">A</b><b style="--c:#214d3b">R</b><b style="--c:#c9f36b;color:#153b2d">M</b><b style="--c:#65716a">+4</b></div><p class="bub l">Batch B is in at 6 pm. Who is marking attendance?</p><p class="bub r">On it. Fees are all collected.</p><div class="mis"><span>This month&#39;s fees</span><div><i style="width:72%"></i></div><small>18 / 25 paid</small></div></div><div class="zp-pitch"><h1>Coaching,<br><em>run well.</em></h1><p>Sign in to your batches, students, attendance and fees. Your AYZEN account works across every module.</p><div class="zp-status">Passkeys, email codes and new-location checks</div></div></section>
 <main class="zp-stage"><div class="zp-panel" id="panel"></div></main>
 </div>
 <script>
@@ -205,7 +205,7 @@
 const $=(s,r=document)=>r.querySelector(s);const root=$("#panel");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const NX=new URLSearchParams(location.search).get("next"),NEXT=NX&&/^\/(?!\/)/.test(NX)?NX:"/teams",B="/api/auth/module/v2";let TOKEN=null;
+const NX=new URLSearchParams(location.search).get("next"),NEXT=NX&&/^\/(?!\/)/.test(NX)?NX:"/coaching",B="/api/auth/module/v2";let TOKEN=null;
 async function api(p,b,m){try{const h={"Content-Type":"application/json"};if(TOKEN)h.Authorization="Bearer "+TOKEN;const r=await fetch(B+p,{method:m||"POST",headers:h,body:b?JSON.stringify(b):undefined});let d={};try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,d:d||{}}}catch(e){return{ok:false,status:0,d:{}}}}
 const say=r=>r.status===0?"Could not reach the server. Try again.":r.d.solution||(r.d.code==="INVALID_CREDENTIALS"?"Invalid email or password.":r.d.error)||"Something went wrong.";
 function keep(t,email,name){try{for(const w of[localStorage,sessionStorage]){w.removeItem("ayzen_user");w.removeItem("ayzen_token")}localStorage.setItem("ayzen_token",t);localStorage.setItem("ayzen_user",JSON.stringify({username:name||email.split("@")[0],email}))}catch(e){}TOKEN=t}

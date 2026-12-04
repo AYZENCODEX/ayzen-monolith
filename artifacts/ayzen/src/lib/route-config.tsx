@@ -527,6 +527,7 @@ export const USER_ROUTES: RouteConfig[] = [
   // the Sidebar Builder that don't point at an existing route — keep last.
   { path: "/user/custom/:slug",  component: UserCustomPage },
   // OKAS (coaching)
+  { path: "/coaching", component: CoachingPage },
   { path: "/coaching/console", component: CoachingPage },
   { path: "/coaching/messages", component: CoachingPage },
   { path: "/coaching/batches", component: CoachingPage },
