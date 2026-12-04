@@ -1,57 +1,204 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { useStudents } from "@/lib/coaching-students-api";
+import { ChevronDown, Download, MessageSquare, Phone, Users } from "lucide-react";
+import { fetchAllStudents, exportGuardianRows } from "@/lib/coaching-export";
+import { useStudentRecord } from "@/lib/coaching-students-api";
+import { waHref } from "@/lib/coaching-wa";
+import { Av, Card, Empty, ErrorNote, Loading, PageHead, Pill, Stat } from "@/components/coaching/okas/ui";
 
-/** Guardians — every student's guardian contact in one searchable list; WhatsApp opt-in lives on the student page. */
-const PAGE = 25;
+/**
+ * Guardian directory — the students endpoint only exposes one guardian phone per student, so the
+ * directory is grouped by phone over the full student list; opening a guardian reads their student's
+ * record for the guardian name, relation and WhatsApp opt-in.
+ */
 
-export default function Guardians() {
-  const [input, setInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [offset, setOffset] = useState(0);
-  const { data, isLoading, isError, refetch } = useStudents({ search, batchId: null, enrolled: "active", offset, limit: PAGE });
+interface Group {
+  phone: string;
+  students: { id: number; fullName: string; batchNames: string[] }[];
+}
+
+function groupByPhone(rows: { id: number; fullName: string; guardianPhone: string | null; batches: { batchName: string }[] }[]): Group[] {
+  const map = new Map<string, Group>();
+  for (const s of rows) {
+    if (!s.guardianPhone) continue;
+    const key = s.guardianPhone.replace(/[^\d]/g, "");
+    const g = map.get(key) ?? { phone: s.guardianPhone, students: [] };
+    g.students.push({ id: s.id, fullName: s.fullName, batchNames: s.batches.map((b) => b.batchName) });
+    map.set(key, g);
+  }
+  return [...map.values()].sort((a, b) => a.students[0].fullName.localeCompare(b.students[0].fullName));
+}
+
+function GuardianRow({ group }: { group: Group }) {
+  const [open, setOpen] = useState(false);
+  const [revealed, setRevealed] = useState<{ name: string | null; relation: string; optIn: boolean } | null>(null);
+  const [probe, setProbe] = useState(false);
+  const detail = useStudentRecord(probe ? group.students[0].id : null);
 
   useEffect(() => {
-    const t = setTimeout(() => { setSearch(input.trim()); setOffset(0); }, 300);
-    return () => clearTimeout(t);
-  }, [input]);
+    if (!detail.data || revealed) return;
+    const g = detail.data.guardians.find((x) => x.phone.replace(/[^\d]/g, "") === group.phone.replace(/[^\d]/g, ""));
+    if (g) setRevealed({ name: g.name, relation: g.relation, optIn: g.whatsappOptIn });
+  }, [detail.data, group.phone, revealed]);
 
-  const total = data?.total ?? 0;
+  const batches = [...new Set(group.students.flatMap((s) => s.batchNames))];
+
   return (
-    <div className="space-y-4">
-      <input aria-label="Search guardians" className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="Search by student, nickname or phone"
-        value={input} onChange={(e) => setInput(e.target.value)} />
-      {isLoading && <p className="text-sm text-muted-foreground" role="status">Loading guardians…</p>}
-      {isError && <p className="text-sm text-destructive" role="alert">Could not load guardians. <button type="button" className="underline" onClick={() => void refetch()}>Retry</button></p>}
-      {data && data.students.length === 0 && <p className="text-sm text-muted-foreground">No guardians found{search ? " for that search" : " yet — enroll a student with a guardian phone to see them here"}.</p>}
-      {data && data.students.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr><th className="px-3 py-2">Student</th><th className="px-3 py-2">Guardian phone</th><th className="px-3 py-2">Batches</th><th className="px-3 py-2" /></tr>
-            </thead>
-            <tbody>
-              {data.students.map((s) => (
-                <tr key={s.id} className="border-t">
-                  <td className="px-3 py-2 font-medium">{s.fullName}{s.nickname ? <span className="text-muted-foreground"> · {s.nickname}</span> : null}</td>
-                  <td className="px-3 py-2">{s.guardianPhone ? <a className="underline-offset-2 hover:underline" href={`tel:${s.guardianPhone}`}>{s.guardianPhone}</a> : <span className="text-muted-foreground">No phone</span>}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{s.batches.map((b) => b.batchName).join(", ") || "—"}</td>
-                  <td className="px-3 py-2 text-right"><Link href={`/coaching/students/view/${s.id}`} className="text-primary hover:underline">Open</Link></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {total > PAGE && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>{offset + 1}–{Math.min(offset + PAGE, total)} of {total}</span>
-          <div className="flex gap-2">
-            <button type="button" className="rounded-md border px-3 py-1.5 disabled:opacity-40" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</button>
-            <button type="button" className="rounded-md border px-3 py-1.5 disabled:opacity-40" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>Next</button>
+    <>
+      <tr>
+        <td>
+          <button
+            type="button"
+            className="okas-person"
+            onClick={() => { setOpen(!open); if (!probe) setProbe(true); }}
+            style={{ background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer" }}
+          >
+            <Av name={revealed?.name ?? group.students[0].fullName} id={group.phone.length} size="sm" />
+            <span>
+              <span className="okas-name">{revealed?.name ?? (group.students.length > 1 ? `${group.students[0].fullName} & family` : group.students[0].fullName)}</span>
+              <span className="okas-meta okas-num">{group.phone}{revealed ? ` · ${revealed.relation}` : ""}</span>
+            </span>
+          </button>
+        </td>
+        <td>
+          <div className="okas-chips">
+            {group.students.map((s) => (
+              <Link key={s.id} href={`/coaching/students/view/${s.id}`} className="okas-pill" data-tone="info">{s.fullName}</Link>
+            ))}
           </div>
-        </div>
+        </td>
+        <td className="okas-dim">{batches.join(", ") || "—"}</td>
+        <td>
+          {revealed ? <Pill tone={revealed.optIn ? "good" : "warn"} dot>{revealed.optIn ? "WhatsApp on" : "no WhatsApp"}</Pill> : <Pill>unknown</Pill>}
+        </td>
+        <td className="okas-right">
+          <div className="okas-inline" style={{ justifyContent: "flex-end" }}>
+            <a href={`tel:${group.phone}`} className="okas-icon-btn" data-size="sm" aria-label="Call guardian"><Phone /></a>
+            <a href={waHref(group.phone)} target="_blank" rel="noreferrer" className="okas-icon-btn" data-size="sm" aria-label="WhatsApp guardian"><MessageSquare /></a>
+            <button type="button" className="okas-icon-btn" data-size="sm" aria-label="Toggle children" onClick={() => setOpen(!open)}>
+              <ChevronDown style={{ transform: open ? "rotate(180deg)" : undefined, transition: "transform .15s" }} />
+            </button>
+          </div>
+        </td>
+      </tr>
+      {open && (
+        <tr>
+          <td colSpan={5} style={{ background: "rgba(255,255,255,0.015)" }}>
+            <div style={{ padding: "2px 0 8px", display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {group.students.map((s) => (
+                <Link key={s.id} href={`/coaching/students/view/${s.id}`} className="okas-btn" data-size="sm">
+                  {s.fullName} <span style={{ color: "var(--ok-muted)" }}>· {s.batchNames.join(", ") || "no batch"}</span>
+                </Link>
+              ))}
+              {revealed && <span className="okas-meta" style={{ alignSelf: "center" }}>guardian record: {revealed.name ?? "no name"} ({revealed.relation})</span>}
+            </div>
+          </td>
+        </tr>
       )}
-    </div>
+    </>
+  );
+}
+
+export default function Guardians() {
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof fetchAllStudents>> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState<number | null>(null);
+
+  async function load() {
+    setLoading(true); setError(null);
+    try {
+      setRows(await fetchAllStudents());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void load(); }, []);
+
+  const groups = useMemo(() => (rows ? groupByPhone(rows) : []), [rows]);
+  const filtered = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    if (!term) return groups;
+    return groups.filter((g) => g.phone.includes(term) || g.students.some((s) => s.fullName.toLowerCase().includes(term)));
+  }, [groups, q]);
+
+  const linked = (rows ?? []).filter((r) => r.guardianPhone).length;
+  const unlinked = (rows ?? []).length - linked;
+
+  async function onExport() {
+    setSending(true);
+    try {
+      setSent(exportGuardianRows(groups.map((g) => ({ phone: g.phone, name: null, relation: null, optIn: null, students: g.students.map((s) => ({ fullName: s.fullName, batchNames: s.batchNames })) }))));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHead
+        eyebrow="People"
+        title="Guardians"
+        sub="one row per guardian phone, with every child and batch attached"
+        actions={
+          <button type="button" className="okas-btn" onClick={onExport} disabled={sending || !groups.length}>
+            <Download /> {sending ? "Exporting…" : "Export CSV"}
+          </button>
+        }
+      />
+
+      {sent != null && <div className="okas-note" data-tone="good">Exported {sent} guardian row{sent === 1 ? "" : "s"} to CSV.</div>}
+
+      <div className="okas-grid" data-cols="3">
+        <Stat label="Guardians" value={String(groups.length)} tone="accent" icon={<Users />} hint={<span>{groups.filter((g) => g.students.length > 1).length} with more than one child</span>} />
+        <Stat label="Students with a guardian phone" value={String(linked)} hint={<span>of {(rows ?? []).length} students</span>} />
+        <Stat label="Missing guardian phone" value={String(unlinked)} tone={unlinked > 0 ? "danger" : undefined} hint={<span>these students cannot get fee reminders</span>} />
+      </div>
+
+      <Card
+        title="Directory"
+        sub="search by guardian phone or child name"
+        right={
+          <div className="okas-search">
+            <input aria-label="Search guardians" placeholder="Phone or student name" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        }
+      >
+        {loading ? (
+          <Loading rows={6} />
+        ) : error ? (
+          <ErrorNote onRetry={() => void load()}>Could not load guardians.</ErrorNote>
+        ) : filtered.length === 0 ? (
+          <Empty title={q ? "No guardian matches that search" : "No guardians yet"}>
+            {q ? "Try a shorter number or another name." : "Enroll a student with a guardian phone and they show up here."}
+          </Empty>
+        ) : (
+          <div className="okas-table-wrap">
+            <table className="okas-table">
+              <thead>
+                <tr>
+                  <th>Guardian</th>
+                  <th>Children</th>
+                  <th>Batches</th>
+                  <th>WhatsApp</th>
+                  <th className="okas-right">Contact</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.slice(0, 100).map((g) => <GuardianRow key={g.phone} group={g} />)}
+              </tbody>
+            </table>
+            {filtered.length > 100 && (
+              <div className="okas-pager"><span className="okas-meta">showing first 100 of {filtered.length} — refine the search or export the CSV</span></div>
+            )}
+          </div>
+        )}
+      </Card>
+    </>
   );
 }

@@ -542,6 +542,8 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/coaching/students/edit/:id", component: CoachingPage },
   { path: "/coaching/students/tests", component: CoachingPage },
   { path: "/coaching/students/progress", component: CoachingPage },
+  { path: "/coaching/calendar", component: CoachingPage },
+  { path: "/coaching/m/attendance", component: CoachingPage },
   { path: "/coaching/presence", component: CoachingPage },
   { path: "/coaching/presence/batch/:id", component: CoachingPage },
   { path: "/coaching/presence/report", component: CoachingPage },

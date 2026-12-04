@@ -207,9 +207,10 @@ export function useRunMessageSweep() {
   });
 }
 
-export function useConsoleSummary(days = 14) {
+export function useConsoleSummary(days = 14, enabled = true) {
   return useQuery({
     queryKey: [...KEY, "console", days],
+    enabled,
     queryFn: async () => coachingFetch<ConsoleSummary>(`/console/summary?days=${days}`),
   });
 }
