@@ -23,6 +23,7 @@ import { useDeleteVaultEntry } from "@workspace/api-client-react";
 import EntityDashboardTabs from "@/components/entity-dashboard-tabs";
 import { ValueEntryDialog, ValueEntryButton, FollowerEntryDialog, FollowerEntryButton } from "@/components/value-entry-dialog";
 import { ValuePnlPanel } from "@/components/value-pnl-panel";
+import { EntityRoi } from "@/components/sylo/entity-roi";
 import { EntityPinGate } from "@/components/vault/entity-pin-gate";
 import { ImapSmtpForm, type EmailAccount } from "@/components/mail/imap-smtp-form";
 import { setBanned, setEntityPlatformBanned, setOtherAccountBanned, type EntityPlatform } from "@/lib/vault-ban-api";
@@ -775,6 +776,7 @@ function VaultEntityDetailContent({ view }: { view?: EntityView }) {
         ]}
       />
 
+      {view === "info" && !acctTab && <EntityRoi entityId={entry.id} targets={valueTargets} />}
       {view && view !== "dashboard" && !acctTab && (
         <AccountsGrid entry={entry} others={others} view={view} onPick={(a) => navigate(`/vault/entity/${entry.id}/${view}/${a}`)} />
       )}

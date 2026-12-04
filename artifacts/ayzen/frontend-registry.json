@@ -16,9 +16,9 @@
     "resolvedToPage": 264,
     "totalPageFiles": 259,
     "deadPages": 37,
-    "routesWithNoApiCalls": 200,
+    "routesWithNoApiCalls": 199,
     "routesWithOrphanCalls": 0,
-    "routesOk": 64
+    "routesOk": 65
   },
   "findings": [
     {
@@ -356,12 +356,6 @@
       "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/developer",
       "pageFile": "pages/sylo/dev-keys.tsx"
-    },
-    {
-      "severity": "warning",
-      "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/vault/zynth",
-      "pageFile": "pages/sylo/zynth.tsx"
     },
     {
       "severity": "warning",
@@ -4429,8 +4423,18 @@
       "pageFile": "pages/sylo/zynth.tsx",
       "resolution": {
         "status": "resolved",
-        "apiCalls": [],
-        "classification": "MOCK_OR_STATIC_PAGE"
+        "apiCalls": [
+          {
+            "method": "POST",
+            "path": "/api/ai/chat",
+            "raw": "/api/ai/chat",
+            "backend": {
+              "method": "POST",
+              "path": "/api/ai/chat"
+            }
+          }
+        ],
+        "classification": "OK"
       }
     },
     {

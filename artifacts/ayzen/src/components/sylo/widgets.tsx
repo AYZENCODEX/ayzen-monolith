@@ -171,32 +171,27 @@ export function ActivityWidget({ limit = 6, className }: { limit?: number; class
         empty={<EmptyState icon={History} title="No activity yet" description="Changes you make to entities will appear here." />}
       >
         {(page) => (
-          <ol className="space-y-3.5">
+          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {page.entries.map((row) => (
-              <li key={row.id} className="flex items-start gap-3">
-                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground ring-1 ring-border">
-                  <Clock className="size-3.5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-foreground">
-                    {humanise(row.action)}
-                    {row.entitySerial && (
-                      <>
-                        {" · "}
-                        <Link href={`/vault/entity/${row.vaultEntryId}`} className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-                          {row.entitySerial}
-                        </Link>
-                      </>
-                    )}
-                  </p>
-                  {row.detail && <p className="truncate text-xs text-muted-foreground">{row.detail}</p>}
+              <li key={row.id} className="rounded-lg border border-border bg-card/40 p-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground ring-1 ring-border">
+                    <Clock className="size-3.5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">{humanise(row.action)}{row.entitySerial ? ` · ${row.entitySerial}` : ""}</p>
+                    {row.detail && <p className="truncate text-xs text-muted-foreground">{row.detail}</p>}
+                  </div>
                 </div>
-                <time dateTime={row.createdAt} className="shrink-0 text-xs text-muted-foreground">
-                  {formatDistanceToNow(new Date(row.createdAt), { addSuffix: true })}
-                </time>
+                <dl className="mt-2 grid grid-cols-[56px_1fr] gap-x-2 gap-y-0.5 font-mono text-[11px]">
+                  <dt className="text-muted-foreground/70">Device</dt><dd className="truncate">{row.device || "Unknown device"}</dd>
+                  <dt className="text-muted-foreground/70">Location</dt><dd className="truncate">{row.location || (row.ip ? `IP ${row.ip}` : "Unknown location")}</dd>
+                  <dt className="text-muted-foreground/70">Time</dt>
+                  <dd><time dateTime={row.createdAt} title={new Date(row.createdAt).toLocaleString()}>{new Date(row.createdAt).toLocaleString()} · {formatDistanceToNow(new Date(row.createdAt), { addSuffix: true })}</time></dd>
+                </dl>
               </li>
             ))}
-          </ol>
+          </ul>
         )}
       </QueryBoundary>
     </Widget>
