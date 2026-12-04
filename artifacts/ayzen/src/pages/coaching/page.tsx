@@ -24,6 +24,8 @@ import ConsoleDashboard from "./console";
 import MessageLog from "./message-log";
 import Guardians from "./guardians";
 import CoachingSettings from "./settings";
+import ClassCalendar from "./calendar";
+import MobileRegister from "./mobile-attendance";
 
 function flatten(items: readonly NavItem[]): NavItem[] {
   return items.flatMap((i) => (i.children ? flatten(i.children) : [i]));
@@ -56,7 +58,7 @@ export default function CoachingPage() {
   const sheet = /^\/coaching\/presence\/batch\/(\d+)$/.exec(location);
   const syllabus = /^\/coaching\/batches\/syllabus\/(\d+)$/.exec(location);
   const item = flatten(NAV).find((i) => i.path === location);
-  const title = sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView ? "Student" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
+  const title = location === "/coaching/calendar" ? "Class calendar" : location === "/coaching/m/attendance" ? "Register" : sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView ? "Student" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
 
   let body: ReactNode;
   if (location === "/coaching/batches") body = <RequirePermission permission="batches.view"><BatchDashboard /></RequirePermission>;
@@ -72,6 +74,8 @@ export default function CoachingPage() {
   else if (location === "/coaching/students/progress") body = <RequirePermission permission="students.view"><ProgressReport /></RequirePermission>;
   else if (location === "/coaching/console") body = <RequirePermission permission="console.view"><ConsoleDashboard /></RequirePermission>;
   else if (location === "/coaching/guardians") body = <RequirePermission permission="guardian.view"><Guardians /></RequirePermission>;
+  else if (location === "/coaching/calendar") body = <RequirePermission permission="batches.view"><ClassCalendar /></RequirePermission>;
+  else if (location === "/coaching/m/attendance") body = <RequirePermission permission="presence.mark"><MobileRegister /></RequirePermission>;
   else if (location === "/coaching/settings") body = <RequirePermission permission="settings.manage"><CoachingSettings /></RequirePermission>;
   else if (location === "/coaching/messages") body = <RequirePermission permission="guardian.view"><MessageLog /></RequirePermission>;
   else if (sheet) body = <RequirePermission permission="presence.view"><AttendanceSheet id={Number(sheet[1])} /></RequirePermission>;

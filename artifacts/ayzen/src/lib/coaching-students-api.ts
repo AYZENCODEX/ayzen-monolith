@@ -45,6 +45,15 @@ export function useStudent(id: number) {
   return useQuery({ queryKey: [...KEY, "one", id], queryFn: () => coachingFetch<StudentDetail>(`/students/${id}`) });
 }
 
+/** Student detail with an enabled switch, for lazy on-demand reads (revealing a guardian record). */
+export function useStudentRecord(id: number | null) {
+  return useQuery({
+    queryKey: [...KEY, "one", id],
+    queryFn: () => coachingFetch<StudentDetail>(`/students/${id}`),
+    enabled: id != null,
+  });
+}
+
 export type EnrollStudentBody = StudentInput & { batchId: number; feeOverride: number | null };
 
 export function useEnrollNewStudent() {
