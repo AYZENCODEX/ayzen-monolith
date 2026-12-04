@@ -18,7 +18,7 @@ import { useKycSummary, useLocalSummary, useVaultAnalytics } from "@/hooks/use-s
 import { formatUsd } from "@/lib/format-money";
 import { useQuery } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
-import { TrendChart, carry } from "@/components/sylo/trend";
+import { Heatmap, ProgressCard, TrendChart, carry, roiPoints, useHeatmap } from "@/components/sylo/trend";
 import { accountPath, resolveLegacyTab } from "@/lib/sylo-routes";
 
 const UNAVAILABLE = { value: "—", hint: "Couldn’t load" } as const;
@@ -62,10 +62,23 @@ function PortfolioTiles() {
 function WorthTrendWidget() {
   const q = useQuery({ queryKey: ["console-series", "value"], queryFn: () => customFetch<any[]>("/api/console/series?metric=value") });
   const pts = carry(q.data ?? []);
+  const heat = useHeatmap();
+  const roi = roiPoints(pts);
   const cats = [["entity", "Entity"], ["local", "Local account"], ["kyc", "KYC"], ["game", "Game"], ["enrollment", "Enrollment"]];
   return (
-    <Widget title="Worth progress">
+    <Widget title="Worth, ROI & progress">
       <TrendChart points={pts} kind="value" height={200} />
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <div>
+          <div className="mono" style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--di)", marginBottom: 6 }}>ROI over time</div>
+          <TrendChart points={roi} kind="pct" height={150} color="var(--ok)" />
+        </div>
+        <ProgressCard label="Worth progress" kind="value" first={pts.length ? pts[0].value : null} now={pts.length ? pts[pts.length - 1].value : null} />
+      </div>
+      <div className="mt-4">
+        <div className="mono" style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--di)", marginBottom: 8 }}>Progress heatmap</div>
+        <Heatmap days={heat.data ?? []} />
+      </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {cats.map(([id, label]) => (
           <Link key={id} href={`/vault/console/${id}`} className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/40">{label} board →</Link>

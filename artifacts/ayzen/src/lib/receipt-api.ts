@@ -91,3 +91,13 @@ export const categoryReceiptApi = {
   sendEmail: (category: string) =>
     customFetch<{ success: boolean }>(`/api/local-accounts/category-receipt/${encodeURIComponent(category)}/email`, { method: "POST" }),
 };
+
+/** KYC / Game account receipts — the server builds the whole config (hero + stats), the page just renders it. */
+const entryReceiptApi = (seg: "kyc-entries" | "game-entries") => ({
+  create: (id: number): Promise<ReceiptLink> => customFetch<ReceiptLink>(`/api/${seg}/${id}/receipt`, { method: "POST" }),
+  revoke: (id: number) => customFetch<{ success: boolean }>(`/api/${seg}/${id}/receipt`, { method: "DELETE" }),
+  getPublic: (token: string) => fetch(`${BASE}/api/${seg}/receipt/${token}`).then(handlePublic),
+  publicPdfUrl: (token: string) => `${BASE}/api/${seg}/receipt/${token}/pdf`,
+});
+export const kycReceiptApi = entryReceiptApi("kyc-entries");
+export const gameReceiptApi = entryReceiptApi("game-entries");

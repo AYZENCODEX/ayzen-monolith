@@ -62,6 +62,8 @@ import FinanceReceiptPublic   from "@/pages/finance/receipt";
 import FinanceInvoicePublic   from "@/pages/finance/invoice-public";
 import FinancePaymentAgreementPublic from "@/pages/finance/payment-agreement-public";
 import LocalEntityReceiptPublic from "@/pages/receipt/local";
+import KycReceiptPublic from "@/pages/receipt/kyc";
+import GameReceiptPublic from "@/pages/receipt/game";
 import VaultEntityReceiptPublic from "@/pages/receipt/entity";
 import ProjectPnlReceiptPublic  from "@/pages/receipt/project";
 import TaskSubmissionReceiptPublic from "@/pages/receipt/task";
@@ -290,6 +292,8 @@ function Router() {
         fantastic-receipt-view.tsx for the shared visual shell.
       */}
       <Route path="/receipt/local/:token"   component={LocalEntityReceiptPublic} />
+      <Route path="/receipt/kyc/:token"     component={KycReceiptPublic} />
+      <Route path="/receipt/game/:token"    component={GameReceiptPublic} />
       <Route path="/receipt/entity/:token"  component={VaultEntityReceiptPublic} />
       <Route path="/receipt/project/:token" component={ProjectPnlReceiptPublic} />
       <Route path="/receipt/task/:token"           component={TaskSubmissionReceiptPublic} />

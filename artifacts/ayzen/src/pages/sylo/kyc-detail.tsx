@@ -6,6 +6,8 @@ import { NotFoundPage, InlineError } from "@/components/console";
 import type { KycEntry } from "@/components/kyc-entries";
 import { accountPath } from "@/lib/sylo-routes";
 import { Back } from "./credit-ui";
+import { KycDashboard } from "./entry-dashboards";
+import { kycReceiptApi } from "@/lib/receipt-api";
 import { EntryDetail, day, money, roi, OutOfCredits, isOutOfCredits } from "./entry-detail";
 
 export default function SyloKycDetail() {
@@ -45,8 +47,10 @@ export default function SyloKycDetail() {
         ["Followers", k.followers ?? "—"],
         ["Last login", day(k.last_login_at) ?? "—"],
       ]}
+      dashboard={<KycDashboard k={k} />}
+      receipt={{ api: kycReceiptApi, id: k.id, label: k.platform || k.category, title: "Share KYC Receipt" }}
       sections={[
-        { title: "Identity", group: "Identity", rows: [
+        { title: "Identity", rows: [
           { label: "Name", value: k.name }, { label: "Father", value: k.father_name },
           { label: "NID", value: k.nid_number, secret: true }, { label: "Birth date", value: day(k.birth_date) },
         ] },
@@ -57,7 +61,7 @@ export default function SyloKycDetail() {
           { label: "Email 2FA", value: k.email_2fa, secret: true }, { label: "Email backup", value: k.email_backup_code, secret: true },
           { label: "Recovery email", value: k.email_recovery }, { label: "Recovery pass", value: k.email_recovery_password, secret: true },
         ] },
-        { title: "Balance", group: "Balance", note: bals.length ? `Total $${balTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : undefined,
+        { title: "Balance", note: bals.length ? `Total $${balTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : undefined,
           rows: bals.map((b) => ({ label: b.asset, value: [b.amount && `${b.amount} tokens`, b.usd && `$${b.usd}`].filter(Boolean).join(" · ") || "—" })) },
         { title: "Dates", rows: [
           { label: "Created", value: day(k.account_create_date) }, { label: "Bought", value: day(k.account_buy_date) },

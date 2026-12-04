@@ -111,9 +111,11 @@ export async function resolvePublicLocalReceipt(
         : `$${r.accountWorth.toFixed(2)}`,
       heroPositive: r.roiPct !== null ? r.roiPct >= 0 : undefined,
       stats: [
+        { label: "Category", value: r.category || "—" },
         { label: "Username", value: r.username || "—" },
         { label: "Followers", value: r.followers ? String(r.followers) : "—" },
         { label: "Account Age", value: r.age ?? "—" },
+        { label: "Created", value: r.createdAt ? new Date(r.createdAt).toISOString().slice(0, 10) : "—" },
         { label: "Current Worth", value: `$${r.accountWorth.toFixed(2)}`, color: "#0f9d58" },
         { label: "Buy Price", value: `$${r.buyPrice.toFixed(2)}` },
         { label: "Net Profit", value: r.profit !== null ? `${r.profit >= 0 ? "+" : ""}$${r.profit.toFixed(2)}` : "—", color: r.profit !== null ? (r.profit >= 0 ? "#0f9d58" : "#e4453a") : undefined },

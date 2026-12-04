@@ -23,6 +23,7 @@ interface PublicLocalReceipt {
   roiPct: number | null;
   status: string | null;
   score: number | null;
+  createdAt?: string | null;
   issuedBy: string | null;
   generatedAt: string;
 }
@@ -55,9 +56,11 @@ export default function LocalEntityReceiptPublic() {
       heroValue={hasRoi ? `${data.roiPct! >= 0 ? "+" : ""}${data.roiPct!.toFixed(1)}%` : `$${data.accountWorth.toFixed(2)}`}
       heroPositive={hasRoi ? data.roiPct! >= 0 : undefined}
       stats={[
+        { label: "Category", value: data.category || "—" },
         { label: "Username", value: data.username ? `@${data.username}` : "—" },
         { label: "Followers", value: data.followers != null ? String(data.followers) : "—" },
         { label: "Account Age", value: data.age ?? "—" },
+        { label: "Created", value: data.createdAt ? new Date(data.createdAt).toISOString().slice(0, 10) : "—" },
         { label: "Current Worth", value: `$${data.accountWorth.toFixed(2)}`, color: "#34d399" },
         { label: "Buy Price", value: `$${data.buyPrice.toFixed(2)}` },
         {

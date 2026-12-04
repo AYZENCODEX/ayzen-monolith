@@ -5,23 +5,16 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
-import { BarList, ProgressCard, TrendChart, carry, type Point } from "@/components/sylo/trend";
+import { BarList, Heatmap, ProgressCard, SqTile, TrendChart, carry, roiPoints, useHeatmap, type Point } from "@/components/sylo/trend";
 
 export interface RoiTarget { value: string; label: string; currentValue: number; currentBuyValue: number }
 
 const usd = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
-function Tile({ label, value, tone, hint }: { label: string; value: string; tone?: string; hint?: string }) {
-  return (
-    <div className="card" style={{ padding: 16 }}>
-      <div className="mono" style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--di)" }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 600, marginTop: 8, color: tone }}>{value}</div>
-      {hint && <div className="mono" style={{ fontSize: 11, color: "var(--mu)", marginTop: 4 }}>{hint}</div>}
-    </div>
-  );
-}
+const Tile = SqTile;
 
 export function EntityRoi({ entityId, targets }: { entityId: number; targets: RoiTarget[] }) {
+  const heat = useHeatmap(entityId);
   const series = useQuery({ queryKey: ["console-series", "value"], queryFn: () => customFetch<any[]>("/api/console/series?metric=value") });
   const total = targets.find((t) => t.value === "entity");
   const worth = total?.currentValue ?? 0;
@@ -46,6 +39,10 @@ export function EntityRoi({ entityId, targets }: { entityId: number; targets: Ro
         <Tile label="Buy cost" value={usd(buy)} />
         <Tile label="Net" value={`${net >= 0 ? "+" : ""}${usd(net)}`} tone={tone} />
       </div>
+      <div className="card" style={{ padding: 16 }}>
+        <div className="mono" style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--di)", marginBottom: 8 }}>ROI over time</div>
+        {series.isPending ? <div className="mono" role="status" style={{ padding: 24, textAlign: "center", color: "var(--di)", fontSize: 12 }}>Loading…</div> : <TrendChart points={roiPoints(pts)} kind="pct" height={170} color="var(--ok)" />}
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="card" style={{ padding: 16 }}>
           <div className="mono" style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--di)", marginBottom: 8 }}>Worth over time</div>
@@ -58,6 +55,10 @@ export function EntityRoi({ entityId, targets }: { entityId: number; targets: Ro
             <BarList rows={bars} />
           </div>
         </div>
+      </div>
+      <div className="card" style={{ padding: 16 }}>
+        <div className="mono" style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--di)", marginBottom: 10 }}>Progress heatmap</div>
+        <Heatmap days={heat.data ?? []} />
       </div>
     </div>
   );

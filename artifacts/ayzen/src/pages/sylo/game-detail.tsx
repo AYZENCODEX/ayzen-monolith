@@ -7,6 +7,8 @@ import type { GameEntry } from "@/components/game-entries";
 import { accountPath } from "@/lib/sylo-routes";
 import { Back } from "./credit-ui";
 import { parseGameInfo } from "@/config/game-info";
+import { GameDashboard } from "./entry-dashboards";
+import { gameReceiptApi } from "@/lib/receipt-api";
 import { EntryDetail, day, OutOfCredits, isOutOfCredits } from "./entry-detail";
 
 export default function SyloGameDetail() {
@@ -38,8 +40,10 @@ export default function SyloGameDetail() {
       title={e.username || `Entry #${e.id}`} sub={[e.rank, e.level && `Lv ${e.level}`].filter(Boolean).join(" · ") || undefined}
       manageHref={back} manageLabel="All games" editHref={`/vault/account/game/${e.id}/edit`}
       kpis={[["Rank", e.rank ?? "—"], ["Level", e.level ?? "—"], ["Account age", e.account_age ?? "—"], ["Added", day(e.created_at) ?? "—"]]}
+      dashboard={<GameDashboard e={e} />}
+      receipt={{ api: gameReceiptApi, id: e.id, label: e.username || e.category, title: "Share Game Receipt" }}
       sections={[
-        { title: "Game info", group: "Game info", note: "what this account has in the game", rows: [
+        { title: "Game info", note: "what this account has in the game", rows: [
           { label: "Rank", value: e.rank }, { label: "Level", value: e.level }, { label: "Account age", value: e.account_age },
           { label: "Weapons", value: gi.weapons }, { label: "Skins", value: gi.skins }, { label: "Characters", value: gi.characters },
           { label: "Server / region", value: gi.region }, { label: "Hours played", value: gi.hours },
@@ -52,7 +56,7 @@ export default function SyloGameDetail() {
           { label: "Email", value: e.email }, { label: "Email pass", value: e.email_password, secret: true },
           { label: "Email 2FA", value: e.email_2fa, secret: true }, { label: "Backup code", value: e.email_backup_code, secret: true },
         ] },
-        { title: "Notes", group: "Credentials", rows: [{ label: "Notes", value: e.notes }, { label: "Tags", value: tags.length ? tags.map((t) => `#${t}`).join("  ") : null }] },
+        { title: "Notes", rows: [{ label: "Notes", value: e.notes }, { label: "Tags", value: tags.length ? tags.map((t) => `#${t}`).join("  ") : null }] },
       ]}
       onDelete={() => del.mutate()} deleting={del.isPending}
       deleteError={del.error ? "Couldn’t delete this entry. Try again." : null}

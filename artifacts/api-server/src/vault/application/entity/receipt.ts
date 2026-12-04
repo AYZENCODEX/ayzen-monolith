@@ -18,6 +18,31 @@ import { generateVaultReceiptToken, vaultReceiptLink } from "../../security/rece
 // aggregate across the entity + all linked platforms. Only "worth showing
 // off" fields are exposed — no credentials, 2FA, backup codes, wallet
 // addresses, or seed phrase, even though those are already encrypted at rest.
+const isoDay = (v: unknown): string | null => { if (!v) return null; const d = new Date(v as string); return Number.isNaN(+d) ? null : d.toISOString().slice(0, 10); };
+const numOrNull = (v: unknown): number | null => { const n = parseFloat(v as string); return Number.isFinite(n) ? n : null; };
+
+/** Every linked account of the entity (main + X / Discord / Telegram + "other"), show-off fields only. */
+function publicAccounts(entry: any) {
+  const out: { platform: string; username: string | null; followers: string | null; age: string | null; createDate: string | null; worth: number | null; buyValue: number | null }[] = [];
+  const add = (platform: string, username: unknown, followers: unknown, age: unknown, createDate: unknown, worth: unknown, buyValue: unknown) => {
+    if (!username && !followers && !age && !createDate && numOrNull(worth) === null) return;
+    out.push({
+      platform, username: username ? String(username) : null, followers: followers ? String(followers) : null,
+      age: age ? String(age) : (createDate ? computeAge(createDate as any) : null), createDate: isoDay(createDate),
+      worth: numOrNull(worth), buyValue: numOrNull(buyValue),
+    });
+  };
+  add("Main", entry.username, entry.followers, entry.age, entry.createDate, entry.currentValue, entry.currentBuyValue);
+  add("X / Twitter", entry.twitterUsername, entry.twitterFollowers, entry.twitterAge, entry.twitterCreateDate, entry.twitterWorth, entry.twitterBuyValue);
+  add("Discord", entry.discordUsername, entry.discordFollowers, entry.discordAge, entry.discordCreateDate, entry.discordWorth, entry.discordBuyValue);
+  add("Telegram", entry.telegramUsername, entry.telegramFollowers, entry.telegramAge, entry.telegramCreateDate, entry.telegramWorth, entry.telegramBuyValue);
+  try {
+    const others = entry.otherAccounts ? JSON.parse(entry.otherAccounts) : [];
+    if (Array.isArray(others)) for (const o of others) add(String(o?.platform || o?.name || "Other"), o?.username, o?.followers, o?.age, o?.createDate, o?.worth, o?.buyValue);
+  } catch { /* ignore malformed json */ }
+  return out;
+}
+
 function fmtPublicVaultReceipt(entry: any, issuedBy: string | null) {
   const worth = computeEntityWorth(entry);
   const buyValue = computeEntityBuyValue(entry);
@@ -30,6 +55,8 @@ function fmtPublicVaultReceipt(entry: any, issuedBy: string | null) {
     username: entry.username,
     followers: entry.followers,
     age: computeAge(entry.createDate),
+    createDate: isoDay(entry.createDate),
+    accounts: publicAccounts(entry),
     worth,
     buyValue,
     profit: buyValue > 0 ? worth - buyValue : null,
@@ -93,6 +120,10 @@ export function buildReceiptPdfSpec(r: ReturnType<typeof fmtPublicVaultReceipt>)
       { label: "Total Worth", value: `$${r.worth.toFixed(2)}`, color: "#0f9d58" },
       { label: "Buy Value", value: `$${r.buyValue.toFixed(2)}` },
       { label: "Net Profit", value: r.profit !== null ? `${r.profit >= 0 ? "+" : ""}$${r.profit.toFixed(2)}` : "—", color: r.profit !== null ? (r.profit >= 0 ? "#0f9d58" : "#e4453a") : undefined },
+      ...r.accounts.map((a) => ({
+        label: `${a.platform}${a.username ? ` · @${a.username.replace(/^@/, "")}` : ""}`,
+        value: [a.followers && `${a.followers} followers`, a.age && `age ${a.age}`, a.createDate && `created ${a.createDate}`, a.worth !== null && `$${a.worth.toFixed(2)}`].filter(Boolean).join(" · ") || "—",
+      })),
     ],
     receiptId: r.id,
     issuedBy: r.issuedBy,

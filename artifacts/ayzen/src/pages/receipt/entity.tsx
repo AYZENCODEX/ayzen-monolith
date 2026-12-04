@@ -10,6 +10,7 @@ import { vaultEntityReceiptApi } from "@/lib/receipt-api";
 import { FantasticReceiptView, FantasticReceiptLoading, FantasticReceiptError } from "@/components/receipt/fantastic-receipt-view";
 
 interface PublicVaultReceipt {
+  accounts?: { platform: string; username: string | null; followers: string | null; age: string | null; createDate: string | null; worth: number | null; buyValue: number | null }[];
   id: number;
   entitySerial: string | null;
   projectName: string | null;
@@ -65,6 +66,10 @@ export default function VaultEntityReceiptPublic() {
           value: data.profit != null ? `${data.profit >= 0 ? "+" : ""}$${data.profit.toFixed(2)}` : "—",
           color: data.profit != null ? (data.profit >= 0 ? "#34d399" : "#f87171") : undefined,
         },
+        ...(data.accounts ?? []).map((a) => ({
+          label: `${a.platform}${a.username ? ` · @${a.username.replace(/^@/, "")}` : ""}`,
+          value: [a.followers && `${a.followers} followers`, a.age && `age ${a.age}`, a.createDate && `created ${a.createDate}`, a.worth != null && `$${a.worth.toFixed(2)}`].filter(Boolean).join(" · ") || "—",
+        })),
       ]}
       receiptId={data.id}
       issuedBy={data.issuedBy}

@@ -15,9 +15,9 @@ export interface Point { t: string; value: number; buy?: number }
 
 const fmtUsd = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const fmtNum = (n: number) => Math.round(n).toLocaleString();
-export const fmtBy = (kind: "value" | "follower") => (kind === "follower" ? fmtNum : fmtUsd);
+export const fmtBy = (kind: "value" | "follower" | "pct") => (kind === "follower" ? fmtNum : kind === "pct" ? (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(1)}%` : fmtUsd);
 
-export function TrendChart({ points, kind, height = 180, color = "var(--ac)" }: { points: Point[]; kind: "value" | "follower"; height?: number; color?: string }) {
+export function TrendChart({ points, kind, height = 180, color = "var(--ac)" }: { points: Point[]; kind: "value" | "follower" | "pct"; height?: number; color?: string }) {
   const f = fmtBy(kind);
   if (points.length === 0) {
     return <div className="mono" style={{ padding: "34px 12px", textAlign: "center", color: "var(--di)", fontSize: 12 }}>No {kind === "follower" ? "follower" : "value"} records yet — add one to start the chart.</div>;
@@ -36,8 +36,8 @@ export function TrendChart({ points, kind, height = 180, color = "var(--ac)" }: 
           </defs>
           <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false} />
           <XAxis dataKey="t" tick={{ fill: "#8d9288", fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={24} />
-          <YAxis tick={{ fill: "#8d9288", fontSize: 10 }} tickLine={false} axisLine={false} width={46} tickFormatter={(v) => (kind === "follower" ? fmtNum(v) : `$${fmtNum(v)}`)} />
-          <Tooltip formatter={(v: number) => [f(v), kind === "follower" ? "Followers" : "Value"]} contentStyle={{ background: "#14170f", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, fontSize: 12 }} labelStyle={{ color: "#a1a597" }} />
+          <YAxis tick={{ fill: "#8d9288", fontSize: 10 }} tickLine={false} axisLine={false} width={46} tickFormatter={(v) => (kind === "follower" ? fmtNum(v) : kind === "pct" ? `${Math.round(v)}%` : `$${fmtNum(v)}`)} />
+          <Tooltip formatter={(v: number) => [f(v), kind === "follower" ? "Followers" : kind === "pct" ? "ROI" : "Value"]} contentStyle={{ background: "#14170f", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, fontSize: 12 }} labelStyle={{ color: "#a1a597" }} />
           <Area type="monotone" dataKey="value" stroke={color} strokeWidth={2} fill={`url(#${id})`} dot={false} activeDot={{ r: 4 }} />
         </AreaChart>
       </ResponsiveContainer>
@@ -45,7 +45,7 @@ export function TrendChart({ points, kind, height = 180, color = "var(--ac)" }: 
   );
 }
 
-export function ProgressCard({ label, kind, first, now }: { label: string; kind: "value" | "follower"; first: number | null; now: number | null }) {
+export function ProgressCard({ label, kind, first, now }: { label: string; kind: "value" | "follower" | "pct"; first: number | null; now: number | null }) {
   const f = fmtBy(kind);
   const has = first !== null && now !== null;
   const delta = has ? now! - first! : 0;
@@ -179,4 +179,75 @@ export function carry(rows: { sourceType: string; sourceId: number; target: stri
     for (const v of last.values()) { value += v.value; buy += v.buy; }
     return { t: m, value, buy };
   });
+}
+
+/** Square stat tile (aspect 1:1, centred) — the standard Sylo dashboard / console card. */
+export function SqTile({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: string }) {
+  return (
+    <div className="card sqt">
+      <div className="mono sqt-l">{label}</div>
+      <div className="sqt-v" style={{ color: tone }}>{value}</div>
+      {hint && <div className="mono sqt-h">{hint}</div>}
+    </div>
+  );
+}
+
+/** "2y 3m" style age from a date. */
+export function ageOf(d: string | null | undefined): string | null {
+  if (!d) return null;
+  const t = new Date(d); if (Number.isNaN(+t)) return null;
+  const days = Math.floor((Date.now() - +t) / 86400000);
+  if (days < 0) return null;
+  if (days < 31) return `${days}d`;
+  const m = Math.floor(days / 30.44);
+  return m < 12 ? `${m}m` : `${Math.floor(m / 12)}y${m % 12 ? ` ${m % 12}m` : ""}`;
+}
+
+/** GitHub-style activity heatmap: last `weeks` weeks, one cell per day, intensity = count. */
+export function Heatmap({ days, weeks = 26 }: { days: { day: string; count: number }[]; weeks?: number }) {
+  const map = new Map(days.map((d) => [d.day, d.count]));
+  const end = new Date(); end.setHours(0, 0, 0, 0);
+  const start = new Date(end); start.setDate(start.getDate() - (weeks * 7 - 1) - start.getDay());
+  const cols: { key: string; c: number; future: boolean }[][] = [];
+  const cur = new Date(start);
+  let max = 1;
+  for (const v of map.values()) max = Math.max(max, v);
+  while (cur <= end) {
+    const col: { key: string; c: number; future: boolean }[] = [];
+    for (let i = 0; i < 7; i++) {
+      const key = cur.toISOString().slice(0, 10);
+      col.push({ key, c: map.get(key) ?? 0, future: cur > end });
+      cur.setDate(cur.getDate() + 1);
+    }
+    cols.push(col);
+  }
+  const total = days.reduce((n, d) => n + d.count, 0);
+  const shade = (c: number) => (c === 0 ? "rgba(255,255,255,.06)" : `color-mix(in srgb, var(--ac) ${Math.round(25 + (c / max) * 75)}%, transparent)`);
+  return (
+    <div>
+      <div style={{ overflowX: "auto", paddingBottom: 4 }} role="img" aria-label={`Activity heatmap, ${total} updates`}>
+        <div style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: 13, gap: 3, width: "max-content" }}>
+          {cols.map((col, i) => (
+            <div key={i} style={{ display: "grid", gridTemplateRows: "repeat(7, 13px)", gap: 3 }}>
+              {col.map((d) => <i key={d.key} title={d.future ? "" : `${d.key}: ${d.c} update${d.c === 1 ? "" : "s"}`} style={{ width: 13, height: 13, borderRadius: 3, background: d.future ? "transparent" : shade(d.c) }} />)}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mono" style={{ fontSize: 11, color: "var(--mu)", marginTop: 8 }}>{total} value / follower updates in the last {weeks} weeks · darker = more</div>
+    </div>
+  );
+}
+
+/** Daily update counts for the heatmap. `entityId` limits it to one vault entity. */
+export function useHeatmap(entityId?: number) {
+  return useQuery({
+    queryKey: ["console-heatmap", entityId ?? "all"],
+    queryFn: () => customFetch<{ day: string; count: number }[]>(`/api/console/heatmap${entityId ? `?entityId=${entityId}` : ""}`),
+  });
+}
+
+/** Worth-vs-buy series → ROI % per month (points without a buy value are skipped). */
+export function roiPoints(pts: Point[]): Point[] {
+  return pts.filter((p) => (p.buy ?? 0) > 0).map((p) => ({ t: p.t, value: ((p.value - (p.buy ?? 0)) / (p.buy ?? 1)) * 100 }));
 }

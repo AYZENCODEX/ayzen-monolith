@@ -9,7 +9,7 @@ import { useMemo } from "react";
 import { Link, Redirect, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
-import { BarList, Donut, ProgressCard, TrendChart, carry } from "@/components/sylo/trend";
+import { BarList, Donut, Heatmap, ProgressCard, SqTile, TrendChart, carry, roiPoints, useHeatmap } from "@/components/sylo/trend";
 import { InlineError } from "@/components/console";
 
 export type BoardCat = "entity" | "local" | "kyc" | "game" | "enrollment";
@@ -34,15 +34,7 @@ function norm(cat: BoardCat, r: any): Norm {
   return { cat: r.projectName || r.project || "Other", worth: n(r.currentValue), buy: n(r.currentBuyValue), status };
 }
 
-function Tile({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: string }) {
-  return (
-    <div className="card" style={{ padding: 16 }}>
-      <div className="mono" style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--di)" }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 600, marginTop: 8, color: tone }}>{value}</div>
-      {hint && <div className="mono" style={{ fontSize: 11, color: "var(--mu)", marginTop: 4 }}>{hint}</div>}
-    </div>
-  );
-}
+const Tile = SqTile;
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -89,6 +81,7 @@ export function ConsoleBoard({ cat }: { cat: BoardCat }) {
     };
   }, [rows.data, cat]);
 
+  const heat = useHeatmap();
   const trend = useMemo(() => carry(series.data ?? [], cat === "entity" ? ["vault"] : cat === "local" ? ["local"] : cat === "kyc" ? ["kyc"] : cat === "game" ? ["game"] : []), [series.data, cat]);
 
   if (rows.error) return <InlineError error={rows.error} onRetry={() => void rows.refetch()} />;
@@ -125,6 +118,8 @@ export function ConsoleBoard({ cat }: { cat: BoardCat }) {
         <ProgressCard label="Worth progress" kind="value" first={first} now={now ?? (m.total ? m.worth : null)} />
       </div>
       <Panel title="Worth over time"><TrendChart points={trend} kind="value" height={200} /></Panel>
+      <Panel title="ROI over time"><TrendChart points={roiPoints(trend)} kind="pct" height={170} color="var(--ok)" /></Panel>
+      <Panel title="Progress heatmap"><Heatmap days={heat.data ?? []} /></Panel>
       <Panel title="Worth vs cost by group"><BarList rows={m.groups} /></Panel>
     </div>
   );
