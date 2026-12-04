@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, coachingBillsTable, coachingSubscriptionsTable } from "@workspace/db";
-import { EXTRA_STUDENT_PRICE_BDT, PLANS, canEnroll, nearLimit, priceForStudents } from "@ayzen/coaching-core";
+import { EXTRA_STUDENT_PRICE_BDT, PLANS, canEnroll, isLapsed, nearLimit, priceForStudents } from "@ayzen/coaching-core";
+import { messageAllowance } from "../lib/coaching-messaging";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { writeAudit, clientIp } from "../lib/coaching-audit";
 
@@ -59,6 +60,8 @@ router.get("/coaching/subscription", async (req, res) => {
   const sub = await currentSubscription(m.workspaceId);
   const planKey = sub?.planKey ?? m.planKey;
   const quote = priceForStudents(students);
+  const allowance = await messageAllowance(m.workspaceId);
+  const lapsed = sub ? isLapsed(sub.periodEnd) : false;
   const bills = await db
     .select()
     .from(coachingBillsTable)
@@ -74,7 +77,10 @@ router.get("/coaching/subscription", async (req, res) => {
     studentCount: students,
     quote,
     nearLimit: nearLimit(planKey, students),
-    canEnrollMore: canEnroll(planKey, students).allowed,
+    canEnrollMore: canEnroll(planKey, students).allowed && !lapsed,
+    lapsed,
+    periodEnd: sub?.periodEnd ?? null,
+    messages: allowance,
     bills,
   });
 });

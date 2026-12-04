@@ -34,25 +34,32 @@ export function Text({ id, value, onChange, placeholder, type = "text", inputMod
   );
 }
 
-export function Area({ id, value, onChange, placeholder, rows = 3 }: {
+export function Area({ id, value, onChange, placeholder, rows = 3, label, maxLength, hint }: {
   id: string; value: string; onChange: (v: string) => void; placeholder?: string; rows?: number;
+  label?: ReactNode; maxLength?: number; hint?: ReactNode;
 }) {
   return (
-    <textarea
-      id={id}
-      className="okas-input"
-      style={{ minHeight: rows * 26, resize: "vertical", paddingTop: 8, height: "auto" }}
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-    />
+    <div className="okas-field">
+      {label && <label className="okas-label" htmlFor={id}>{label}</label>}
+      <textarea
+        id={id}
+        className="okas-input"
+        style={{ minHeight: rows * 26, resize: "vertical", paddingTop: 8, height: "auto" }}
+        value={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {hint && <p className="okas-hint">{hint}</p>}
+    </div>
   );
 }
 
-export function Select({ id, value, onChange, children, ariaLabel, width }: {
+export function Select({ id, value, onChange, children, ariaLabel, width, label }: {
   id: string; value: string; onChange: (v: string) => void; children: ReactNode; ariaLabel?: string; width?: number;
+  label?: ReactNode;
 }) {
-  return (
+  const el = (
     <select
       id={id}
       aria-label={ariaLabel}
@@ -63,6 +70,13 @@ export function Select({ id, value, onChange, children, ariaLabel, width }: {
     >
       {children}
     </select>
+  );
+  if (!label) return el;
+  return (
+    <div className="okas-field">
+      <label className="okas-label" htmlFor={id}>{label}</label>
+      {el}
+    </div>
   );
 }
 

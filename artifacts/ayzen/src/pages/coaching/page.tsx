@@ -25,6 +25,9 @@ import MessageLog from "./message-log";
 import Guardians from "./guardians";
 import CoachingSettings from "./settings";
 import ClassCalendar from "./calendar";
+import Notes from "./notes";
+import Subscription from "./subscription";
+import Privacy from "./privacy";
 import MobileRegister from "./mobile-attendance";
 
 function flatten(items: readonly NavItem[]): NavItem[] {
@@ -77,6 +80,9 @@ export default function CoachingPage() {
   else if (location === "/coaching/calendar") body = <RequirePermission permission="batches.view"><ClassCalendar /></RequirePermission>;
   else if (location === "/coaching/m/attendance") body = <RequirePermission permission="presence.mark"><MobileRegister /></RequirePermission>;
   else if (location === "/coaching/settings") body = <RequirePermission permission="settings.manage"><CoachingSettings /></RequirePermission>;
+  else if (location === "/coaching/notes") body = <RequirePermission permission="notes.manage"><Notes /></RequirePermission>;
+  else if (location === "/coaching/subscription") body = <RequirePermission permission="subscription.manage"><Subscription /></RequirePermission>;
+  else if (location === "/coaching/privacy") body = <RequirePermission permission="settings.manage"><Privacy /></RequirePermission>;
   else if (location === "/coaching/messages") body = <RequirePermission permission="guardian.view"><MessageLog /></RequirePermission>;
   else if (sheet) body = <RequirePermission permission="presence.view"><AttendanceSheet id={Number(sheet[1])} /></RequirePermission>;
   else if (syllabus) body = <RequirePermission permission="batches.view"><BatchSyllabus id={Number(syllabus[1])} /></RequirePermission>;

@@ -671,3 +671,18 @@
 .okas-stats[data-cols="2"] { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .okas-stats[data-cols="3"] { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .okas-seg > button[data-on="true"] { background: var(--ok-surface-3, rgba(255,255,255,0.1)); color: var(--ok-text); font-weight: 600; }
+
+/* ---------- plan cards / checkbox / two-up grid ---------- */
+.okas-plangrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.okas-plan { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--ok-line); border-radius: 12px; background: var(--ok-surface-2); }
+.okas-plan[data-active="true"] { border-color: rgba(120, 170, 255, 0.5); background: rgba(120, 170, 255, 0.08); }
+.okas-plan-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.okas-plan-price { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.okas-plan-price > span { font-size: 12px; font-weight: 500; color: var(--ok-muted); }
+.okas-grid2 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.okas-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ok-muted); cursor: pointer; }
+.okas-check input { width: 15px; height: 15px; accent-color: var(--ok-accent); }
+
+.okas-card[data-tone="warn"] { border-color: rgba(240, 190, 120, 0.45); background: rgba(240, 190, 120, 0.07); }
+.okas-card[data-tone="danger"] { border-color: rgba(240, 140, 130, 0.45); background: rgba(240, 140, 130, 0.07); }
+.okas-card[data-tone="good"] { border-color: rgba(99, 214, 155, 0.4); background: rgba(99, 214, 155, 0.06); }

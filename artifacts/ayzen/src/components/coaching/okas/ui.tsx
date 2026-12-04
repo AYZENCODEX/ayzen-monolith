@@ -81,10 +81,11 @@ export function Stat({
 }
 
 export function Card({
-  title, sub, right, children, flush, className,
-}: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; flush?: boolean; className?: string }) {
+  title, sub, right, children, flush, className, tone,
+}: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; flush?: boolean; className?: string;
+  tone?: "warn" | "danger" | "good" }) {
   return (
-    <section className={`okas-card ${className ?? ""}`} data-flush={flush ? "true" : undefined}>
+    <section className={`okas-card ${className ?? ""}`} data-tone={tone} data-flush={flush ? "true" : undefined}>
       {(title || right) && (
         <div className="okas-card-head">
           <div style={{ minWidth: 0 }}>
@@ -134,10 +135,16 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+function msgOf(error: unknown): string {
+  if (!error) return "Something went wrong.";
+  if (error instanceof Error) return error.message || "Something went wrong.";
+  return String(error);
+}
+
+export function ErrorNote({ children, onRetry, error }: { children?: ReactNode; onRetry?: () => void; error?: unknown }) {
   return (
     <div className="okas-error" role="alert" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      <span>{children}</span>
+      <span>{children ?? msgOf(error)}</span>
       {onRetry && (
         <button type="button" className="okas-btn" data-size="sm" style={{ marginLeft: "auto" }} onClick={onRetry}>
           Retry

@@ -1,9 +1,10 @@
 import { Router } from "express";
-import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import {
   db, coachingBatchesTable, coachingEnrollmentsTable, coachingGuardiansTable, coachingStudentsTable,
+  coachingSubscriptionsTable,
 } from "@workspace/db";
-import { can, canEnroll, effectiveFee, parseFeeOverride, validateStudentInput } from "@ayzen/coaching-core";
+import { can, canEnroll, effectiveFee, isLapsed, parseFeeOverride, validateStudentInput } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { enrollInBatch, HttpError } from "../lib/coaching-enroll";
@@ -156,6 +157,22 @@ router.post("/coaching/students", requireAuth, async (req, res): Promise<void> =
     .from(S)
     .where(eq(S.workspaceId, m.workspaceId));
   const enrolled = Number(currentStudents ?? 0);
+  // Phase 8 (§4B): a lapsed subscription pauses admissions (data stays, nothing is deleted).
+  const [sub] = await db
+    .select({ periodEnd: coachingSubscriptionsTable.periodEnd })
+    .from(coachingSubscriptionsTable)
+    .where(and(eq(coachingSubscriptionsTable.workspaceId, m.workspaceId), eq(coachingSubscriptionsTable.status, "active")))
+    .orderBy(desc(coachingSubscriptionsTable.id))
+    .limit(1);
+  if (sub && isLapsed(sub.periodEnd)) {
+    res.status(402).json({
+      error: "Subscription lapsed: renew to enroll new students",
+      code: "SUBSCRIPTION_LAPSED",
+      periodEnd: sub.periodEnd,
+    });
+    return;
+  }
+
   const gate = canEnroll(m.planKey, enrolled);
   if (!gate.allowed) {
     res.status(409).json({

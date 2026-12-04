@@ -28,6 +28,7 @@ export const NAV = Object.freeze([
   { key: "guardian", label: "Guardian", path: "/coaching/guardians", permission: "guardian.view" },
   { key: "notes", label: "Notes", path: "/coaching/notes", permission: "notes.manage" },
   { key: "subscription", label: "Progress Subscription", path: "/coaching/subscription", permission: "subscription.manage" },
+  { key: "privacy", label: "Privacy", path: "/coaching/privacy", permission: "settings.manage" },
   { key: "messages", label: "Message Log", path: "/coaching/messages", permission: "guardian.view" },
   { key: "settings", label: "Settings", path: "/coaching/settings", permission: "settings.manage" },
 ]);
