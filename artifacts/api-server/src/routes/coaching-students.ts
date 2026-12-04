@@ -3,7 +3,7 @@ import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import {
   db, coachingBatchesTable, coachingEnrollmentsTable, coachingGuardiansTable, coachingStudentsTable,
 } from "@workspace/db";
-import { can, effectiveFee, parseFeeOverride, validateStudentInput } from "@ayzen/coaching-core";
+import { can, canEnroll, effectiveFee, parseFeeOverride, validateStudentInput } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { enrollInBatch, HttpError } from "../lib/coaching-enroll";
@@ -148,6 +148,25 @@ router.post("/coaching/students", requireAuth, async (req, res): Promise<void> =
     return;
   }
   const v = parsed.value;
+
+  // Phase 8 (§4B): a teacher cannot outgrow their plan silently. "pro" always allows and bills
+  // the overflow as extra students, so the console never blocks a genuine admission.
+  const [{ n: currentStudents }] = await db
+    .select({ n: count() })
+    .from(S)
+    .where(eq(S.workspaceId, m.workspaceId));
+  const enrolled = Number(currentStudents ?? 0);
+  const gate = canEnroll(m.planKey, enrolled);
+  if (!gate.allowed) {
+    res.status(409).json({
+      error: "Student limit reached for this plan",
+      code: "PLAN_LIMIT_REACHED",
+      planKey: m.planKey,
+      studentCount: enrolled,
+      upgradeRequired: true,
+    });
+    return;
+  }
 
   // Same name + same guardian phone is almost certainly the same child: point at the existing record.
   const [dup] = await db.select({ id: S.id }).from(S)

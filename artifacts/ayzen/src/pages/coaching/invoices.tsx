@@ -3,6 +3,8 @@ import { Link } from "wouter";
 import { StatusBadge, InvoiceActions, SummaryStrip, dueText, lateText, monthLabel, taka } from "@/components/coaching/payment-parts";
 import { useBatches } from "@/lib/coaching-api";
 import { useInvoices, usePaymentsOverview, type InvoiceItem } from "@/lib/coaching-payments-api";
+import { Av, Empty, ErrorNote, Loading, PageHead, Pill } from "@/components/coaching/okas/ui";
+import { Select, Text } from "@/components/coaching/okas/form";
 
 const PAGE = 25;
 const paidOn = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
@@ -19,26 +21,27 @@ const STATUSES: { key: string; label: string }[] = [
 function Row({ inv }: { inv: InvoiceItem }) {
   const late = lateText(inv);
   return (
-    <li className="space-y-2 p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="font-medium">
-            <Link href={`/coaching/students/view/${inv.studentId}`} className="underline-offset-2 hover:underline">{inv.fullName}</Link>
-            {inv.nickname && <span className="ml-1 text-sm font-normal text-muted-foreground">({inv.nickname})</span>}
-          </p>
-          <p className="text-sm text-muted-foreground">{inv.batchName} · {monthLabel(inv.period)} · {inv.number}</p>
+    <div className="okas-row" style={{ alignItems: "flex-start", gap: 14 }}>
+      <Av name={inv.fullName} id={inv.studentId} />
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+          <div style={{ minWidth: 0 }}>
+            <Link href={`/coaching/students/view/${inv.studentId}`} style={{ fontWeight: 600 }}>{inv.fullName}</Link>
+            {inv.nickname && <span className="okas-hint"> ({inv.nickname})</span>}
+            <div className="okas-hint">{inv.batchName} · {monthLabel(inv.period)} · {inv.number}</div>
+          </div>
+          <div style={{ textAlign: "right", flexShrink: 0 }}>
+            <div style={{ fontWeight: 650 }}>{taka(inv.amount)}</div>
+            <div className="okas-hint">{inv.status === "paid" && inv.paidAt ? `Paid ${paidOn(inv.paidAt)}` : `Due ${dueText(inv.dueAt)}`}</div>
+          </div>
         </div>
-        <div className="text-right">
-          <p className="font-semibold">{taka(inv.amount)}</p>
-          <p className="text-xs text-muted-foreground">{inv.status === "paid" && inv.paidAt ? `Paid ${paidOn(inv.paidAt)}` : `Due ${dueText(inv.dueAt)}`}</p>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <StatusBadge display={inv.display} />
+          {late && <Pill tone="danger" dot>{late}</Pill>}
         </div>
+        <InvoiceActions inv={inv} />
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <StatusBadge display={inv.display} />
-        {late && <span className="font-medium text-red-600 dark:text-red-400">{late}</span>}
-      </div>
-      <InvoiceActions inv={inv} />
-    </li>
+    </div>
   );
 }
 
@@ -62,54 +65,62 @@ export default function Invoices() {
     return () => clearTimeout(t);
   }, [input]);
 
-  const inputCls = "rounded-md border bg-background px-3 py-2 text-sm";
   const total = data?.total ?? 0;
-  const chip = (on: boolean) => `rounded-full border px-3 py-1 text-sm ${on ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <input aria-label="Search students" className={`${inputCls} min-w-0 flex-1`} placeholder="Search name, nickname or phone" value={input} onChange={(e) => setInput(e.target.value)} />
-        <select aria-label="Month" className={inputCls} value={period} onChange={(e) => { setPeriod(e.target.value); setOffset(0); }}>
-          <option value="current">This month</option>
-          {(overview.data?.periods ?? []).slice(1).map((p) => <option key={p} value={p}>{monthLabel(p)}</option>)}
-          <option value="all">All time</option>
-        </select>
-        <select aria-label="Filter by batch" className={inputCls} value={batchId ?? ""} onChange={(e) => { setBatchId(e.target.value ? Number(e.target.value) : null); setOffset(0); }}>
-          <option value="">All batches</option>
-          {(batches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}{b.status === "archived" ? " (archived)" : ""}</option>)}
-        </select>
-      </div>
-      <div role="group" aria-label="Invoice status" className="flex flex-wrap gap-2">
-        {STATUSES.map((s) => (
-          <button key={s.key} type="button" aria-pressed={status === s.key} className={chip(status === s.key)} onClick={() => { setStatus(s.key); setOffset(0); }}>{s.label}</button>
-        ))}
-      </div>
-
-      {isLoading && <p className="text-sm text-muted-foreground">Loading invoices...</p>}
-      {isError && <p className="text-sm text-red-500">Could not load invoices. <button className="underline" onClick={() => refetch()}>Retry</button></p>}
-
-      {data && (
-        <div className={`space-y-4 ${isPlaceholderData ? "opacity-60" : ""}`}>
-          <SummaryStrip s={data.summary} />
-          {total === 0 ? (
-            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-              {q || batchId || status !== "all" ? "No invoices match these filters." : <>No invoices yet. They are created automatically each night, or use <Link href="/coaching/payments" className="underline">Create invoices now</Link>.</>}
-            </div>
-          ) : (
-            <>
-              <ul className="divide-y rounded-lg border">{data.invoices.map((inv) => <Row key={inv.id} inv={inv} />)}</ul>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">{offset + 1}-{Math.min(offset + PAGE, total)} of {total}</span>
-                <div className="flex gap-2">
-                  <button className="rounded-md border px-3 py-1.5 hover:bg-muted disabled:opacity-50" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</button>
-                  <button className="rounded-md border px-3 py-1.5 hover:bg-muted disabled:opacity-50" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>Next</button>
-                </div>
-              </div>
-            </>
-          )}
+    <>
+      <PageHead eyebrow="Payments" title="Invoices" sub="Every month of fee, per student, with its own status and reminders." />
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="okas-toolbar">
+          <div className="okas-search" style={{ flex: 1, minWidth: 180 }}>
+            <Text id="inv-q" ariaLabel="Search students" value={input} onChange={setInput} placeholder="Search name, nickname or phone" />
+          </div>
+          <Select id="inv-period" ariaLabel="Month" value={period} onChange={(v) => { setPeriod(v); setOffset(0); }}>
+            <option value="current">This month</option>
+            {(overview.data?.periods ?? []).slice(1).map((p) => <option key={p} value={p}>{monthLabel(p)}</option>)}
+            <option value="all">All time</option>
+          </Select>
+          <Select id="inv-batch" ariaLabel="Filter by batch" value={String(batchId ?? "")} onChange={(v) => { setBatchId(v ? Number(v) : null); setOffset(0); }}>
+            <option value="">All batches</option>
+            {(batches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}{b.status === "archived" ? " (archived)" : ""}</option>)}
+          </Select>
         </div>
-      )}
-    </div>
+
+        <div role="group" aria-label="Invoice status" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {STATUSES.map((s) => (
+            <button key={s.key} type="button" aria-pressed={status === s.key} className="okas-btn" data-size="sm"
+              data-variant={status === s.key ? "primary" : "ghost"}
+              onClick={() => { setStatus(s.key); setOffset(0); }}>{s.label}</button>
+          ))}
+        </div>
+
+        {isLoading && <Loading rows={4} />}
+        {isError && <ErrorNote onRetry={() => refetch()}>Could not load invoices.</ErrorNote>}
+
+        {data && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, opacity: isPlaceholderData ? 0.6 : 1 }}>
+            <SummaryStrip s={data.summary} />
+            {total === 0 ? (
+              <Empty title="No invoices here" action={<Link href="/coaching/payments" className="okas-btn">Create invoices now</Link>}>
+                {q || batchId || status !== "all" ? "No invoices match these filters." : "Invoices are created automatically each night, or you can create them now."}
+              </Empty>
+            ) : (
+              <>
+                <div className="okas-card" data-flush="true">
+                  {data.invoices.map((inv) => <Row key={inv.id} inv={inv} />)}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span className="okas-hint">{offset + 1}-{Math.min(offset + PAGE, total)} of {total}</span>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button className="okas-btn" data-size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</button>
+                    <button className="okas-btn" data-size="sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>Next</button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </>
   );
 }

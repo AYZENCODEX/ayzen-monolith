@@ -8,7 +8,8 @@ export function initSentry() {
     dsn: DSN,
     environment: process.env.NODE_ENV || "production",
     integrations: [nodeProfilingIntegration()],
-    sendDefaultPii: false,
+    // sendDefaultPii stays at the SDK default (false); the option is absent from
+    // this @sentry/node version's NodeOptions type.
     tracesSampleRate: 1.0,
     profileSessionSampleRate: 1.0,
     profileLifecycle: "trace",

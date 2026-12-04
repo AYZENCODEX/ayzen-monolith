@@ -33,7 +33,7 @@ export function Pill({ children, tone, dot }: { children: ReactNode; tone?: "goo
   );
 }
 
-export function Bar({ pct, tone }: { pct: number; tone?: "warn" | "danger" | "violet" }) {
+export function Bar({ pct, tone }: { pct: number; tone?: "accent" | "warn" | "danger" | "violet" }) {
   const v = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
   return (
     <span className="okas-bar" data-tone={tone} role="img" aria-label={`${Math.round(v)} percent`}>
@@ -62,7 +62,7 @@ export function Ring({ pct, tone, size, label }: { pct: number; tone?: "warn"; s
 
 export function Stat({
   label, value, hint, tone, right, href, icon,
-}: { label: string; value: ReactNode; hint?: ReactNode; tone?: "warn" | "danger" | "violet"; right?: ReactNode; href?: string; icon?: ReactNode }) {
+}: { label: string; value: ReactNode; hint?: ReactNode; tone?: "accent" | "warn" | "danger" | "violet"; right?: ReactNode; href?: string; icon?: ReactNode }) {
   const body = (
     <>
       <div className="okas-stat-label">
@@ -210,4 +210,9 @@ export function relativeDays(days: number): string {
   if (days <= 0) return "due today";
   if (days === 1) return "1 day late";
   return `${days} days late`;
+}
+
+/** A responsive row of Stat cards. */
+export function StatRow({ children, cols = 4 }: { children: ReactNode; cols?: 2 | 3 | 4 }) {
+  return <div className="okas-stats" data-cols={cols}>{children}</div>;
 }

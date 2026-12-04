@@ -29,6 +29,7 @@ router.post(`${CLERK_WEBHOOK_PREFIX}/:module`, async (req: Request, res: Respons
   const module = req.params.module;
   const cfg = isKnownModuleId(module) ? readClerkConfig(module) : null;
   if (!cfg) { res.status(404).json({ error: "Not found" }); return; }
+  if (!cfg.webhookSecret) { res.status(404).json({ error: "Not found" }); return; }
   const raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : "";
   const v = verifySvixSignature({
     secret: cfg.webhookSecret, body: raw,

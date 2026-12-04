@@ -3824,4 +3824,103 @@ CREATE UNIQUE INDEX IF NOT EXISTS coaching_topic_mastery_uq
 INSERT INTO service_table_ownership (service_key, table_name) VALUES
   ('coaching', 'coaching_tests'), ('coaching', 'coaching_test_results'), ('coaching', 'coaching_topic_mastery')
 ON CONFLICT (service_key, table_name) DO NOTHING;`,
+
+  // ── 141_coaching_billing ────────────────────────────────────────────────
+  // Phase 8: a workspace's current subscription + the monthly bills it
+  // produces. Nothing here touches existing rows — new tables only, safe to
+  // run against the live BETA 2 database.
+  `CREATE TABLE IF NOT EXISTS coaching_subscriptions (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+    plan_key TEXT NOT NULL REFERENCES coaching_plans(key),
+    status TEXT NOT NULL DEFAULT 'active',
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    students_billed INTEGER NOT NULL DEFAULT 0,
+    amount_bdt INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+  )`,
+  // one live subscription per workspace
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_subscriptions_live_uq
+    ON coaching_subscriptions(workspace_id) WHERE status = 'active'`,
+  `CREATE TABLE IF NOT EXISTS coaching_bills (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    student_count INTEGER NOT NULL DEFAULT 0,
+    base_bdt INTEGER NOT NULL DEFAULT 0,
+    extra_bdt INTEGER NOT NULL DEFAULT 0,
+    total_bdt INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'due',
+    due_on DATE,
+    paid_at TIMESTAMP,
+    note TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_bills_period_uq ON coaching_bills(workspace_id, period_start)`,
+  `CREATE INDEX IF NOT EXISTS coaching_bills_ws_idx ON coaching_bills(workspace_id, status)`,
+
+  // ── 141_coaching_audit_privacy ──────────────────────────────────────────
+  // Phase 9: who changed a student record (roadmap §5.4), guardian messaging
+  // opt-in history (§5.7) and the data export/delete queue.
+  `CREATE TABLE IF NOT EXISTS coaching_audit_log (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL,
+    actor_user_id INTEGER,
+    action TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    entity_id INTEGER,
+    meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ip TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_audit_ws_idx ON coaching_audit_log(workspace_id, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS coaching_audit_entity_idx ON coaching_audit_log(entity, entity_id)`,
+  `CREATE TABLE IF NOT EXISTS coaching_consents (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL,
+    guardian_id INTEGER NOT NULL REFERENCES coaching_guardians(id) ON DELETE CASCADE,
+    channel TEXT NOT NULL DEFAULT 'whatsapp',
+    status TEXT NOT NULL DEFAULT 'opted_out',
+    source TEXT,
+    note TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_consents_uq ON coaching_consents(guardian_id, channel)`,
+  `CREATE TABLE IF NOT EXISTS coaching_data_requests (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL,
+    student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL DEFAULT 'export',
+    status TEXT NOT NULL DEFAULT 'pending',
+    requested_by INTEGER,
+    note TEXT,
+    requested_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    completed_at TIMESTAMP
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_data_requests_ws_idx ON coaching_data_requests(workspace_id, status)`,
+  // Sidebar "Notes" (§5.2) — teacher notes pinned to a student or batch.
+  `CREATE TABLE IF NOT EXISTS coaching_notes (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL,
+    batch_id INTEGER,
+    student_id INTEGER,
+    body TEXT NOT NULL,
+    pinned TEXT NOT NULL DEFAULT 'no',
+    author_user_id INTEGER,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_notes_ws_idx ON coaching_notes(workspace_id, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS coaching_notes_student_idx ON coaching_notes(student_id)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES
+    ('coaching', 'coaching_notes'),
+    ('coaching', 'coaching_subscriptions'), ('coaching', 'coaching_bills'),
+    ('coaching', 'coaching_audit_log'), ('coaching', 'coaching_consents'),
+    ('coaching', 'coaching_data_requests')
+  ON CONFLICT (service_key, table_name) DO NOTHING;`,
 ];

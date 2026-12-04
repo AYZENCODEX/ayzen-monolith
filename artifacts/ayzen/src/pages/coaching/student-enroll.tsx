@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { can } from "@ayzen/coaching-core";
 import { useCoachingMe } from "@/components/coaching/coaching-shell";
 import { StudentForm } from "@/components/coaching/student-form";
+import { PageHead } from "@/components/coaching/okas/ui";
 import { useEnrollNewStudent, type EnrollStudentBody } from "@/lib/coaching-students-api";
 
 export default function StudentEnroll() {
@@ -29,9 +30,14 @@ export default function StudentEnroll() {
   }
 
   return (
-    <div className="space-y-3">
-      {saved && <p role="status" className="mx-auto max-w-2xl rounded-md bg-muted px-3 py-2 text-sm">{saved}</p>}
+    <>
+      <PageHead
+        eyebrow="Students"
+        title="New admission"
+        sub="Fill the student and guardian details, then pick the batch. Repeat admissions keep the batch selected."
+      />
+      {saved && <div className="okas-note" data-tone="good" role="status" style={{ marginBottom: 14 }}>{saved}</div>}
       <StudentForm key={formKey} mode="create" defaultBatchId={batchId} canSetFee={canSetFee} onSubmit={onSubmit} />
-    </div>
+    </>
   );
 }

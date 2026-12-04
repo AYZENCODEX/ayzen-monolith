@@ -1,5 +1,6 @@
 import type { Pace } from "@ayzen/coaching-core";
 import type { ProgressSummary } from "@/lib/coaching-syllabus-api";
+import { Pill } from "@/components/coaching/okas/ui";
 
 export function paceLabel(p: Pick<ProgressSummary, "pace" | "aheadClasses">): string {
   const n = Math.abs(p.aheadClasses);
@@ -13,28 +14,36 @@ export function paceLabel(p: Pick<ProgressSummary, "pace" | "aheadClasses">): st
   }
 }
 
-const PACE_CLS: Record<Pace, string> = {
-  ahead: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
-  on_track: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
-  behind: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  unscheduled: "bg-muted text-muted-foreground",
-  empty: "bg-muted text-muted-foreground",
+const PACE_TONE: Record<Pace, "good" | "warn" | "muted"> = {
+  ahead: "good", on_track: "good", behind: "warn", unscheduled: "muted", empty: "muted",
 };
 
 export function PaceBadge({ progress }: { progress: Pick<ProgressSummary, "pace" | "aheadClasses"> }) {
-  return <span className={`inline-block rounded-full px-2.5 py-1 text-xs ${PACE_CLS[progress.pace]}`}>{paceLabel(progress)}</span>;
+  return <Pill tone={PACE_TONE[progress.pace]}>{paceLabel(progress)}</Pill>;
 }
 
-/** Filled bar = taught so far. The thin line = where the plan says you should be by now. */
+/** Filled bar = taught so far. The thin tick = where the plan says you should be by now. */
 export function ProgressBar({ pct, expectedPct, label }: { pct: number; expectedPct?: number | null; label: string }) {
+  const v = Math.min(100, Math.max(0, pct));
+  const exp = expectedPct == null ? null : Math.min(100, Math.max(0, expectedPct));
   return (
-    <div className="relative h-2.5 w-full rounded-full bg-muted" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
-      {expectedPct != null && (
-        <div className="absolute -top-1 w-0.5 bg-foreground/70" style={{ left: `calc(${Math.min(100, Math.max(0, expectedPct))}% - 1px)`, height: "1.125rem" }}
-          title={`Planned by today: ${expectedPct}%`} />
+    <span
+      className="okas-track"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(v)}
+    >
+      <i style={{ width: `${v}%` }} />
+      {exp != null && (
+        <b
+          className="okas-track-tick"
+          style={{ left: `calc(${exp}% - 1px)` }}
+          title={`Planned by today: ${Math.round(exp)}%`}
+        />
       )}
-    </div>
+    </span>
   );
 }
 
