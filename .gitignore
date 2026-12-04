@@ -10,3 +10,7 @@ coverage/
 .env.local
 .DS_Store
 *.patch
+
+# typescript incremental build cache
+*.tsbuildinfo
+.tsbuildinfo
