@@ -100,6 +100,9 @@ const SyloAccount       = lazy(() => import("@/pages/sylo/account"));
 const SyloConnectors    = lazy(() => import("@/pages/sylo/connectors"));
 const CoachingPage = lazy(() => import("@/pages/coaching/page"));
 const SyloAccessList    = lazy(() => import("@/pages/sylo/access-list"));
+const SyloDevKeys = lazy(() => import("@/pages/sylo/dev-keys"));
+const SyloZynth = lazy(() => import("@/pages/sylo/zynth"));
+const SyloProfile = lazy(() => import("@/pages/sylo/profile"));
 const SyloConsoleBoard = lazy(() => import("@/pages/sylo/console-board"));
 const SyloEnrollmentNew = lazy(() => import("@/pages/sylo/enrollment-new"));
 const SyloAccessAccount = lazy(() => import("@/pages/sylo/access-account"));
@@ -369,6 +372,9 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/vault/wallet-hub/:subtab",   component: VaultWalletHub },
   // Phase 4 — Vault Sidebar Restructure (Enroll / Security / Backup / Shared)
   // Enrollment hub — Overview / Entity / Project / Linked
+  { path: "/vault/developer",                   component: SyloDevKeys },
+  { path: "/vault/zynth",                       component: SyloZynth },
+  { path: "/vault/profile",                     component: SyloProfile },
   { path: "/vault/console/:cat",                component: SyloConsoleBoard },
   { path: "/vault/enrollment/new",               component: SyloEnrollmentNew },
   { path: "/vault/enrollment/overview",          component: VaultEnrollmentOverview },

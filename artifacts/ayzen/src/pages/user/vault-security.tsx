@@ -109,16 +109,16 @@ export default function VaultSecurity() {
       description="Vault PIN, passkey, 2FA, entity-view PIN, auth policy & session"
       icon={ShieldCheck}
     >
-      <div className="sx" style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: 16 }}>
         <div className="gtabs" role="tablist">
           {SEC_TABS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={secTab === t.id} className={`gtab${secTab === t.id ? " on" : ""}`} onClick={() => setSecTab(t.id)}>{t.label}</button>
           ))}
         </div>
       </div>
-      {secTab === "credentials" ? <div className="sx"><CredentialsTab /></div>
-      : secTab === "backup" ? <div className="sx"><BackupTab /></div>
-      : secTab === "email" ? <div className="sx"><EmailTab /></div>
+      {secTab === "credentials" ? <CredentialsTab />
+      : secTab === "backup" ? <BackupTab />
+      : secTab === "email" ? <EmailTab />
       : loading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-6 h-6 text-primary animate-spin" />

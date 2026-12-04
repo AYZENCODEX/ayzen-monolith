@@ -26,6 +26,9 @@ export const apiKeysTable = pgTable(
     name: text("name").notNull(),
     keyPrefix: text("key_prefix").notNull(),
     keyHash: text("key_hash").notNull(),
+    // Which product surface created the key ('' = shared / created before per-module keys). Each module's
+    // developer page lists and creates only its own keys.
+    module: text("module").notNull().default(""),
     type: text("type").notNull().default("full"), // 'full' | 'scoped'
     scopes: jsonb("scopes").notNull().default([]),
     lastUsedAt: timestamp("last_used_at"),
