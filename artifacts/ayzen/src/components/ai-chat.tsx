@@ -20,7 +20,7 @@ interface Message {
   executingAction?: boolean;
 }
 
-interface ParsedAction {
+export interface ParsedAction {
   type: "create_vault" | "complete_task" | "get_password" | "add_roi" | "create_project";
   params: Record<string, string>;
   label: string;
@@ -30,7 +30,7 @@ interface ParsedAction {
   method: "GET" | "POST";
 }
 
-const MODELS = [
+export const MODELS = [
   { id: "llama-3.3-70b-versatile",                     name: "Llama 3.3 70B",    badge: "⚡ Recommended" },
   { id: "llama-3.1-8b-instant",                         name: "Llama 3.1 8B",     badge: "🚀 Ultra-Fast" },
   { id: "qwen-qwq-32b",                                 name: "Qwen QwQ 32B",     badge: "🧠 Reasoning" },
@@ -48,7 +48,7 @@ const QUICK_PROMPTS = [
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
-function parseActionBlock(content: string): ParsedAction | null {
+export function parseActionBlock(content: string): ParsedAction | null {
   const match = content.match(/ACTION:\s*(\w+)([\s\S]*?)(?:$)/m);
   if (!match) return null;
 
@@ -103,7 +103,7 @@ function parseActionBlock(content: string): ParsedAction | null {
   return { type: actionType, params, ...config };
 }
 
-function buildActionBody(action: ParsedAction): Record<string, unknown> {
+export function buildActionBody(action: ParsedAction): Record<string, unknown> {
   switch (action.type) {
     case "create_vault":
       return {
@@ -138,7 +138,7 @@ function buildActionBody(action: ParsedAction): Record<string, unknown> {
   }
 }
 
-function buildActionUrl(action: ParsedAction): string {
+export function buildActionUrl(action: ParsedAction): string {
   if (action.type === "get_password") {
     const p = new URLSearchParams();
     if (action.params.project) p.set("projectName", action.params.project);
@@ -149,7 +149,7 @@ function buildActionUrl(action: ParsedAction): string {
 }
 
 // Strip the ACTION block from display text
-function stripActionBlock(content: string): string {
+export function stripActionBlock(content: string): string {
   return content.replace(/ACTION:\s*\w+[\s\S]*$/m, "").trim();
 }
 

@@ -77,6 +77,18 @@ export function SyloShell({ children }: { children: ReactNode }) {
     try { localStorage.setItem("sylo.rail", next ? "collapsed" : "open"); } catch { /* storage blocked */ }
     return next;
   });
+  // Group head with children: never navigates. On the icon-only rail it first expands the rail so the
+  // hierarchy is actually visible, and keeps the group open instead of toggling it shut.
+  const onHead = (key: string) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (collapsed) {
+      setCollapsed(false);
+      try { localStorage.setItem("sylo.rail", "open"); } catch { /* storage blocked */ }
+      setOpenGroups((cur) => (cur.includes(key) ? cur : [...cur, key]));
+      return;
+    }
+    toggleGroup(key);
+  };
   useEffect(() => {
     if (!acct) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAcct(false); };
@@ -109,7 +121,7 @@ export function SyloShell({ children }: { children: ReactNode }) {
               <NavLink to={g.href} className={group?.key === g.key && !leaf && !g.kids ? "on" : ""} style={{ ["--c" as string]: COL[g.tone] }}
                 aria-expanded={g.kids ? isOpen(g.key) : undefined}
                 // A group head with children only opens/closes — it never navigates (icon-only rail still navigates).
-                onClick={g.kids && !collapsed ? (e) => { e.preventDefault(); toggleGroup(g.key); } : undefined}>
+                onClick={g.kids ? onHead(g.key) : undefined}>
                 <span className="d" /><b className="ini" aria-hidden>{g.label[0]}</b><span className="lb">{g.label}</span>
                 {g.kids ? <em className="chev" aria-hidden>{isOpen(g.key) ? "⌃" : "⌄"}</em> : g.key === "zynth" ? <em>AI</em> : null}
               </NavLink>

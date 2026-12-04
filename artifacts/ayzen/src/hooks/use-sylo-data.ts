@@ -72,6 +72,9 @@ export interface VaultActivityRow {
   createdAt: string;
   entitySerial: string | null;
   entityId: number | null;
+  device?: string | null;
+  location?: string | null;
+  ip?: string | null;
 }
 
 export interface VaultActivityPage { entries: VaultActivityRow[]; total: number; page: number; limit: number }
