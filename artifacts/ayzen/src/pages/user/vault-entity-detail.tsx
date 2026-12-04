@@ -388,13 +388,13 @@ function AccountsGrid({ entry, others, view, onPick }: { entry: EntryAny; others
   return (
     <div className="space-y-3">
       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/50 px-1">{view === "info" ? "Choose what to view" : "Accounts on this entity"}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((c) => {
           const Icon = c.icon; const has = !!c.sub;
           return (
             <button key={c.acct} onClick={() => onPick(c.acct)}
-              className={cn("group relative flex items-center gap-3.5 rounded-2xl border bg-card px-4 py-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_8px_24px_-12px_var(--primary)]", c.banned ? "border-red-400/40" : "border-card-border")}>
-              <span className={cn("flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border", c.tint)}><Icon className="h-5 w-5" /></span>
+              className={cn("group relative flex items-center gap-3.5 rounded-xl border bg-card px-3 py-2.5 text-left transition-colors hover:border-primary/40", c.banned ? "border-red-400/40" : "border-card-border")}>
+              <span className={cn("flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border", c.tint)}><Icon className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1">
                 <b className="block font-mono text-sm tracking-tight">{c.label}</b>
                 <span className={cn("block truncate font-mono text-[11px]", has ? "text-foreground/70" : "text-muted-foreground/45 italic")}>{c.sub || "Not added"}</span>
@@ -776,7 +776,7 @@ function VaultEntityDetailContent({ view }: { view?: EntityView }) {
         ]}
       />
 
-      {(view === "dashboard" || (view === "info" && !acctTab)) && <EntityRoi entityId={entry.id} targets={valueTargets} />}
+      {(view === "dashboard" || (view === "info" && !acctTab)) && <EntityRoi part={view === "dashboard" ? "dashboard" : "info"} entityId={entry.id} targets={valueTargets} />}
       {view && view !== "dashboard" && !acctTab && (
         <AccountsGrid entry={entry} others={others} view={view} onPick={(a) => navigate(`/vault/entity/${entry.id}/${view}/${a}`)} />
       )}

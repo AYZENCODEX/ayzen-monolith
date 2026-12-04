@@ -40,6 +40,7 @@ export default function SyloGameDetail() {
       title={e.username || `Entry #${e.id}`} sub={[e.rank, e.level && `Lv ${e.level}`].filter(Boolean).join(" · ") || undefined}
       manageHref={back} manageLabel="All games" editHref={`/vault/account/game/${e.id}/edit`}
       kpis={[["Rank", e.rank ?? "—"], ["Level", e.level ?? "—"], ["Account age", e.account_age ?? "—"], ["Added", day(e.created_at) ?? "—"]]}
+      viewBase={`/vault/game/${e.id}`}
       dashboard={<GameDashboard e={e} />}
       receipt={{ api: gameReceiptApi, id: e.id, label: e.username || e.category, title: "Share Game Receipt" }}
       sections={[

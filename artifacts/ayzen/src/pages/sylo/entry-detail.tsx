@@ -107,12 +107,17 @@ export function EntryDetail(props: {
   onDelete: () => void; deleting: boolean; deleteError?: string | null; tone?: string;
   /** Three-tab mode (Dashboard / Credentials / Info): `dashboard` is the Dashboard tab body. */
   dashboard?: ReactNode;
+  /** Deep-linkable tabs: pages live at `${viewBase}/dashboard|credentials|info`. */
+  viewBase?: string;
   /** Adds a Receipt button + share dialog. */
   receipt?: { api: { create: (id: number) => Promise<ReceiptLink>; revoke: (id: number) => Promise<unknown>; getPublic: (t: string) => Promise<unknown>; publicPdfUrl: (t: string) => string }; id: number; label: string; title: string };
 }) {
   const three = props.dashboard !== undefined;
   const [confirm, setConfirm] = useState(false);
-  const [tab, setTab] = useState(three ? "Dashboard" : "Quick");
+  const [path] = useLocation();
+  const urlTab = props.viewBase ? ({ dashboard: "Dashboard", credentials: "Credentials", info: "Info" } as Record<string, string>)[path.split("/").pop() ?? ""] : undefined;
+  const [tabState, setTab] = useState(three ? "Dashboard" : "Quick");
+  const tab = urlTab ?? tabState;
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [, go] = useLocation();
   const sections = props.sections.map((s) => ({ ...s, rows: s.rows.filter(has) })).filter((s) => s.rows.length);
@@ -150,7 +155,7 @@ export function EntryDetail(props: {
 
       <div className="gtabs" role="tablist" aria-label="Record sections">
         {tabs.map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={cur === t} className={`gtab ${cur === t ? "on" : ""}`} onClick={() => setTab(t)}>{t === "Manage" && props.extraLabel ? props.extraLabel : t}</button>
+          <button key={t} type="button" role="tab" aria-selected={cur === t} className={`gtab ${cur === t ? "on" : ""}`} onClick={() => { setTab(t); if (props.viewBase && three) go(`${props.viewBase}/${t.toLowerCase()}`); }}>{t === "Manage" && props.extraLabel ? props.extraLabel : t}</button>
         ))}
       </div>
 
@@ -167,14 +172,14 @@ export function EntryDetail(props: {
               </div>
             </section>
           )}
-          {credSections.map((s) => <Card key={s.title} title={s.title} note={s.note} flush>{s.rows.map((r) => <RowView key={r.label} r={r} />)}</Card>)}
+          <div className="dgrid">{credSections.map((s) => <Card key={s.title} title={s.title} note={s.note} flush>{s.rows.map((r) => <RowView key={r.label} r={r} />)}</Card>)}</div>
           {credSections.length === 0 && <Card title="Credentials"><span style={{ color: "var(--mu)" }}>No credentials saved yet. Use Edit to add them.</span></Card>}
         </>
       )}
 
       {three && cur === "Info" && (
         <>
-          {infoSections.map((s) => <Card key={s.title} title={s.title} note={s.note} flush>{s.rows.map((r) => <RowView key={r.label} r={r} />)}</Card>)}
+          <div className="dgrid">{infoSections.map((s) => <Card key={s.title} title={s.title} note={s.note} flush>{s.rows.map((r) => <RowView key={r.label} r={r} />)}</Card>)}</div>
           {props.extra}
           {dangerCard}
         </>

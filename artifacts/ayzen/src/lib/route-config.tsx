@@ -118,6 +118,8 @@ const LocalViewDashboard   = lazy(() => import("@/pages/sylo/local-view-dashboar
 const LocalViewCredentials = lazy(() => import("@/pages/sylo/local-view-credentials"));
 const LocalViewInfo        = lazy(() => import("@/pages/sylo/local-view-info"));
 const SyloGameDetail     = lazy(() => import("@/pages/sylo/game-detail"));
+const KycHub             = lazy(() => import("@/pages/sylo/kyc-hub"));
+const GameHub            = lazy(() => import("@/pages/sylo/game-hub"));
 const SyloCredit        = lazy(() => import("@/pages/sylo/credit"));
 const SyloCreditOrders  = lazy(() => import("@/pages/sylo/credit-orders"));
 const SyloCreditOrder   = lazy(() => import("@/pages/sylo/credit-order-detail"));
@@ -425,6 +427,12 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/vault/local/:id/info/:acct",        component: LocalViewInfo },
   { path: "/vault/local/:id/manage", component: VaultLocalDetail },
   { path: "/vault/local/:id",    component: SyloLocalDetail },
+  { path: "/vault/game/dashboard",   component: GameHub },
+  { path: "/vault/game/credentials", component: GameHub },
+  { path: "/vault/game/info",        component: GameHub },
+  { path: "/vault/game/:id/dashboard",   component: SyloGameDetail },
+  { path: "/vault/game/:id/credentials", component: SyloGameDetail },
+  { path: "/vault/game/:id/info",        component: SyloGameDetail },
   { path: "/vault/game/:id",     component: SyloGameDetail },
   { path: "/vault/kyc/data/new",      component: SyloKycDataNew },
   { path: "/vault/kyc/data/overview", component: VaultKycDataOverview },
@@ -432,6 +440,12 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/vault/kyc/data/unused",   component: VaultKycDataUnused },
   { path: "/vault/kyc/data/:id",      component: VaultKycDataDetail },
   { path: "/vault/kyc/enrolled",      component: VaultKycEnrolled },
+  { path: "/vault/kyc/dashboard",   component: KycHub },
+  { path: "/vault/kyc/credentials", component: KycHub },
+  { path: "/vault/kyc/info",        component: KycHub },
+  { path: "/vault/kyc/:id/dashboard",   component: SyloKycDetail },
+  { path: "/vault/kyc/:id/credentials", component: SyloKycDetail },
+  { path: "/vault/kyc/:id/info",        component: SyloKycDetail },
   { path: "/vault/kyc/:id/manage", component: VaultKycDetail },
   { path: "/vault/kyc/:id",      component: SyloKycDetail },
   { path: "/vault/2fa/:category/:id", component: VaultTwoFaEntity },

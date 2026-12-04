@@ -40,14 +40,24 @@ export const NAV: NavGroup[] = [
           { key: "local-credentials", label: "Credentials", href: "/vault/local/credentials", tone: "patina", match: ["/vault/local/credentials"] },
           { key: "local-info", label: "Info", href: "/vault/local/info", tone: "patina", match: ["/vault/local/info"] },
         ] },
-      { key: "game", label: "Game accounts", href: accountPath("game", "management"), tone: "slate", match: ["/vault/account/game", "/vault/game"] },
+      { key: "game", label: "Game accounts", href: accountPath("game", "management"), tone: "slate", match: ["/vault/account/game", "/vault/game"],
+        kids: [
+          { key: "game-dashboard", label: "Dashboard", href: "/vault/game/dashboard", tone: "slate", match: ["/vault/game/dashboard"] },
+          { key: "game-credentials", label: "Credentials", href: "/vault/game/credentials", tone: "slate", match: ["/vault/game/credentials"] },
+          { key: "game-info", label: "Info", href: "/vault/game/info", tone: "slate", match: ["/vault/game/info"] },
+        ] },
       { key: "enrollment", label: "Enrollment", href: "/vault/enrollment/overview", tone: "slate", match: ["/vault/enrollment", "/vault/projects"] },
     ],
   },
   {
     key: "kyc", label: "KYC", tone: "copper", href: accountPath("kyc", "management"), match: [],
     kids: [
-      { key: "kyc-entries", label: "KYC entries", href: accountPath("kyc", "management"), tone: "copper", match: ["/vault/account/kyc", "/vault/kyc/enrolled", "/vault/kyc/"] },
+      { key: "kyc-entries", label: "KYC entries", href: accountPath("kyc", "management"), tone: "copper", match: ["/vault/account/kyc", "/vault/kyc/enrolled", "/vault/kyc/"],
+        kids: [
+          { key: "kyc-dashboard", label: "Dashboard", href: "/vault/kyc/dashboard", tone: "copper", match: ["/vault/kyc/dashboard"] },
+          { key: "kyc-credentials", label: "Credentials", href: "/vault/kyc/credentials", tone: "copper", match: ["/vault/kyc/credentials"] },
+          { key: "kyc-info", label: "Info", href: "/vault/kyc/info", tone: "copper", match: ["/vault/kyc/info"] },
+        ] },
       { key: "kyc-data", label: "Data entity", href: "/vault/kyc/data/overview", tone: "copper", match: ["/vault/kyc/data"] },
     ],
   },
@@ -113,7 +123,7 @@ const hit = (path: string, prefix: string) =>
 const flatLeaves = (ks: NavLeaf[] | undefined): NavLeaf[] => (ks ?? []).flatMap((k) => [k, ...flatLeaves(k.kids)]);
 
 /** /vault/entity/7/credentials lights the Entity → Credentials item, like /vault/entity/credentials. */
-const ENTITY_VIEW = /^\/vault\/(entity|local)\/\d+\/(dashboard|credentials|info)(\/|$)/;
+const ENTITY_VIEW = /^\/vault\/(entity|local|kyc|game)\/\d+\/(dashboard|credentials|info)(\/|$)/;
 
 /** Longest matching prefix wins, so /vault/settings/connectors beats /vault/settings. */
 export function activeLeaf(rawPath: string): { group: NavGroup | null; leaf: NavLeaf | null } {
