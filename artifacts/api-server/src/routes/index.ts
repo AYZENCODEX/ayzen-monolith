@@ -359,9 +359,9 @@ router.use(coachingPaymentsRouter);
 router.use(coachingBillingRouter);
 router.use(coachingNotesRouter);
 router.use(coachingPrivacyRouter);
-router.use(coachingGatewayRouter);
-router.use(coachingMessagesRouter);
-router.use(coachingTestsRouter);
-router.use(coachingConsoleRouter);
+router.use("/coaching", coachingGatewayRouter);
+router.use("/coaching", coachingMessagesRouter);
+router.use("/coaching", coachingTestsRouter);
+router.use("/coaching", coachingConsoleRouter);
 
 export default router;
