@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useLocation } from "wouter";
+import { Redirect, useLocation } from "wouter";
 import { NAV, can, type NavItem } from "@ayzen/coaching-core";
 import { CoachingShell, useCoachingMe } from "@/components/coaching/coaching-shell";
 import BatchDashboard from "./batches";
@@ -22,6 +22,8 @@ import TestEntry from "./test-entry";
 import ProgressReport from "./progress-report";
 import ConsoleDashboard from "./console";
 import MessageLog from "./message-log";
+import Guardians from "./guardians";
+import CoachingSettings from "./settings";
 
 function flatten(items: readonly NavItem[]): NavItem[] {
   return items.flatMap((i) => (i.children ? flatten(i.children) : [i]));
@@ -41,6 +43,13 @@ function RequirePermission({ permission, children }: { permission: string; child
 /** One page for every /coaching/* path. Phases 1A-4A wire batches, students, syllabus, attendance, the presence report and payments (batch collection, due list, verify, invoices); the rest stay placeholders. */
 export default function CoachingPage() {
   const [location] = useLocation();
+  const meNow = useCoachingMe().data;
+  // /coaching is the module home (registry homePath) — send people to the first page their role can open.
+  if (location === "/coaching" || location === "/coaching/") {
+    if (!meNow || !("role" in meNow)) return <CoachingShell title="OKAS">{null}</CoachingShell>;
+    const first = flatten(NAV).find((i) => i.path && can(meNow.role, i.permission));
+    return <Redirect to={first?.path ?? "/coaching/console"} />;
+  }
   const batchEdit = /^\/coaching\/batches\/edit\/(\d+)$/.exec(location);
   const studentView = /^\/coaching\/students\/view\/(\d+)$/.exec(location);
   const studentEdit = /^\/coaching\/students\/edit\/(\d+)$/.exec(location);
@@ -62,6 +71,8 @@ export default function CoachingPage() {
   else if (location === "/coaching/students/tests") body = <RequirePermission permission="tests.enter"><TestEntry /></RequirePermission>;
   else if (location === "/coaching/students/progress") body = <RequirePermission permission="students.view"><ProgressReport /></RequirePermission>;
   else if (location === "/coaching/console") body = <RequirePermission permission="console.view"><ConsoleDashboard /></RequirePermission>;
+  else if (location === "/coaching/guardians") body = <RequirePermission permission="guardian.view"><Guardians /></RequirePermission>;
+  else if (location === "/coaching/settings") body = <RequirePermission permission="settings.manage"><CoachingSettings /></RequirePermission>;
   else if (location === "/coaching/messages") body = <RequirePermission permission="guardian.view"><MessageLog /></RequirePermission>;
   else if (sheet) body = <RequirePermission permission="presence.view"><AttendanceSheet id={Number(sheet[1])} /></RequirePermission>;
   else if (syllabus) body = <RequirePermission permission="batches.view"><BatchSyllabus id={Number(syllabus[1])} /></RequirePermission>;

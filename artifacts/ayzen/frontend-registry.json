@@ -12,11 +12,11 @@
     "reports/lineage/lineage.json (Phase 04 -- backend endpoint resolution)"
   ],
   "completeness": {
-    "totalRoutes": 264,
-    "resolvedToPage": 264,
-    "totalPageFiles": 259,
-    "deadPages": 37,
-    "routesWithNoApiCalls": 199,
+    "totalRoutes": 265,
+    "resolvedToPage": 265,
+    "totalPageFiles": 261,
+    "deadPages": 39,
+    "routesWithNoApiCalls": 200,
     "routesWithOrphanCalls": 0,
     "routesOk": 65
   },
@@ -990,6 +990,12 @@
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/coaching",
+      "pageFile": "pages/coaching/page.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
       "path": "/coaching/console",
       "pageFile": "pages/coaching/page.tsx"
     },
@@ -1263,6 +1269,11 @@
     {
       "severity": "warning",
       "code": "DEAD_PAGE",
+      "pageFile": "pages/coaching/guardians.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
       "pageFile": "pages/coaching/invoices.tsx"
     },
     {
@@ -1289,6 +1300,11 @@
       "severity": "warning",
       "code": "DEAD_PAGE",
       "pageFile": "pages/coaching/progress-report.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
+      "pageFile": "pages/coaching/settings.tsx"
     },
     {
       "severity": "warning",
@@ -6925,6 +6941,19 @@
       }
     },
     {
+      "path": "/coaching",
+      "component": "CoachingPage",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/coaching/page.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
       "path": "/coaching/console",
       "component": "CoachingPage",
       "adminOnly": false,
@@ -7566,12 +7595,14 @@
     "pages/coaching/batches.tsx",
     "pages/coaching/console.tsx",
     "pages/coaching/due-list.tsx",
+    "pages/coaching/guardians.tsx",
     "pages/coaching/invoices.tsx",
     "pages/coaching/message-log.tsx",
     "pages/coaching/payments-batch.tsx",
     "pages/coaching/presence-report.tsx",
     "pages/coaching/presence-today.tsx",
     "pages/coaching/progress-report.tsx",
+    "pages/coaching/settings.tsx",
     "pages/coaching/student-detail.tsx",
     "pages/coaching/student-edit.tsx",
     "pages/coaching/student-enroll.tsx",
