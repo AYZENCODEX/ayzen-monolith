@@ -196,6 +196,11 @@ export function AppLayout({ children }: AppLayoutProps) {
   if (location === "/vault" || location.startsWith("/vault/")) {
     return <SyloShell>{children}</SyloShell>;
   }
+  // OKAS (coaching) ships its own shell: top bar, bottom tabs and a single right-hand drawer.
+  // Skip the global left sidebar / mobile top bar so there is only one menu.
+  if (location === "/coaching" || location.startsWith("/coaching/")) {
+    return <>{children}</>;
+  }
 
   return (
     <div className="flex h-screen bg-background overflow-hidden selection:bg-primary/30">
