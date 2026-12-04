@@ -23,7 +23,7 @@ export function KycDashboard({ k }: { k: KycEntry }) {
   const rows = bals.map((b) => ({ label: `${b.asset}${b.amount ? ` · ${b.amount}` : ""}`, a: Number(b.usd) || 0 })).sort((x, y) => y.a - x.a);
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="tgrid">
         <SqTile label="Country" value={k.location || "—"} hint="account country" />
         <SqTile label="Exchange" value={k.platform || k.category || "—"} hint={k.category} />
         <SqTile label="Balance" value={usd(balTotal)} hint={`${bals.length} asset${bals.length === 1 ? "" : "s"}`} tone="var(--ok)" />
@@ -53,7 +53,7 @@ export function GameDashboard({ e }: { e: GameEntry }) {
   ];
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="tgrid">
         {cells.map(([l, v]) => <SqTile key={l} label={l} value={v || "—"} tone={l === "Inventory value" && v ? "var(--ok)" : undefined} />)}
       </div>
       <Panel title="What this account has">

@@ -12,11 +12,11 @@
     "reports/lineage/lineage.json (Phase 04 -- backend endpoint resolution)"
   ],
   "completeness": {
-    "totalRoutes": 269,
-    "resolvedToPage": 269,
-    "totalPageFiles": 267,
-    "deadPages": 43,
-    "routesWithNoApiCalls": 204,
+    "totalRoutes": 281,
+    "resolvedToPage": 281,
+    "totalPageFiles": 273,
+    "deadPages": 47,
+    "routesWithNoApiCalls": 216,
     "routesWithOrphanCalls": 0,
     "routesOk": 65
   },
@@ -618,6 +618,42 @@
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/game/dashboard",
+      "pageFile": "pages/sylo/game-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/game/credentials",
+      "pageFile": "pages/sylo/game-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/game/info",
+      "pageFile": "pages/sylo/game-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/game/:id/dashboard",
+      "pageFile": "pages/sylo/game-detail.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/game/:id/credentials",
+      "pageFile": "pages/sylo/game-detail.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/game/:id/info",
+      "pageFile": "pages/sylo/game-detail.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/game/:id",
       "pageFile": "pages/sylo/game-detail.tsx"
     },
@@ -656,6 +692,42 @@
       "code": "MOCK_OR_STATIC_PAGE",
       "path": "/vault/kyc/enrolled",
       "pageFile": "pages/user/vault-kyc-enrolled.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/kyc/dashboard",
+      "pageFile": "pages/sylo/kyc-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/kyc/credentials",
+      "pageFile": "pages/sylo/kyc-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/kyc/info",
+      "pageFile": "pages/sylo/kyc-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/kyc/:id/dashboard",
+      "pageFile": "pages/sylo/kyc-detail.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/kyc/:id/credentials",
+      "pageFile": "pages/sylo/kyc-detail.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/vault/kyc/:id/info",
+      "pageFile": "pages/sylo/kyc-detail.tsx"
     },
     {
       "severity": "warning",
@@ -1318,6 +1390,11 @@
     {
       "severity": "warning",
       "code": "DEAD_PAGE",
+      "pageFile": "pages/coaching/notes.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
       "pageFile": "pages/coaching/payments-batch.tsx"
     },
     {
@@ -1329,6 +1406,11 @@
       "severity": "warning",
       "code": "DEAD_PAGE",
       "pageFile": "pages/coaching/presence-today.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
+      "pageFile": "pages/coaching/privacy.tsx"
     },
     {
       "severity": "warning",
@@ -1359,6 +1441,11 @@
       "severity": "warning",
       "code": "DEAD_PAGE",
       "pageFile": "pages/coaching/students.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
+      "pageFile": "pages/coaching/subscription.tsx"
     },
     {
       "severity": "warning",
@@ -1404,6 +1491,11 @@
       "severity": "warning",
       "code": "DEAD_PAGE",
       "pageFile": "pages/sylo/entry-detail.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
+      "pageFile": "pages/sylo/entry-hub.tsx"
     },
     {
       "severity": "warning",
@@ -5103,6 +5195,84 @@
       }
     },
     {
+      "path": "/vault/game/dashboard",
+      "component": "GameHub",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/game-hub.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/game/credentials",
+      "component": "GameHub",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/game-hub.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/game/info",
+      "component": "GameHub",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/game-hub.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/game/:id/dashboard",
+      "component": "SyloGameDetail",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/game-detail.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/game/:id/credentials",
+      "component": "SyloGameDetail",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/game-detail.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/game/:id/info",
+      "component": "SyloGameDetail",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/game-detail.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
       "path": "/vault/game/:id",
       "component": "SyloGameDetail",
       "adminOnly": false,
@@ -5187,6 +5357,84 @@
       "allowedRoles": [],
       "source": "USER_ROUTES",
       "pageFile": "pages/user/vault-kyc-enrolled.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/kyc/dashboard",
+      "component": "KycHub",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/kyc-hub.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/kyc/credentials",
+      "component": "KycHub",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/kyc-hub.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/kyc/info",
+      "component": "KycHub",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/kyc-hub.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/kyc/:id/dashboard",
+      "component": "SyloKycDetail",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/kyc-detail.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/kyc/:id/credentials",
+      "component": "SyloKycDetail",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/kyc-detail.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/vault/kyc/:id/info",
+      "component": "SyloKycDetail",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/sylo/kyc-detail.tsx",
       "resolution": {
         "status": "resolved",
         "apiCalls": [],
@@ -7696,15 +7944,18 @@
     "pages/coaching/invoices.tsx",
     "pages/coaching/message-log.tsx",
     "pages/coaching/mobile-attendance.tsx",
+    "pages/coaching/notes.tsx",
     "pages/coaching/payments-batch.tsx",
     "pages/coaching/presence-report.tsx",
     "pages/coaching/presence-today.tsx",
+    "pages/coaching/privacy.tsx",
     "pages/coaching/progress-report.tsx",
     "pages/coaching/settings.tsx",
     "pages/coaching/student-detail.tsx",
     "pages/coaching/student-edit.tsx",
     "pages/coaching/student-enroll.tsx",
     "pages/coaching/students.tsx",
+    "pages/coaching/subscription.tsx",
     "pages/coaching/test-entry.tsx",
     "pages/coaching/verify-requests.tsx",
     "pages/modules/landing.tsx",
@@ -7714,6 +7965,7 @@
     "pages/sylo/entity-hub.tsx",
     "pages/sylo/entry-dashboards.tsx",
     "pages/sylo/entry-detail.tsx",
+    "pages/sylo/entry-hub.tsx",
     "pages/sylo/local-hub.tsx",
     "pages/sylo/manage-list.tsx",
     "pages/sylo-admin/portal.tsx",

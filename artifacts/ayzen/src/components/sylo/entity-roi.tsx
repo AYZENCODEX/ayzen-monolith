@@ -13,7 +13,8 @@ const usd = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString(und
 
 const Tile = SqTile;
 
-export function EntityRoi({ entityId, targets }: { entityId: number; targets: RoiTarget[] }) {
+/** part="dashboard": ROI, worth progress, trend and platform bars · part="info": progress heatmap. */
+export function EntityRoi({ entityId, targets, part = "dashboard" }: { entityId: number; targets: RoiTarget[]; part?: "dashboard" | "info" }) {
   const heat = useHeatmap(entityId);
   const series = useQuery({ queryKey: ["console-series", "value"], queryFn: () => customFetch<any[]>("/api/console/series?metric=value") });
   const total = targets.find((t) => t.value === "entity");
@@ -21,6 +22,14 @@ export function EntityRoi({ entityId, targets }: { entityId: number; targets: Ro
   const buy = total?.currentBuyValue ?? 0;
   const net = worth - buy;
   const roi = buy > 0 ? (net / buy) * 100 : null;
+  if (part === "info") {
+    return (
+      <div className="card" style={{ padding: 16 }}>
+        <div className="mono" style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--di)", marginBottom: 10 }}>Progress heatmap</div>
+        <Heatmap days={heat.data ?? []} />
+      </div>
+    );
+  }
   const tone = net >= 0 ? "var(--ok)" : "var(--bad)";
 
   const mine = (series.data ?? []).filter((r) => r.sourceType === "vault" && Number(r.sourceId) === entityId);
@@ -33,7 +42,7 @@ export function EntityRoi({ entityId, targets }: { entityId: number; targets: Ro
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="tgrid">
         <Tile label="ROI" value={roi === null ? "—" : `${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%`} tone={roi === null ? undefined : tone} hint="worth vs buy cost" />
         <Tile label="Worth" value={usd(worth)} />
         <Tile label="Buy cost" value={usd(buy)} />
@@ -55,10 +64,6 @@ export function EntityRoi({ entityId, targets }: { entityId: number; targets: Ro
             <BarList rows={bars} />
           </div>
         </div>
-      </div>
-      <div className="card" style={{ padding: 16 }}>
-        <div className="mono" style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--di)", marginBottom: 10 }}>Progress heatmap</div>
-        <Heatmap days={heat.data ?? []} />
       </div>
     </div>
   );

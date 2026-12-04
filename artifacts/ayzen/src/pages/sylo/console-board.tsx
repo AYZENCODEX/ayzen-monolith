@@ -100,7 +100,7 @@ export function ConsoleBoard({ cat }: { cat: BoardCat }) {
   const now = trend.length ? trend[trend.length - 1].value : null;
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="tgrid">
         <Tile label="Account worth" value={usd(m.worth)} hint={`${m.total} accounts · cost ${usd(m.buy)}`} />
         <Tile label="ROI" value={pct(m.roi)} hint={`${usd(m.worth - m.buy)} net`} tone={m.roi === null ? undefined : m.roi >= 0 ? "var(--ok)" : "var(--bad)"} />
         <Tile label="Sold" value={`${m.sold}`} hint={`${m.sellable} can still be sold`} />

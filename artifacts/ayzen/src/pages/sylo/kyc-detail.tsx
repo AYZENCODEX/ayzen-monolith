@@ -47,6 +47,7 @@ export default function SyloKycDetail() {
         ["Followers", k.followers ?? "—"],
         ["Last login", day(k.last_login_at) ?? "—"],
       ]}
+      viewBase={`/vault/kyc/${k.id}`}
       dashboard={<KycDashboard k={k} />}
       receipt={{ api: kycReceiptApi, id: k.id, label: k.platform || k.category, title: "Share KYC Receipt" }}
       sections={[
