@@ -94,6 +94,7 @@ import syloAdminRouter from "./sylo-admin";
 import adminCreditConsoleRouter from "./admin-credit-console";
 import telemetryStreamRouter from "./telemetry-stream";
 import localAccountsRouter from "./local-accounts";
+import entryReceiptsRouter from "./entry-receipts";
 import kycRouter from "./kyc";
 import kycDataEntitiesRouter from "./kyc-data-entities";
 import gameEntriesRouter from "./game-entries";
@@ -223,6 +224,7 @@ router.use(syloSubscriptionRouter);
 router.use(syloAdminRouter);
 router.use(adminCreditConsoleRouter);
 router.use(telemetryStreamRouter);
+router.use(entryReceiptsRouter); // before kyc/game routers: "/receipt/:token" must not be read as "/:id/…"
 router.use(localAccountsRouter);
 router.use(kycRouter);
 router.use(kycDataEntitiesRouter);

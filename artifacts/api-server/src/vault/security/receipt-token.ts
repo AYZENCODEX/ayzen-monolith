@@ -7,7 +7,7 @@ import { getAppUrl } from "../../lib/app-url";
  * `${APP_URL}/receipt/<kind>/<token>` builder; only the path segment differed. Same possession-is-auth model as
  * finance_ledger_entries.receipt_token.
  */
-export type VaultReceiptKind = "entity" | "local" | "vault-category";
+export type VaultReceiptKind = "entity" | "local" | "vault-category" | "kyc" | "game";
 
 export function generateVaultReceiptToken(): string {
   return crypto.randomBytes(20).toString("base64url");

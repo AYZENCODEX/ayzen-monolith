@@ -350,3 +350,11 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
 .sx .codecard{border:1px solid var(--line2);border-radius:10px;padding:12px 14px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
 .sx .codecard .dl{color:var(--di);font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase}
 @media(max-width:600px){.sx .codes{grid-template-columns:1fr}}
+
+/* Square stat cards — dashboard / console tiles */
+.sx .kpi.solo,.sx .card.sqt{aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:14px;min-width:0;overflow:hidden}
+.sx .kpi.solo::before{display:none}
+.sx .kpi.solo strong{font-size:clamp(22px,3.4vw,34px);overflow-wrap:anywhere}
+.sx .sqt-l{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--di)}
+.sx .sqt-v{font:600 clamp(20px,3vw,30px)/1.1 var(--head);margin:10px 0 6px;overflow-wrap:anywhere;max-width:100%}
+.sx .sqt-h{font-size:11px;color:var(--mu);max-width:100%;overflow-wrap:anywhere}

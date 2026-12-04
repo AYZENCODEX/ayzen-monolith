@@ -776,7 +776,7 @@ function VaultEntityDetailContent({ view }: { view?: EntityView }) {
         ]}
       />
 
-      {view === "info" && !acctTab && <EntityRoi entityId={entry.id} targets={valueTargets} />}
+      {(view === "dashboard" || (view === "info" && !acctTab)) && <EntityRoi entityId={entry.id} targets={valueTargets} />}
       {view && view !== "dashboard" && !acctTab && (
         <AccountsGrid entry={entry} others={others} view={view} onPick={(a) => navigate(`/vault/entity/${entry.id}/${view}/${a}`)} />
       )}

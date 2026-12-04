@@ -12,11 +12,11 @@
     "reports/lineage/lineage.json (Phase 04 -- backend endpoint resolution)"
   ],
   "completeness": {
-    "totalRoutes": 265,
-    "resolvedToPage": 265,
-    "totalPageFiles": 261,
-    "deadPages": 39,
-    "routesWithNoApiCalls": 200,
+    "totalRoutes": 269,
+    "resolvedToPage": 269,
+    "totalPageFiles": 267,
+    "deadPages": 43,
+    "routesWithNoApiCalls": 204,
     "routesWithOrphanCalls": 0,
     "routesOk": 65
   },
@@ -1080,6 +1080,18 @@
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/coaching/calendar",
+      "pageFile": "pages/coaching/page.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/coaching/m/attendance",
+      "pageFile": "pages/coaching/page.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
       "path": "/coaching/presence",
       "pageFile": "pages/coaching/page.tsx"
     },
@@ -1200,6 +1212,18 @@
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/receipt/kyc/:token",
+      "pageFile": "pages/receipt/kyc.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
+      "path": "/receipt/game/:token",
+      "pageFile": "pages/receipt/game.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "MOCK_OR_STATIC_PAGE",
       "path": "/receipt/entity/:token",
       "pageFile": "pages/receipt/entity.tsx"
     },
@@ -1259,6 +1283,11 @@
     {
       "severity": "warning",
       "code": "DEAD_PAGE",
+      "pageFile": "pages/coaching/calendar.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
       "pageFile": "pages/coaching/console.tsx"
     },
     {
@@ -1280,6 +1309,11 @@
       "severity": "warning",
       "code": "DEAD_PAGE",
       "pageFile": "pages/coaching/message-log.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
+      "pageFile": "pages/coaching/mobile-attendance.tsx"
     },
     {
       "severity": "warning",
@@ -1349,12 +1383,22 @@
     {
       "severity": "warning",
       "code": "DEAD_PAGE",
+      "pageFile": "pages/receipt/entry.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
       "pageFile": "pages/sylo/credit-ui.tsx"
     },
     {
       "severity": "warning",
       "code": "DEAD_PAGE",
       "pageFile": "pages/sylo/entity-hub.tsx"
+    },
+    {
+      "severity": "warning",
+      "code": "DEAD_PAGE",
+      "pageFile": "pages/sylo/entry-dashboards.tsx"
     },
     {
       "severity": "warning",
@@ -7136,6 +7180,32 @@
       }
     },
     {
+      "path": "/coaching/calendar",
+      "component": "CoachingPage",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/coaching/page.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/coaching/m/attendance",
+      "component": "CoachingPage",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "USER_ROUTES",
+      "pageFile": "pages/coaching/page.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
       "path": "/coaching/presence",
       "component": "CoachingPage",
       "adminOnly": false,
@@ -7533,6 +7603,32 @@
       }
     },
     {
+      "path": "/receipt/kyc/:token",
+      "component": "KycReceiptPublic",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "App.tsx (public)",
+      "pageFile": "pages/receipt/kyc.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
+      "path": "/receipt/game/:token",
+      "component": "GameReceiptPublic",
+      "adminOnly": false,
+      "allowedRoles": [],
+      "source": "App.tsx (public)",
+      "pageFile": "pages/receipt/game.tsx",
+      "resolution": {
+        "status": "resolved",
+        "apiCalls": [],
+        "classification": "MOCK_OR_STATIC_PAGE"
+      }
+    },
+    {
       "path": "/receipt/entity/:token",
       "component": "VaultEntityReceiptPublic",
       "adminOnly": false,
@@ -7593,11 +7689,13 @@
     "pages/coaching/batch-progress.tsx",
     "pages/coaching/batch-syllabus.tsx",
     "pages/coaching/batches.tsx",
+    "pages/coaching/calendar.tsx",
     "pages/coaching/console.tsx",
     "pages/coaching/due-list.tsx",
     "pages/coaching/guardians.tsx",
     "pages/coaching/invoices.tsx",
     "pages/coaching/message-log.tsx",
+    "pages/coaching/mobile-attendance.tsx",
     "pages/coaching/payments-batch.tsx",
     "pages/coaching/presence-report.tsx",
     "pages/coaching/presence-today.tsx",
@@ -7611,8 +7709,10 @@
     "pages/coaching/verify-requests.tsx",
     "pages/modules/landing.tsx",
     "pages/not-found.tsx",
+    "pages/receipt/entry.tsx",
     "pages/sylo/credit-ui.tsx",
     "pages/sylo/entity-hub.tsx",
+    "pages/sylo/entry-dashboards.tsx",
     "pages/sylo/entry-detail.tsx",
     "pages/sylo/local-hub.tsx",
     "pages/sylo/manage-list.tsx",

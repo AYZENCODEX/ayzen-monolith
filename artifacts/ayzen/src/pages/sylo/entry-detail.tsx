@@ -8,7 +8,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Back, Card, Kpis } from "./credit-ui";
 import { ManageHeader } from "@/components/sylo/manage-ui";
-import { Pencil, Wrench, Trash2 } from "lucide-react";
+import { Pencil, Wrench, Trash2, Sparkles } from "lucide-react";
+import { ReceiptLinkDialog } from "@/components/receipt-link-dialog";
+import type { ReceiptLink } from "@/lib/receipt-api";
 import { generateTOTP } from "@/lib/totp";
 
 export interface DetailRow { label: string; value: ReactNode; secret?: boolean; totp?: boolean }
@@ -103,26 +105,47 @@ export function EntryDetail(props: {
   badge?: ReactNode; manageHref: string; editHref?: string; manageLabel?: string; kpis: [string, ReactNode, ReactNode?][];
   sections: DetailSection[]; extra?: ReactNode; extraLabel?: string; quick?: DetailRow[];
   onDelete: () => void; deleting: boolean; deleteError?: string | null; tone?: string;
+  /** Three-tab mode (Dashboard / Credentials / Info): `dashboard` is the Dashboard tab body. */
+  dashboard?: ReactNode;
+  /** Adds a Receipt button + share dialog. */
+  receipt?: { api: { create: (id: number) => Promise<ReceiptLink>; revoke: (id: number) => Promise<unknown>; getPublic: (t: string) => Promise<unknown>; publicPdfUrl: (t: string) => string }; id: number; label: string; title: string };
 }) {
+  const three = props.dashboard !== undefined;
   const [confirm, setConfirm] = useState(false);
-  const [tab, setTab] = useState("Quick");
+  const [tab, setTab] = useState(three ? "Dashboard" : "Quick");
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [, go] = useLocation();
   const sections = props.sections.map((s) => ({ ...s, rows: s.rows.filter(has) })).filter((s) => s.rows.length);
   const groups = Array.from(new Set(sections.map((s) => s.group ?? "Details")));
   const all = sections.flatMap((s) => s.rows);
   const quick = props.quick?.filter(has) ?? [...all.filter((r) => !r.secret).slice(0, 5), ...all.filter(isTotp)];
-  const tabs = ["Quick", ...groups, "Manage"];
-  const cur = tabs.includes(tab) ? tab : "Quick";
+  const tabs = three ? ["Dashboard", "Credentials", "Info"] : ["Quick", ...groups, "Manage"];
+  const cur = tabs.includes(tab) ? tab : tabs[0];
+  const credSections = sections.filter((s) => s.group === "Credentials");
+  const infoSections = sections.filter((s) => s.group !== "Credentials");
+  const dangerCard = (
+    <Card title="Danger zone" flush>
+      <div className="row" style={{ padding: "14px 18px" }}>
+        <div className="g"><b>Delete this entry</b><span>{confirm ? "This cannot be undone. Press again to confirm." : "Removes it from your vault."}</span></div>
+        <button type="button" className="btn" disabled={props.deleting}
+          onClick={() => (confirm ? props.onDelete() : setConfirm(true))}>
+          {props.deleting ? "Deleting…" : confirm ? "Confirm delete" : "Delete"}
+        </button>
+      </div>
+      {props.deleteError && <div className="note" role="alert" style={{ margin: "0 18px 14px" }}>{props.deleteError}</div>}
+    </Card>
+  );
   return (
     <div className={`stack ${props.tone ?? "t-patina"}`}>
       <ManageHeader
         backHref={props.backHref} backLabel={props.backLabel} eyebrow={props.eyebrow} title={props.title}
         badges={props.badge} meta={props.sub ? <span>{props.sub}</span> : undefined}
         primary={[
+          ...(props.receipt ? [{ label: "Receipt", icon: Sparkles, onClick: () => setReceiptOpen(true) }] : []),
           ...(props.editHref ? [{ label: "Edit", icon: Pencil, onClick: () => { go(props.editHref!); } }] : []),
           { label: props.manageLabel ?? "Manage", icon: Wrench, onClick: () => { go(props.manageHref); } },
         ]}
-        groups={[{ title: "Danger", items: [{ label: "Delete…", hint: "Opens the Manage tab to confirm", icon: Trash2, tone: "danger", onClick: () => { setTab("Manage"); setConfirm(true); } }] }]}
+        groups={[{ title: "Danger", items: [{ label: "Delete…", hint: "Opens the Manage tab to confirm", icon: Trash2, tone: "danger", onClick: () => { setTab(three ? "Info" : "Manage"); setConfirm(true); } }] }]}
       />
 
       <div className="gtabs" role="tablist" aria-label="Record sections">
@@ -131,7 +154,33 @@ export function EntryDetail(props: {
         ))}
       </div>
 
-      {cur === "Quick" && (
+      {three && cur === "Dashboard" && (<><Kpis items={props.kpis} />{props.dashboard}</>)}
+
+      {three && cur === "Credentials" && (
+        <>
+          {quick.some(isTotp) && (
+            <section className="card mb"><header><h3>Live 2FA</h3><span>refreshes every 30s</span></header>
+              <div className="body codes">
+                {quick.filter(isTotp).map((r) => (
+                  <div className="codecard" key={r.label}><span className="dl">{r.label}</span><Totp secret={String(r.value)} /></div>
+                ))}
+              </div>
+            </section>
+          )}
+          {credSections.map((s) => <Card key={s.title} title={s.title} note={s.note} flush>{s.rows.map((r) => <RowView key={r.label} r={r} />)}</Card>)}
+          {credSections.length === 0 && <Card title="Credentials"><span style={{ color: "var(--mu)" }}>No credentials saved yet. Use Edit to add them.</span></Card>}
+        </>
+      )}
+
+      {three && cur === "Info" && (
+        <>
+          {infoSections.map((s) => <Card key={s.title} title={s.title} note={s.note} flush>{s.rows.map((r) => <RowView key={r.label} r={r} />)}</Card>)}
+          {props.extra}
+          {dangerCard}
+        </>
+      )}
+
+      {!three && cur === "Quick" && (
         <>
           <Kpis items={props.kpis} />
           {quick.some(isTotp) && (
@@ -148,24 +197,19 @@ export function EntryDetail(props: {
         </>
       )}
 
-      {groups.includes(cur) && sections.filter((s) => (s.group ?? "Details") === cur).map((s) => (
+      {!three && groups.includes(cur) && sections.filter((s) => (s.group ?? "Details") === cur).map((s) => (
         <Card key={s.title} title={s.title} note={s.note} flush>{s.rows.map((r) => <RowView key={r.label} r={r} />)}</Card>
       ))}
 
-      {cur === "Manage" && (
+      {!three && cur === "Manage" && (
         <>
           {props.extra}
-          <Card title="Danger zone" flush>
-            <div className="row" style={{ padding: "14px 18px" }}>
-              <div className="g"><b>Delete this entry</b><span>{confirm ? "This cannot be undone. Press again to confirm." : "Removes it from your vault."}</span></div>
-              <button type="button" className="btn" disabled={props.deleting}
-                onClick={() => (confirm ? props.onDelete() : setConfirm(true))}>
-                {props.deleting ? "Deleting…" : confirm ? "Confirm delete" : "Delete"}
-              </button>
-            </div>
-            {props.deleteError && <div className="note" role="alert" style={{ margin: "0 18px 14px" }}>{props.deleteError}</div>}
-          </Card>
+          {dangerCard}
         </>
+      )}
+
+      {props.receipt && (
+        <ReceiptLinkDialog open={receiptOpen} onOpenChange={setReceiptOpen} itemId={props.receipt.id} itemLabel={props.receipt.label} api={props.receipt.api} title={props.receipt.title} />
       )}
     </div>
   );

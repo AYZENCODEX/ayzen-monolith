@@ -18,6 +18,20 @@ const num = (v: unknown) => Number.isFinite(Number(v)) ? Number(v) : 0;
 
 // GET /console/series?metric=value|follower — latest recorded value per source per month
 // (the Console and per-category dashboards carry each source forward to draw worth / follower progress).
+// GET /console/heatmap[?entityId=] — number of value / follower updates per day (last 26 weeks) for the progress heatmap.
+router.get("/console/heatmap", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.user!.userId;
+  const entityId = Number(req.query.entityId);
+  try {
+    const r = Number.isFinite(entityId) && entityId > 0
+      ? await db.execute(sql`SELECT to_char(created_at::date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS count FROM value_history
+          WHERE user_id = ${userId} AND source_type = 'vault' AND source_id = ${entityId} AND created_at >= NOW() - INTERVAL '26 weeks' GROUP BY 1 ORDER BY 1`)
+      : await db.execute(sql`SELECT to_char(created_at::date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS count FROM value_history
+          WHERE user_id = ${userId} AND created_at >= NOW() - INTERVAL '26 weeks' GROUP BY 1 ORDER BY 1`);
+    res.json((r.rows as any[]).map((x) => ({ day: x.day, count: Number(x.count) || 0 })));
+  } catch { res.status(500).json({ error: "Unable to load heatmap" }); }
+});
+
 router.get("/console/series", requireAuth, async (req, res): Promise<void> => {
   const userId = req.user!.userId;
   const metric = req.query.metric === "follower" ? "follower" : "value";

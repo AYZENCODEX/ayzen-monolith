@@ -3824,4 +3824,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS coaching_topic_mastery_uq
 INSERT INTO service_table_ownership (service_key, table_name) VALUES
   ('coaching', 'coaching_tests'), ('coaching', 'coaching_test_results'), ('coaching', 'coaching_topic_mastery')
 ON CONFLICT (service_key, table_name) DO NOTHING;`,
+  // Public receipt links for KYC and Game accounts (possession-is-auth, like local_accounts.receipt_token).
+  "ALTER TABLE kyc_entries ADD COLUMN IF NOT EXISTS receipt_token TEXT",
+  "CREATE UNIQUE INDEX IF NOT EXISTS kyc_entries_receipt_token_idx ON kyc_entries(receipt_token) WHERE receipt_token IS NOT NULL",
+  "ALTER TABLE game_entries ADD COLUMN IF NOT EXISTS receipt_token TEXT",
+  "CREATE UNIQUE INDEX IF NOT EXISTS game_entries_receipt_token_idx ON game_entries(receipt_token) WHERE receipt_token IS NOT NULL",
 ];
