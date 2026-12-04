@@ -180,6 +180,9 @@ import coachingSyllabusRouter from "./coaching-syllabus";
 import coachingPresenceRouter from "./coaching-presence";
 import coachingPresenceReportRouter from "./coaching-presence-report";
 import coachingPaymentsRouter from "./coaching-payments";
+import coachingBillingRouter from "./coaching-billing";
+import coachingNotesRouter from "./coaching-notes";
+import coachingPrivacyRouter from "./coaching-privacy";
 
 const router: IRouter = Router();
 
@@ -353,6 +356,9 @@ router.use(coachingSyllabusRouter);
 router.use(coachingPresenceRouter);
 router.use(coachingPresenceReportRouter);
 router.use(coachingPaymentsRouter);
+router.use(coachingBillingRouter);
+router.use(coachingNotesRouter);
+router.use(coachingPrivacyRouter);
 router.use(coachingGatewayRouter);
 router.use(coachingMessagesRouter);
 router.use(coachingTestsRouter);

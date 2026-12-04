@@ -13,7 +13,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
-  MESSAGE_LIMITS, MESSAGE_TEMPLATES, renderMessage, retryDelaySeconds,
+  MESSAGE_LIMITS, MESSAGE_TEMPLATES, isLapsed, monthlyMessageCap, renderMessage, retryDelaySeconds,
   type MessageTemplate,
 } from "@ayzen/coaching-core";
 import { sendWhatsapp, whatsappConfigured } from "./coaching-wa";
@@ -48,6 +48,32 @@ async function primaryGuardian(studentId: number, workspaceId: number): Promise<
 }
 
 /**
+ * Phase 8 gate: how much of this month's plan allowance is used, and whether the subscription has lapsed.
+ * A lapsed subscription pauses outgoing alerts; it never deletes a message or a student.
+ */
+export async function messageAllowance(workspaceId: number): Promise<{ lapsed: boolean; cap: number; used: number }> {
+  const res = await db.execute(sql`
+    SELECT
+      (SELECT count(DISTINCT e.student_id)
+         FROM coaching_enrollments e
+         JOIN coaching_batches b ON b.id = e.batch_id
+        WHERE e.workspace_id = ${workspaceId}::int AND e.status = 'active' AND b.archived_at IS NULL)::int AS students,
+      (SELECT to_char(period_end, 'YYYY-MM-DD')
+         FROM coaching_subscriptions
+        WHERE workspace_id = ${workspaceId}::int AND status = 'active'
+        ORDER BY id DESC LIMIT 1) AS period_end,
+      (SELECT count(*)
+         FROM coaching_messages
+        WHERE workspace_id = ${workspaceId}::int
+          AND created_at >= date_trunc('month', (now() AT TIME ZONE 'Asia/Dhaka'))
+          AND status IN ('queued', 'sent', 'held'))::int AS used
+  `);
+  const row = (res.rows ?? [{}])[0] as { students?: number; period_end?: string | null; used?: number };
+  const students = Number(row.students ?? 0);
+  return { lapsed: isLapsed(row.period_end ?? null), cap: monthlyMessageCap(students), used: Number(row.used ?? 0) };
+}
+
+/**
  * Queue one message. Skips (and records why) when the student has no guardian, the guardian has no usable number, or the
  * guardian opted out — a "skipped" row is audit evidence, not a silent drop.
  */
@@ -75,6 +101,14 @@ export async function enqueueMessage(input: EnqueueInput): Promise<EnqueueResult
     reason = "no_phone";
   } else {
     phone = guardian.phone;
+    const allowance = await messageAllowance(workspaceId);
+    if (allowance.lapsed) {
+      status = "held";
+      reason = "subscription_lapsed";
+    } else if (allowance.used >= allowance.cap) {
+      status = "held";
+      reason = "monthly_message_cap";
+    }
   }
 
   try {

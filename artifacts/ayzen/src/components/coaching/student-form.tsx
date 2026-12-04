@@ -1,23 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import {
   parseFeeOverride, validateStudentInput, type GuardianRelation, type StudentInput,
 } from "@ayzen/coaching-core";
 import { CoachingApiError, useBatches } from "@/lib/coaching-api";
 import type { EnrollStudentBody } from "@/lib/coaching-students-api";
-
-const inputCls = "w-full rounded-md border bg-background px-3 py-2 text-sm";
-
-function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="text-sm font-medium">{label}</label>
-      {children}
-      {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
-      {error && <p role="alert" className="text-xs text-red-500">{error}</p>}
-    </div>
-  );
-}
+import { Field, FormNote, FormShell, Select, Text } from "@/components/coaching/okas/form";
 
 interface FormState {
   fullName: string; nickname: string; schoolCollege: string; curriculum: string;
@@ -83,8 +71,8 @@ export function StudentForm(props: Props) {
 
   const text = (k: keyof FormState, label: string, opts: { placeholder?: string; hint?: string; inputMode?: "tel" } = {}) => (
     <Field id={`s-${k}`} label={label} error={errors[k]} hint={opts.hint}>
-      <input id={`s-${k}`} className={inputCls} value={f[k]} inputMode={opts.inputMode} placeholder={opts.placeholder}
-        onChange={(e) => set(k, e.target.value as never)} />
+      <Text id={`s-${k}`} value={f[k]} inputMode={opts.inputMode} placeholder={opts.placeholder}
+        onChange={(v) => set(k, v as never)} />
     </Field>
   );
 
@@ -92,71 +80,94 @@ export function StudentForm(props: Props) {
   const chosen = list.find((b) => String(b.id) === f.batchId);
 
   return (
-    <form onSubmit={(e: FormEvent) => { e.preventDefault(); void run(false); }} className="mx-auto max-w-2xl space-y-5" noValidate>
-      {create && (
-        <Field id="s-batchId" label="Batch" error={errors.batchId}
-          hint={chosen ? `${chosen.enrolled}/${chosen.capacity} enrolled` : undefined}>
-          <select id="s-batchId" className={inputCls} value={f.batchId} onChange={(e) => set("batchId", e.target.value)}>
-            <option value="">{batches.isLoading ? "Loading batches..." : "Choose a batch"}</option>
-            {list.map((b) => (
-              <option key={b.id} value={b.id} disabled={b.enrolled >= b.capacity}>
-                {b.name} ({b.enrolled}/{b.capacity}){b.enrolled >= b.capacity ? " — full" : ""}
-              </option>
-            ))}
-          </select>
-          {!batches.isLoading && list.length === 0 && (
-            <p className="text-xs text-muted-foreground">No active batches. <Link href="/coaching/batches/new" className="underline">Create a batch first</Link>.</p>
+    <FormShell
+      onSubmit={(e: FormEvent) => { e.preventDefault(); void run(false); }}
+      aside={
+        <div className="okas-card">
+          <div className="okas-eyebrow">Admission checklist</div>
+          <p className="okas-sub" style={{ marginTop: 6 }}>
+            Full name, guardian phone and a batch are required. Everything else can be filled in later from the student page.
+          </p>
+          <p className="okas-sub" style={{ marginTop: 10 }}>
+            WhatsApp alerts only start after the guardian agrees to receive them, so nothing is sent on admission.
+          </p>
+        </div>
+      }
+      footer={
+        <>
+          {create && (
+            <button type="button" className="okas-btn" disabled={busy} onClick={() => void run(true)}>
+              Enroll &amp; add another
+            </button>
           )}
-        </Field>
+          <button type="submit" className="okas-btn" data-variant="primary" disabled={busy}>
+            {busy ? "Saving..." : create ? "Enroll student" : "Save changes"}
+          </button>
+        </>
+      }
+    >
+      {create && (
+        <section className="okas-card">
+          <div className="okas-eyebrow">Batch</div>
+          <div className="okas-form-grid" style={{ marginTop: 10 }}>
+            <Field id="s-batchId" label="Batch" error={errors.batchId}
+              hint={chosen ? `${chosen.enrolled}/${chosen.capacity} enrolled` : undefined}>
+              <Select id="s-batchId" value={f.batchId} onChange={(v) => set("batchId", v)}>
+                <option value="">{batches.isLoading ? "Loading batches..." : "Choose a batch"}</option>
+                {list.map((b) => (
+                  <option key={b.id} value={b.id} disabled={b.enrolled >= b.capacity}>
+                    {b.name} ({b.enrolled}/{b.capacity}){b.enrolled >= b.capacity ? " - full" : ""}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {create && props.canSetFee && (
+              <Field id="s-feeOverride" label="Custom monthly fee (৳)" error={errors.feeOverride}
+                hint="Optional. Leave empty to use the batch fee; 0 makes it free.">
+                <Text id="s-feeOverride" inputMode="numeric" value={f.feeOverride} onChange={(v) => set("feeOverride", v)} />
+              </Field>
+            )}
+          </div>
+          {!batches.isLoading && list.length === 0 && (
+            <p className="okas-hint" style={{ marginTop: 8 }}>
+              No active batches. <Link href="/coaching/batches/new" className="okas-link">Create a batch first</Link>.
+            </p>
+          )}
+        </section>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {text("fullName", "Full name", { placeholder: "e.g. Rahim Uddin" })}
-        {text("nickname", "Nickname", { hint: "Optional" })}
-        {text("schoolCollege", "School / college", { hint: "Optional" })}
-        {text("curriculum", "Curriculum", { hint: "Optional, e.g. Bangla version" })}
-        {text("fatherName", "Father's name", { hint: "Optional" })}
-        {text("motherName", "Mother's name", { hint: "Optional" })}
-        {text("address", "Address", { hint: "Optional" })}
-        {text("residentialAddress", "Residential address", { hint: "Optional (where the student stays)" })}
-      </div>
+      <section className="okas-card">
+        <div className="okas-eyebrow">Student</div>
+        <div className="okas-form-grid" style={{ marginTop: 10 }}>
+          {text("fullName", "Full name", { placeholder: "e.g. Rahim Uddin" })}
+          {text("nickname", "Nickname", { hint: "Optional" })}
+          {text("schoolCollege", "School / college", { hint: "Optional" })}
+          {text("curriculum", "Curriculum", { hint: "Optional, e.g. Bangla version" })}
+          {text("fatherName", "Father's name", { hint: "Optional" })}
+          {text("motherName", "Mother's name", { hint: "Optional" })}
+          {text("address", "Address", { hint: "Optional" })}
+          {text("residentialAddress", "Residential address", { hint: "Optional (where the student stays)" })}
+        </div>
+      </section>
 
-      <fieldset className="space-y-3 rounded-lg border p-3">
-        <legend className="px-1 text-sm font-medium">Guardian (for alerts and invoices)</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <section className="okas-card">
+        <div className="okas-eyebrow">Guardian (for alerts and invoices)</div>
+        <div className="okas-form-grid" style={{ marginTop: 10 }}>
           {text("guardianPhone", "Guardian phone", { inputMode: "tel", placeholder: "01712345678" })}
           <Field id="s-guardianRelation" label="Relation" error={errors.guardianRelation}>
-            <select id="s-guardianRelation" className={inputCls} value={f.guardianRelation} onChange={(e) => set("guardianRelation", e.target.value as GuardianRelation)}>
+            <Select id="s-guardianRelation" value={f.guardianRelation} onChange={(v) => set("guardianRelation", v as GuardianRelation)}>
               <option value="father">Father</option><option value="mother">Mother</option><option value="other">Other</option>
-            </select>
+            </Select>
           </Field>
           {text("guardianName", "Guardian name", { hint: "Optional. Defaults to the father's/mother's name." })}
         </div>
-        <p className="text-xs text-muted-foreground">WhatsApp messages are only sent after the guardian agrees to receive them.</p>
-      </fieldset>
-
-      {create && props.canSetFee && (
-        <Field id="s-feeOverride" label="Custom monthly fee (৳)" error={errors.feeOverride} hint="Optional. Leave empty to use the batch fee; 0 makes it free.">
-          <input id="s-feeOverride" inputMode="numeric" className={inputCls} value={f.feeOverride} onChange={(e) => set("feeOverride", e.target.value)} />
-        </Field>
-      )}
+      </section>
 
       {formError && (
-        <p role="alert" className="text-sm text-red-500">
-          {formError}{duplicateId && <> <Link href={`/coaching/students/view/${duplicateId}`} className="underline">Open existing student</Link></>}
-        </p>
+        <FormNote tone="danger">
+          {formError}{duplicateId ? <> <Link href={`/coaching/students/view/${duplicateId}`} className="okas-link">Open existing student</Link></> : null}
+        </FormNote>
       )}
-
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={busy} className="flex-1 rounded-md bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-50">
-          {busy ? "Saving..." : create ? "Enroll student" : "Save changes"}
-        </button>
-        {create && (
-          <button type="button" disabled={busy} onClick={() => void run(true)} className="flex-1 rounded-md border px-3 py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-50">
-            Enroll &amp; add another
-          </button>
-        )}
-      </div>
-    </form>
+    </FormShell>
   );
 }

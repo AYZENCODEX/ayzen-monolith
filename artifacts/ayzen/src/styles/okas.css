@@ -617,3 +617,72 @@
   .okas-cal { gap: 4px; }
   .okas-hide-sm { display: none !important; }
 }
+
+/* ---------- form kit ---------- */
+.okas-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.okas-label { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--ok-text-2); text-transform: uppercase; }
+.okas-hint { font-size: 11px; color: var(--ok-muted-2); margin: 0; }
+.okas-err { font-size: 11px; color: #ff9d9d; margin: 0; }
+.okas-pill[data-tone="info"] { background: rgba(120, 180, 255, 0.12); border-color: rgba(120, 180, 255, 0.32); color: #a9cbff; }
+.okas-form-shell { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; }
+.okas-form-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.okas-form-footer { display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding-top: 4px; }
+.okas-form-aside { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 10px; }
+.okas-form-aside .okas-note { margin: 0; }
+.okas-form-grid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.okas-form-grid[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 860px) {
+  .okas-form-shell { grid-template-columns: minmax(0, 1fr); }
+  .okas-form-aside { position: static; }
+}
+@media (max-width: 620px) {
+  .okas-form-grid, .okas-form-grid[data-cols="3"] { grid-template-columns: minmax(0, 1fr); }
+}
+
+.okas-link { color: var(--ok-accent); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- row list + card body ---------- */
+.okas-card-body { padding: 14px 16px 16px; }
+.okas-rowline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--ok-line); font-size: 13px; }
+.okas-rowline:last-child { border-bottom: 0; }
+.okas-rowline-k { color: var(--ok-muted); }
+.okas-rowline-v { font-weight: 550; display: inline-flex; align-items: center; }
+
+/* ---------- syllabus progress track ---------- */
+.okas-track { position: relative; display: block; width: 100%; height: 9px; border-radius: 999px; background: var(--ok-surface-2); overflow: visible; }
+.okas-track > i { display: block; height: 100%; border-radius: 999px; background: var(--ok-accent); }
+.okas-track-tick { position: absolute; top: -4px; width: 2px; height: 17px; border-radius: 2px; background: var(--ok-text); opacity: 0.55; }
+
+.okas-track[data-tone="good"] > i { background: #63d69b; }
+.okas-track[data-tone="warn"] > i { background: #f0c16a; }
+.okas-track[data-tone="danger"] > i { background: #ff8f8f; }
+.okas-rowline-v[data-tone="good"] { color: #63d69b; }
+.okas-rowline-v[data-tone="danger"] { color: #ff8f8f; }
+
+/* ---------- tone buttons (attendance marks) ---------- */
+.okas-btn[data-tone="good"] { background: rgba(99, 214, 155, 0.16); border-color: rgba(99, 214, 155, 0.42); color: #9be8bf; }
+.okas-btn[data-tone="danger"] { background: rgba(255, 143, 143, 0.14); border-color: rgba(255, 143, 143, 0.4); color: #ffb1b1; }
+.okas-btn[data-tone="warn"] { background: rgba(240, 193, 106, 0.16); border-color: rgba(240, 193, 106, 0.42); color: #f5d59b; }
+.okas-mark-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.okas-sticky-save { position: sticky; bottom: 0; z-index: 4; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; margin-top: 12px; background: var(--ok-surface); border-top: 1px solid var(--ok-line); border-radius: 0 0 12px 12px; }
+
+/* ---------- stat rows ---------- */
+.okas-stats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.okas-stats[data-cols="2"] { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.okas-stats[data-cols="3"] { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.okas-seg > button[data-on="true"] { background: var(--ok-surface-3, rgba(255,255,255,0.1)); color: var(--ok-text); font-weight: 600; }
+
+/* ---------- plan cards / checkbox / two-up grid ---------- */
+.okas-plangrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.okas-plan { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--ok-line); border-radius: 12px; background: var(--ok-surface-2); }
+.okas-plan[data-active="true"] { border-color: rgba(120, 170, 255, 0.5); background: rgba(120, 170, 255, 0.08); }
+.okas-plan-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.okas-plan-price { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.okas-plan-price > span { font-size: 12px; font-weight: 500; color: var(--ok-muted); }
+.okas-grid2 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.okas-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ok-muted); cursor: pointer; }
+.okas-check input { width: 15px; height: 15px; accent-color: var(--ok-accent); }
+
+.okas-card[data-tone="warn"] { border-color: rgba(240, 190, 120, 0.45); background: rgba(240, 190, 120, 0.07); }
+.okas-card[data-tone="danger"] { border-color: rgba(240, 140, 130, 0.45); background: rgba(240, 140, 130, 0.07); }
+.okas-card[data-tone="good"] { border-color: rgba(99, 214, 155, 0.4); background: rgba(99, 214, 155, 0.06); }

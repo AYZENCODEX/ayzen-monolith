@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { can, formatSchedule, seatsLeft, type BatchStatus } from "@ayzen/coaching-core";
 import { useCoachingMe } from "@/components/coaching/coaching-shell";
+import { Empty, ErrorNote, Loading, PageHead, Pill, Seg } from "@/components/coaching/okas/ui";
 import { useBatches, useSetBatchArchived, type Batch } from "@/lib/coaching-api";
 
 const taka = (n: number) => `৳${n.toLocaleString("en-US")}`;
@@ -18,36 +19,42 @@ function BatchCard({ b, canManage, canEnroll }: { b: Batch; canManage: boolean; 
   }
 
   return (
-    <li className={`space-y-2 rounded-lg border p-4 ${archived ? "opacity-70" : ""}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="font-semibold">{b.name}</h2>
-          <p className="text-sm text-muted-foreground">{b.subject} · {b.classLevel}</p>
+    <div className="okas-card" style={archived ? { opacity: 0.66 } : undefined}>
+      <div className="okas-card-head">
+        <div style={{ minWidth: 0 }}>
+          <div className="okas-card-title">{b.name}</div>
+          <div className="okas-card-sub">{b.subject} · {b.classLevel}</div>
         </div>
-        <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{taka(b.monthlyFee)}/mo</span>
+        <Pill tone={archived ? "muted" : seats.full ? "warn" : "good"}>
+          {archived ? "Archived" : seats.full ? "Full" : `${seats.left} seats`}
+        </Pill>
       </div>
-      <p className="text-sm">{formatSchedule(b)}</p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        <dt>Enrolled</dt>
-        <dd>{b.enrolled} / {b.capacity}{seats.full ? <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs">Full</span> : <span className="ml-2 text-xs">({seats.left} left)</span>}</dd>
-        {b.location && (<><dt>Location</dt><dd>{b.location}</dd></>)}
-        <dt>School/college</dt><dd>{summary(b.institutionType, b.institutionNames)}</dd>
-        <dt>Curriculum</dt><dd>{summary(b.curriculumType, b.curriculumValues)}</dd>
-      </dl>
-      {(canManage || canEnroll) && (
-        <div className="flex gap-2 pt-1">
-          {!archived && canEnroll && !seats.full && (
-            <Link href={`/coaching/students/new?batchId=${b.id}`} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">Enroll</Link>
-          )}
-          <Link href={`/coaching/batches/syllabus/${b.id}`} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">Syllabus</Link>
-          {!archived && canManage && <Link href={`/coaching/batches/edit/${b.id}`} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">Edit</Link>}
-          {canManage && <button onClick={toggle} disabled={setArchived.isPending} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50">
-            {archived ? "Unarchive" : "Archive"}
-          </button>}
-        </div>
-      )}
-      {setArchived.isError && <p role="alert" className="text-xs text-red-500">{(setArchived.error as Error).message}</p>}
-    </li>
+      <div className="okas-card-body" style={{ paddingTop: 0 }}>
+        <div className="okas-rowline"><span className="okas-rowline-k">Fee</span><span className="okas-rowline-v">{taka(b.monthlyFee)}/mo</span></div>
+        <div className="okas-rowline"><span className="okas-rowline-k">Schedule</span><span className="okas-rowline-v">{formatSchedule(b)}</span></div>
+        <div className="okas-rowline"><span className="okas-rowline-k">Enrolled</span><span className="okas-rowline-v">{b.enrolled} / {b.capacity}</span></div>
+        {b.location && <div className="okas-rowline"><span className="okas-rowline-k">Location</span><span className="okas-rowline-v">{b.location}</span></div>}
+        <div className="okas-rowline"><span className="okas-rowline-k">School/college</span><span className="okas-rowline-v" style={{ textAlign: "right" }}>{summary(b.institutionType, b.institutionNames)}</span></div>
+        <div className="okas-rowline"><span className="okas-rowline-k">Curriculum</span><span className="okas-rowline-v" style={{ textAlign: "right" }}>{summary(b.curriculumType, b.curriculumValues)}</span></div>
+
+        {(canManage || canEnroll) && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingTop: 12 }}>
+            {!archived && canEnroll && !seats.full && (
+              <Link className="okas-btn" data-size="sm" href={`/coaching/students/new?batchId=${b.id}`}>Enroll</Link>
+            )}
+            <Link className="okas-btn" data-size="sm" href={`/coaching/batches/syllabus/${b.id}`}>Syllabus</Link>
+            <Link className="okas-btn" data-size="sm" href={`/coaching/batches/progress/${b.id}`}>Progress</Link>
+            {!archived && canManage && <Link className="okas-btn" data-size="sm" href={`/coaching/batches/edit/${b.id}`}>Edit</Link>}
+            {canManage && (
+              <button className="okas-btn" data-size="sm" data-variant="ghost" onClick={toggle} disabled={setArchived.isPending}>
+                {archived ? "Unarchive" : "Archive"}
+              </button>
+            )}
+          </div>
+        )}
+        {setArchived.isError && <p role="alert" className="okas-err" style={{ marginTop: 8 }}>{(setArchived.error as Error).message}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -59,33 +66,38 @@ export default function BatchDashboard() {
   const { data, isLoading, isError, refetch } = useBatches(status);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div role="tablist" className="inline-flex overflow-hidden rounded-md border text-sm">
-          {(["active", "archived"] as const).map((s) => (
-            <button key={s} role="tab" aria-selected={status === s} onClick={() => setStatus(s)}
-              className={`px-3 py-1.5 capitalize ${status === s ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{s}</button>
-          ))}
-        </div>
-        {canManage && <Link href="/coaching/batches/new" className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">Create batch</Link>}
+    <>
+      <PageHead
+        eyebrow="Coaching"
+        title="Batches"
+        sub="Every batch is a class with its own days, fee and capacity."
+        actions={canManage ? <Link href="/coaching/batches/new" className="okas-btn" data-variant="primary">Create batch</Link> : undefined}
+      />
+      <Seg
+        options={[{ key: "active" as const, label: "Active" }, { key: "archived" as const, label: "Archived" }]}
+        value={status}
+        onChange={(v) => setStatus(v as BatchStatus)}
+      />
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 14 }}>
+        {isLoading && <Loading rows={3} />}
+        {isError && <ErrorNote onRetry={() => refetch()}>Could not load batches.</ErrorNote>}
+        {data && data.length === 0 && (
+          <Empty
+            title={status === "active" ? "No active batches yet" : "No archived batches"}
+            action={status === "active" && canManage ? <Link className="okas-btn" data-variant="primary" href="/coaching/batches/new">Create your first batch</Link> : undefined}
+          >
+            {status === "active" ? "Create a batch to start enrolling students and billing monthly fees." : "Archived batches keep their history and can be brought back any time."}
+          </Empty>
+        )}
+        {data && data.length > 0 && (
+          <>
+            <p className="okas-hint">{data.length} {data.length === 1 ? "batch" : "batches"}</p>
+            <div className="okas-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
+              {data.map((b) => <BatchCard key={b.id} b={b} canManage={canManage} canEnroll={canEnroll} />)}
+            </div>
+          </>
+        )}
       </div>
-
-      {isLoading && <p className="text-sm text-muted-foreground">Loading batches...</p>}
-      {isError && (
-        <p className="text-sm text-red-500">Could not load batches. <button className="underline" onClick={() => refetch()}>Retry</button></p>
-      )}
-      {data && data.length === 0 && (
-        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {status === "active" ? "No active batches yet." : "No archived batches."}
-          {status === "active" && canManage && <> <Link href="/coaching/batches/new" className="underline">Create your first batch</Link>.</>}
-        </div>
-      )}
-      {data && data.length > 0 && (
-        <>
-          <p className="text-xs text-muted-foreground">{data.length} {data.length === 1 ? "batch" : "batches"}</p>
-          <ul className="grid gap-3 sm:grid-cols-2">{data.map((b) => <BatchCard key={b.id} b={b} canManage={canManage} canEnroll={canEnroll} />)}</ul>
-        </>
-      )}
-    </div>
+    </>
   );
 }

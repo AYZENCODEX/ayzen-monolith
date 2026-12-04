@@ -33,7 +33,7 @@ export function Pill({ children, tone, dot }: { children: ReactNode; tone?: "goo
   );
 }
 
-export function Bar({ pct, tone }: { pct: number; tone?: "warn" | "danger" | "violet" }) {
+export function Bar({ pct, tone }: { pct: number; tone?: "accent" | "warn" | "danger" | "violet" }) {
   const v = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
   return (
     <span className="okas-bar" data-tone={tone} role="img" aria-label={`${Math.round(v)} percent`}>
@@ -62,7 +62,7 @@ export function Ring({ pct, tone, size, label }: { pct: number; tone?: "warn"; s
 
 export function Stat({
   label, value, hint, tone, right, href, icon,
-}: { label: string; value: ReactNode; hint?: ReactNode; tone?: "warn" | "danger" | "violet"; right?: ReactNode; href?: string; icon?: ReactNode }) {
+}: { label: string; value: ReactNode; hint?: ReactNode; tone?: "accent" | "warn" | "danger" | "violet"; right?: ReactNode; href?: string; icon?: ReactNode }) {
   const body = (
     <>
       <div className="okas-stat-label">
@@ -81,10 +81,11 @@ export function Stat({
 }
 
 export function Card({
-  title, sub, right, children, flush, className,
-}: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; flush?: boolean; className?: string }) {
+  title, sub, right, children, flush, className, tone,
+}: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; flush?: boolean; className?: string;
+  tone?: "warn" | "danger" | "good" }) {
   return (
-    <section className={`okas-card ${className ?? ""}`} data-flush={flush ? "true" : undefined}>
+    <section className={`okas-card ${className ?? ""}`} data-tone={tone} data-flush={flush ? "true" : undefined}>
       {(title || right) && (
         <div className="okas-card-head">
           <div style={{ minWidth: 0 }}>
@@ -134,10 +135,16 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+function msgOf(error: unknown): string {
+  if (!error) return "Something went wrong.";
+  if (error instanceof Error) return error.message || "Something went wrong.";
+  return String(error);
+}
+
+export function ErrorNote({ children, onRetry, error }: { children?: ReactNode; onRetry?: () => void; error?: unknown }) {
   return (
     <div className="okas-error" role="alert" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      <span>{children}</span>
+      <span>{children ?? msgOf(error)}</span>
       {onRetry && (
         <button type="button" className="okas-btn" data-size="sm" style={{ marginLeft: "auto" }} onClick={onRetry}>
           Retry
@@ -210,4 +217,9 @@ export function relativeDays(days: number): string {
   if (days <= 0) return "due today";
   if (days === 1) return "1 day late";
   return `${days} days late`;
+}
+
+/** A responsive row of Stat cards. */
+export function StatRow({ children, cols = 4 }: { children: ReactNode; cols?: 2 | 3 | 4 }) {
+  return <div className="okas-stats" data-cols={cols}>{children}</div>;
 }

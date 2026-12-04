@@ -1,64 +1,87 @@
 import { Link } from "wouter";
 import { formatTime12 } from "@ayzen/coaching-core";
 import { fmtDate } from "@/components/coaching/syllabus-parts";
+import { Empty, ErrorNote, Loading, PageHead, Pill, Ring } from "@/components/coaching/okas/ui";
 import { usePresenceToday, type PresenceBatch } from "@/lib/coaching-presence-api";
 
-function Card({ b }: { b: PresenceBatch }) {
+function BatchCard({ b }: { b: PresenceBatch }) {
   const done = b.enrolled > 0 && b.marked >= b.enrolled;
+  const pct = b.enrolled ? (b.marked / b.enrolled) * 100 : 0;
   return (
-    <li className="space-y-2 rounded-lg border p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="font-semibold">{b.name}</h2>
-          <p className="text-sm text-muted-foreground">{b.subject} · {b.classLevel}</p>
+    <li className="okas-card" data-flush="true">
+      <div className="okas-card-head">
+        <div style={{ minWidth: 0 }}>
+          <div className="okas-card-title">{b.name}</div>
+          <div className="okas-card-sub">{b.subject} · {b.classLevel}</div>
         </div>
-        <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs">
-          {b.sessionStatus === "cancelled" ? "Cancelled" : b.classToday ? `Class ${formatTime12(b.startTime)}` : "No class today"}
-        </span>
+        <div className="okas-card-head-right">
+          {b.sessionStatus === "cancelled"
+            ? <Pill tone="danger">Cancelled</Pill>
+            : b.classToday ? <Pill tone="good" dot>{formatTime12(b.startTime)}</Pill> : <Pill tone="muted">No class today</Pill>}
+        </div>
       </div>
-      {b.enrolled === 0 ? (
-        <p className="text-sm text-muted-foreground">No students enrolled yet.</p>
-      ) : b.marked === 0 ? (
-        <p className="text-sm text-muted-foreground">Attendance not taken · {b.enrolled} students</p>
-      ) : (
-        <p className="text-sm">
-          {b.marked} of {b.enrolled} marked · <strong>{b.present}</strong> present · <strong>{b.absent}</strong> absent · <strong>{b.late}</strong> late
-          {done && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Done</span>}
-        </p>
-      )}
-      {b.sessionStatus !== "cancelled" && b.enrolled > 0 && (
-        <Link href={`/coaching/presence/batch/${b.id}`} className="inline-block rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
-          {b.marked === 0 ? "Take attendance" : "Open attendance"}
-        </Link>
-      )}
+      <div className="okas-card-body">
+        {b.enrolled === 0 ? (
+          <p className="okas-sub">No students enrolled yet.</p>
+        ) : b.marked === 0 ? (
+          <p className="okas-sub">{b.enrolled} students · attendance not taken</p>
+        ) : (
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <Ring pct={pct} size="sm" label={`${b.marked}/${b.enrolled}`} />
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <Pill tone="good">{b.present} present</Pill>
+              <Pill tone="danger">{b.absent} absent</Pill>
+              <Pill tone="warn">{b.late} late</Pill>
+              {done && <Pill tone="violet">Done</Pill>}
+            </div>
+          </div>
+        )}
+        {b.sessionStatus !== "cancelled" && b.enrolled > 0 && (
+          <Link
+            href={`/coaching/presence/batch/${b.id}`}
+            className="okas-btn"
+            data-size="sm"
+            style={{ marginTop: 12, display: "inline-flex" }}
+          >
+            {b.marked === 0 ? "Take attendance" : "Open attendance"}
+          </Link>
+        )}
+      </div>
     </li>
   );
 }
 
 export default function PresenceToday() {
   const { data, isLoading, isError, refetch } = usePresenceToday();
-  const sorted = data ? [...data.batches].sort((a, b) => Number(b.classToday) - Number(a.classToday) || a.startTime.localeCompare(b.startTime)) : [];
+  const sorted = data
+    ? [...data.batches].sort((a, b) => Number(b.classToday) - Number(a.classToday) || a.startTime.localeCompare(b.startTime))
+    : [];
   return (
-    <div className="space-y-4">
-      {isLoading && <p className="text-sm text-muted-foreground">Loading...</p>}
-      {isError && <p className="text-sm text-red-500">Could not load today's classes. <button className="underline" onClick={() => refetch()}>Retry</button></p>}
-      {data && (
-        <>
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-sm font-medium">{fmtDate(data.today)}</p>
-            {data.pendingAlerts > 0 && (
-              <p className="text-xs text-muted-foreground">{data.pendingAlerts} guardian {data.pendingAlerts === 1 ? "alert" : "alerts"} waiting (sent once WhatsApp is connected)</p>
-            )}
-          </div>
-          {sorted.length === 0 ? (
-            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-              No active batches. <Link href="/coaching/batches/new" className="underline">Create a batch</Link> first.
-            </div>
-          ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">{sorted.map((b) => <Card key={b.id} b={b} />)}</ul>
-          )}
-        </>
-      )}
-    </div>
+    <>
+      <PageHead
+        eyebrow="Attendance"
+        title="Today's classes"
+        sub={data ? fmtDate(data.today) : "Loading the class list"}
+        actions={
+          data && data.pendingAlerts > 0
+            ? <Pill tone="warn">{data.pendingAlerts} guardian {data.pendingAlerts === 1 ? "alert" : "alerts"} queued</Pill>
+            : undefined
+        }
+      />
+      {isLoading && <Loading rows={4} />}
+      {isError && <ErrorNote onRetry={() => refetch()}>Could not load today's classes.</ErrorNote>}
+      {data && (sorted.length === 0 ? (
+        <Empty
+          title="No active batches"
+          action={<Link href="/coaching/batches/new" className="okas-btn" data-size="sm">Create a batch</Link>}
+        >
+          Create a batch to start taking attendance.
+        </Empty>
+      ) : (
+        <ul className="okas-grid" style={{ listStyle: "none", margin: 0, padding: 0, gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))" }}>
+          {sorted.map((b) => <BatchCard key={b.id} b={b} />)}
+        </ul>
+      ))}
+    </>
   );
 }

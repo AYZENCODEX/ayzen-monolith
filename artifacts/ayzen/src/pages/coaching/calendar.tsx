@@ -41,7 +41,7 @@ export default function ClassCalendar() {
         map.set(key, list);
       }
     }
-    for (const list of map.values()) list.sort((a, b) => a.startTime.localeCompare(b.startTime));
+    for (const list of map.values()) if (list) list.sort((a, b) => a.startTime.localeCompare(b.startTime));
     return map;
   }, [batches]);
 

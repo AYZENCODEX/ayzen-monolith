@@ -7,14 +7,16 @@ import { useCoachingMe } from "@/components/coaching/coaching-shell";
 import { fmtDate } from "@/components/coaching/syllabus-parts";
 import { CoachingApiError } from "@/lib/coaching-api";
 import { useAttendanceSheet, useSaveAttendance, type AttendanceSheet as Sheet } from "@/lib/coaching-presence-api";
+import { Av, Empty, ErrorNote, Loading, PageHead, Pill } from "@/components/coaching/okas/ui";
+import { Text } from "@/components/coaching/okas/form";
 
 type Mark = { status: AttendanceStatus; minutes: string };
 type Draft = Record<number, Mark | undefined>;
 
-const STATUS_BTN: Record<AttendanceStatus, { label: string; on: string }> = {
-  present: { label: "Present", on: "bg-emerald-600 text-white" },
-  absent: { label: "Absent", on: "bg-red-600 text-white" },
-  late: { label: "Late", on: "bg-amber-500 text-white" },
+const STATUS_BTN: Record<AttendanceStatus, { label: string; tone: "good" | "danger" | "warn" }> = {
+  present: { label: "Present", tone: "good" },
+  absent: { label: "Absent", tone: "danger" },
+  late: { label: "Late", tone: "warn" },
 };
 const QUICK_MINUTES = [5, 10, 15, 30];
 
@@ -67,37 +69,83 @@ function SheetBody({ sheet, canMark }: { sheet: Sheet; canMark: boolean }) {
   }
 
   if (sheet.students.length === 0) {
-    return <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No students were enrolled in this batch on {fmtDate(sheet.date)}.</p>;
+    return <Empty title="No students on this date">Nobody was enrolled in this batch on {fmtDate(sheet.date)}.</Empty>;
   }
 
   return (
-    <div className="space-y-3">
-      {sheet.session?.status === "cancelled" && <p role="status" className="rounded-md bg-muted p-3 text-sm">This class is cancelled. Undo the cancellation on the syllabus page to take attendance.</p>}
-      {!sheet.isClassDay && sheet.session?.status !== "cancelled" && <p className="text-xs text-muted-foreground">{fmtDate(sheet.date)} is not a scheduled class day for this batch (extra class).</p>}
+    <div className="okas-card">
+      {sheet.session?.status === "cancelled" && (
+        <div className="okas-note" data-tone="danger" style={{ margin: "12px 16px 0" }}>
+          This class is cancelled. Undo the cancellation on the syllabus page to take attendance.
+        </div>
+      )}
+      {!sheet.isClassDay && sheet.session?.status !== "cancelled" && (
+        <p className="okas-hint" style={{ padding: "12px 16px 0" }}>{fmtDate(sheet.date)} is not a scheduled class day for this batch (extra class).</p>
+      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <p><strong>{summary.present}</strong> present · <strong>{summary.absent}</strong> absent · <strong>{summary.late}</strong> late · {summary.unmarked} not marked</p>
-        {!locked && summary.unmarked > 0 && <button className="rounded-md border px-3 py-1.5 hover:bg-muted" onClick={markRestPresent}>Mark everyone else present</button>}
+      <div className="okas-toolbar" style={{ borderBottom: "1px solid var(--ok-line)" }}>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <Pill tone="good">{summary.present} present</Pill>
+          <Pill tone="danger">{summary.absent} absent</Pill>
+          <Pill tone="warn">{summary.late} late</Pill>
+          <Pill tone="muted">{summary.unmarked} not marked</Pill>
+        </div>
+        {!locked && summary.unmarked > 0 && (
+          <button type="button" className="okas-btn" data-size="sm" onClick={markRestPresent}>Mark everyone else present</button>
+        )}
       </div>
 
-      <ul className="divide-y rounded-lg border">
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {sheet.students.map((s) => {
           const m = draft[s.studentId];
           return (
-            <li key={s.studentId} className="space-y-2 p-3">
-              <p className="font-medium">{s.fullName}{s.nickname && <span className="ml-1 text-sm font-normal text-muted-foreground">({s.nickname})</span>}</p>
-              <div role="radiogroup" aria-label={`Attendance for ${s.fullName}`} className="grid grid-cols-3 overflow-hidden rounded-md border text-sm">
-                {(Object.keys(STATUS_BTN) as AttendanceStatus[]).map((k) => (
-                  <button key={k} type="button" role="radio" aria-checked={m?.status === k} disabled={locked} onClick={() => set(s.studentId, k)}
-                    className={`px-3 py-2 disabled:opacity-60 ${m?.status === k ? STATUS_BTN[k].on : "hover:bg-muted"}`}>{STATUS_BTN[k].label}</button>
-                ))}
+            <li key={s.studentId} style={{ padding: "12px 16px", borderBottom: "1px solid var(--ok-line)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                <Av name={s.fullName} id={s.studentId} />
+                <p style={{ margin: 0, fontWeight: 600 }}>
+                  {s.fullName}
+                  {s.nickname && <span className="okas-hint" style={{ fontWeight: 400 }}> ({s.nickname})</span>}
+                </p>
+              </div>
+              <div role="radiogroup" aria-label={`Attendance for ${s.fullName}`} className="okas-mark-row">
+                {(Object.keys(STATUS_BTN) as AttendanceStatus[]).map((k) => {
+                  const on = m?.status === k;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      disabled={locked}
+                      onClick={() => set(s.studentId, k)}
+                      className="okas-btn"
+                      data-size="sm"
+                      data-tone={on ? STATUS_BTN[k].tone : undefined}
+                      style={on ? { fontWeight: 650 } : { opacity: 0.75 }}
+                    >
+                      {STATUS_BTN[k].label}
+                    </button>
+                  );
+                })}
               </div>
               {m?.status === "late" && (
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <label htmlFor={`min-${s.studentId}`} className="text-muted-foreground">Minutes late</label>
-                  <input id={`min-${s.studentId}`} inputMode="numeric" disabled={locked} className="w-16 rounded-md border bg-background px-2 py-1" value={m.minutes} onChange={(e) => setMinutes(s.studentId, e.target.value)} />
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 8 }}>
+                  <label htmlFor={`min-${s.studentId}`} className="okas-hint">Minutes late</label>
+                  <div style={{ width: 68 }}>
+                    <Text id={`min-${s.studentId}`} inputMode="numeric" value={m.minutes} onChange={(v) => setMinutes(s.studentId, v)} />
+                  </div>
                   {QUICK_MINUTES.map((q) => (
-                    <button key={q} type="button" disabled={locked} className="rounded-full border px-2.5 py-0.5 text-xs hover:bg-muted" onClick={() => setMinutes(s.studentId, String(q))}>{q}</button>
+                    <button
+                      key={q}
+                      type="button"
+                      disabled={locked}
+                      className="okas-btn"
+                      data-size="sm"
+                      data-variant="ghost"
+                      onClick={() => setMinutes(s.studentId, String(q))}
+                    >
+                      {q}
+                    </button>
                   ))}
                 </div>
               )}
@@ -107,16 +155,25 @@ function SheetBody({ sheet, canMark }: { sheet: Sheet; canMark: boolean }) {
       </ul>
 
       {!locked && (
-        <div className="sticky bottom-0 -mx-4 space-y-1 border-t bg-background p-3">
-          <div className="flex items-center gap-3">
-            <button className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-              disabled={save.isPending || records.length === 0 || !!firstError} onClick={submit}>
+        <div className="okas-sticky-save">
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button
+              type="button"
+              className="okas-btn"
+              data-variant="primary"
+              disabled={save.isPending || records.length === 0 || !!firstError}
+              onClick={submit}
+            >
               {save.isPending ? "Saving..." : records.length ? `Save ${records.length} ${records.length === 1 ? "change" : "changes"}` : "Nothing to save"}
             </button>
-            {saved && records.length === 0 && <span role="status" className="text-sm text-emerald-600">{saved}</span>}
+            {saved && records.length === 0 && <span role="status" className="okas-hint" style={{ color: "#9be8bf" }}>{saved}</span>}
           </div>
-          {firstError && <p role="alert" className="text-xs text-red-500">{firstError.message}. Late students need minutes late ({ATTENDANCE_LIMITS.minutesLateMin}-{ATTENDANCE_LIMITS.minutesLateMax}).</p>}
-          {save.isError && <p role="alert" className="text-xs text-red-500">{(save.error as CoachingApiError).message}</p>}
+          {firstError && (
+            <p role="alert" className="okas-err">
+              {firstError.message}. Late students need minutes late ({ATTENDANCE_LIMITS.minutesLateMin}-{ATTENDANCE_LIMITS.minutesLateMax}).
+            </p>
+          )}
+          {save.isError && <p role="alert" className="okas-err">{(save.error as CoachingApiError).message}</p>}
         </div>
       )}
     </div>
@@ -129,32 +186,47 @@ export default function AttendanceSheet({ id }: { id: number }) {
   const { data, isLoading, isError, error, refetch, isPlaceholderData } = useAttendanceSheet(id, date);
   const canMark = !!me && "role" in me && can(me.role, "presence.mark");
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading attendance...</p>;
+  if (isLoading) return <Loading rows={5} />;
   if (isError || !data) {
     const notFound = (error as CoachingApiError | null)?.status === 404;
     return (
-      <p className="text-sm text-red-500">
-        {notFound ? "Batch not found." : <>Could not load attendance. <button className="underline" onClick={() => refetch()}>Retry</button></>}{" "}
-        <Link href="/coaching/presence" className="underline">Back to today</Link>
-      </p>
+      <Empty
+        title={notFound ? "Batch not found" : "Could not load attendance"}
+        action={
+          <div className="okas-empty-actions">
+            {!notFound && <button className="okas-btn" onClick={() => refetch()}>Retry</button>}
+            <Link href="/coaching/presence" className="okas-btn" data-variant="ghost">Back to today</Link>
+          </div>
+        }
+      >
+        {notFound ? "This batch may have been archived or removed." : undefined}
+      </Empty>
     );
   }
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">{data.batch.name}</h2>
-          <p className="text-sm text-muted-foreground">{data.batch.subject} · {data.batch.classLevel}</p>
-        </div>
-        <label className="space-y-1 text-xs text-muted-foreground">Date
-          <input type="date" className="block rounded-md border bg-background px-3 py-1.5 text-sm text-foreground" value={data.date} min={data.minDate} max={data.today}
-            onChange={(e) => e.target.value && setDate(e.target.value === data.today ? null : e.target.value)} />
-        </label>
-      </div>
-      {/* key = batch + date: switching date starts a fresh draft; saving keeps the same draft. */}
-      <div className={isPlaceholderData ? "opacity-60" : ""}>
+    <>
+      <PageHead
+        eyebrow="Attendance"
+        title={data.batch.name}
+        sub={`${data.batch.subject} · ${data.batch.classLevel}`}
+        actions={
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
+            <div style={{ width: 170 }}>
+              <label htmlFor="sheet-date" className="okas-label">Date</label>
+              <Text
+                id="sheet-date"
+                type="date"
+                value={data.date}
+                onChange={(v) => v && setDate(v === data.today ? null : v)}
+              />
+            </div>
+          </div>
+        }
+      />
+      <div style={{ opacity: isPlaceholderData ? 0.6 : 1 }}>
         <SheetBody key={`${data.batch.id}-${data.date}`} sheet={data} canMark={canMark} />
       </div>
-    </div>
+    </>
   );
 }

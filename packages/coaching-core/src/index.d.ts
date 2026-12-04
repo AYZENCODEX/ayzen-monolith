@@ -222,6 +222,12 @@ export const MESSAGE_TEMPLATES: Readonly<{
   paymentNotReceived: "payment_not_received"; absent: "absent"; late: "late"; testResult: "test_result"; welcome: "welcome";
 }>;
 export const MESSAGE_TEMPLATE_IDS: readonly MessageTemplate[];
+export const MESSAGE_CAP_PER_STUDENT: number;
+export const MESSAGE_CAP_FLOOR: number;
+export function monthlyMessageCap(studentCount: number): number;
+export const LAPSE_GRACE_DAYS: number;
+export function isLapsed(periodEnd: string | null | undefined, now?: Date, graceDays?: number): boolean;
+
 export const MESSAGE_LIMITS: Readonly<{
   bodyMax: number; maxAttempts: number; retryBaseSeconds: number; retryMaxSeconds: number;
   batchSize: number; logPageMax: number; inboundBodyMax: number;
