@@ -8,3 +8,5 @@ export * from "./attendance.mjs";
 export * from "./dates.mjs";
 export * from "./presence-report.mjs";
 export * from "./payments.mjs";
+export * from "./messaging.mjs";
+export * from "./tests.mjs";

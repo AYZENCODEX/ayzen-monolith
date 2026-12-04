@@ -18,6 +18,10 @@ import PaymentsBatch from "./payments-batch";
 import DueList from "./due-list";
 import VerifyRequests from "./verify-requests";
 import Invoices from "./invoices";
+import TestEntry from "./test-entry";
+import ProgressReport from "./progress-report";
+import ConsoleDashboard from "./console";
+import MessageLog from "./message-log";
 
 function flatten(items: readonly NavItem[]): NavItem[] {
   return items.flatMap((i) => (i.children ? flatten(i.children) : [i]));
@@ -55,6 +59,10 @@ export default function CoachingPage() {
   else if (location === "/coaching/payments/due") body = <RequirePermission permission="payments.view"><DueList /></RequirePermission>;
   else if (location === "/coaching/payments/verify") body = <RequirePermission permission="payments.verify"><VerifyRequests /></RequirePermission>;
   else if (location === "/coaching/payments/invoices") body = <RequirePermission permission="payments.view"><Invoices /></RequirePermission>;
+  else if (location === "/coaching/students/tests") body = <RequirePermission permission="tests.enter"><TestEntry /></RequirePermission>;
+  else if (location === "/coaching/students/progress") body = <RequirePermission permission="students.view"><ProgressReport /></RequirePermission>;
+  else if (location === "/coaching/console") body = <RequirePermission permission="console.view"><ConsoleDashboard /></RequirePermission>;
+  else if (location === "/coaching/messages") body = <RequirePermission permission="guardian.view"><MessageLog /></RequirePermission>;
   else if (sheet) body = <RequirePermission permission="presence.view"><AttendanceSheet id={Number(sheet[1])} /></RequirePermission>;
   else if (syllabus) body = <RequirePermission permission="batches.view"><BatchSyllabus id={Number(syllabus[1])} /></RequirePermission>;
   else if (batchEdit) body = <RequirePermission permission="batches.manage"><BatchEdit id={Number(batchEdit[1])} /></RequirePermission>;

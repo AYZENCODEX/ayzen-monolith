@@ -3669,4 +3669,159 @@ $$`,
   "ALTER TABLE vault_activity_log ADD COLUMN IF NOT EXISTS ip TEXT",
   // Developer keys: per-module ownership ('' = shared / legacy).
   "ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS module TEXT NOT NULL DEFAULT ''",
+
+  // Phase 4B/5: guardian messaging outbox + inbound replies (migration 139).
+  `-- Phase 5: guardian messaging outbox, inbound replies.
+-- One row per message we owe a guardian; dedupe_key makes the sweep idempotent.
+
+CREATE TABLE IF NOT EXISTS coaching_messages (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  student_id INTEGER REFERENCES coaching_students(id) ON DELETE CASCADE,
+  guardian_id INTEGER REFERENCES coaching_guardians(id) ON DELETE SET NULL,
+  invoice_id INTEGER REFERENCES coaching_invoices(id) ON DELETE SET NULL,
+  alert_id INTEGER REFERENCES coaching_alert_queue(id) ON DELETE SET NULL,
+  channel TEXT NOT NULL DEFAULT 'whatsapp',
+  template TEXT NOT NULL,
+  to_phone TEXT,
+  body TEXT,
+  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  status TEXT NOT NULL DEFAULT 'queued',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  last_error TEXT,
+  provider_message_id TEXT,
+  dedupe_key TEXT,
+  sent_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  ALTER TABLE coaching_messages DROP CONSTRAINT IF EXISTS coaching_messages_channel_chk;
+  ALTER TABLE coaching_messages ADD CONSTRAINT coaching_messages_channel_chk
+    CHECK (channel IN ('whatsapp', 'sms', 'log'));
+  ALTER TABLE coaching_messages DROP CONSTRAINT IF EXISTS coaching_messages_status_chk;
+  ALTER TABLE coaching_messages ADD CONSTRAINT coaching_messages_status_chk
+    CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'skipped'));
+  ALTER TABLE coaching_messages DROP CONSTRAINT IF EXISTS coaching_messages_attempts_chk;
+  ALTER TABLE coaching_messages ADD CONSTRAINT coaching_messages_attempts_chk
+    CHECK (attempts >= 0);
+END
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS coaching_messages_dedupe_uq
+  ON coaching_messages (workspace_id, dedupe_key);
+CREATE INDEX IF NOT EXISTS coaching_messages_drain_idx
+  ON coaching_messages (status, next_attempt_at);
+CREATE INDEX IF NOT EXISTS coaching_messages_student_idx
+  ON coaching_messages (workspace_id, student_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS coaching_whatsapp_inbound (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER REFERENCES coaching_workspaces(id) ON DELETE SET NULL,
+  from_phone TEXT NOT NULL,
+  body TEXT NOT NULL,
+  intent TEXT,
+  outcome TEXT,
+  provider_message_id TEXT,
+  guardian_id INTEGER REFERENCES coaching_guardians(id) ON DELETE SET NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS coaching_inbound_provider_uq
+  ON coaching_whatsapp_inbound (provider_message_id);
+CREATE INDEX IF NOT EXISTS coaching_inbound_phone_idx
+  ON coaching_whatsapp_inbound (from_phone, created_at DESC);
+
+-- Gateway payments (Phase 4b) reuse coaching_payments; migration 137 already owns the (method, gateway_ref)
+-- idempotency index, so nothing is added here.
+
+INSERT INTO service_table_ownership (service_key, table_name) VALUES
+  ('coaching', 'coaching_messages'), ('coaching', 'coaching_whatsapp_inbound')
+ON CONFLICT (service_key, table_name) DO NOTHING;`,
+
+  // Phase 6: tests, marks and derived topic mastery (migration 140).
+  `-- Phase 6: tests, marks, results files and derived topic mastery.
+
+CREATE TABLE IF NOT EXISTS coaching_tests (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  batch_id INTEGER NOT NULL REFERENCES coaching_batches(id) ON DELETE CASCADE,
+  topic_id INTEGER REFERENCES coaching_batch_topics(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  test_date TEXT NOT NULL,
+  max_marks INTEGER NOT NULL,
+  created_by INTEGER NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  ALTER TABLE coaching_tests DROP CONSTRAINT IF EXISTS coaching_tests_max_marks_chk;
+  ALTER TABLE coaching_tests ADD CONSTRAINT coaching_tests_max_marks_chk
+    CHECK (max_marks BETWEEN 1 AND 1000);
+  ALTER TABLE coaching_tests DROP CONSTRAINT IF EXISTS coaching_tests_title_chk;
+  ALTER TABLE coaching_tests ADD CONSTRAINT coaching_tests_title_chk
+    CHECK (btrim(title) <> '');
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS coaching_tests_batch_idx
+  ON coaching_tests (workspace_id, batch_id, test_date DESC);
+
+CREATE TABLE IF NOT EXISTS coaching_test_results (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  test_id INTEGER NOT NULL REFERENCES coaching_tests(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+  marks NUMERIC(6,2),
+  note TEXT,
+  file_url TEXT,
+  file_name TEXT,
+  entered_by INTEGER NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  ALTER TABLE coaching_test_results DROP CONSTRAINT IF EXISTS coaching_test_results_marks_chk;
+  ALTER TABLE coaching_test_results ADD CONSTRAINT coaching_test_results_marks_chk
+    CHECK (marks IS NULL OR marks >= 0);
+END
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS coaching_test_results_uq
+  ON coaching_test_results (test_id, student_id);
+CREATE INDEX IF NOT EXISTS coaching_test_results_student_idx
+  ON coaching_test_results (workspace_id, student_id);
+
+CREATE TABLE IF NOT EXISTS coaching_topic_mastery (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+  topic_id INTEGER NOT NULL REFERENCES coaching_batch_topics(id) ON DELETE CASCADE,
+  mastery_pct INTEGER NOT NULL,
+  sample_count INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'tests',
+  measured_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  ALTER TABLE coaching_topic_mastery DROP CONSTRAINT IF EXISTS coaching_topic_mastery_pct_chk;
+  ALTER TABLE coaching_topic_mastery ADD CONSTRAINT coaching_topic_mastery_pct_chk
+    CHECK (mastery_pct BETWEEN 0 AND 100);
+END
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS coaching_topic_mastery_uq
+  ON coaching_topic_mastery (student_id, topic_id);
+
+INSERT INTO service_table_ownership (service_key, table_name) VALUES
+  ('coaching', 'coaching_tests'), ('coaching', 'coaching_test_results'), ('coaching', 'coaching_topic_mastery')
+ON CONFLICT (service_key, table_name) DO NOTHING;`,
 ];

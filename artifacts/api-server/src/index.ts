@@ -25,6 +25,7 @@ import { startFinanceReportScheduleCron } from "./finance/jobs/report-schedule";
 import { startFinanceInvoiceReminderCron } from "./finance/jobs/invoice-reminder";
 import { startFinanceLateFeeCron } from "./finance/jobs/late-fee";
 import { startCoachingInvoiceCron } from "./lib/coaching-invoice-cron";
+import { startCoachingMessageCron } from "./lib/coaching-message-cron";
 import { startMailScheduleCron } from "./lib/mail-schedule-cron";
 import { startMailDigestCron } from "./lib/mail-notification-digest";
 import { startVaultBackupScheduleCron, startVaultBackupMissedWatchdog } from "./vault/application/backup/schedule-cron";
@@ -174,6 +175,7 @@ const server = app.listen(port, () => {
   startFinanceInvoiceReminderCron();
   startFinanceLateFeeCron();
   startCoachingInvoiceCron();
+  startCoachingMessageCron();
   startMailScheduleCron();
   startMailDigestCron();
   startVaultBackupScheduleCron();

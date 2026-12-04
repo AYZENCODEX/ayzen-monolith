@@ -207,3 +207,50 @@ export interface InvoiceSummary {
   outstandingCount: number; outstanding: number; overdueCount: number; overdue: number; collectionPct: number;
 }
 export function summarizeInvoices(rows: readonly { amount: number; status: string; dueAt: string }[], todayIso: string): InvoiceSummary;
+
+// --- Phase 5: guardian messaging -----------------------------------------------------------------------------------
+export type MessageChannel = "whatsapp" | "sms" | "log";
+export type MessageStatus = "queued" | "sending" | "sent" | "failed" | "skipped";
+export type MessageTemplate =
+  | "invoice_created" | "payment_due" | "payment_received" | "payment_not_received"
+  | "absent" | "late" | "test_result" | "welcome";
+export type InboundIntent = "paid" | "stop" | "help" | "balance" | "unknown";
+export const MESSAGE_CHANNELS: readonly MessageChannel[];
+export const MESSAGE_STATUSES: readonly MessageStatus[];
+export const MESSAGE_TEMPLATES: Readonly<{
+  invoiceCreated: "invoice_created"; paymentDue: "payment_due"; paymentReceived: "payment_received";
+  paymentNotReceived: "payment_not_received"; absent: "absent"; late: "late"; testResult: "test_result"; welcome: "welcome";
+}>;
+export const MESSAGE_TEMPLATE_IDS: readonly MessageTemplate[];
+export const MESSAGE_LIMITS: Readonly<{
+  bodyMax: number; maxAttempts: number; retryBaseSeconds: number; retryMaxSeconds: number;
+  batchSize: number; logPageMax: number; inboundBodyMax: number;
+}>;
+export function renderMessage(template: string, ctx?: Record<string, unknown>): string | null;
+export function canMessageGuardian(guardian: { phone?: string | null; whatsappOptIn?: boolean; whatsapp_opt_in?: boolean } | null | undefined): boolean;
+export function whatsappTarget(phone: string | null | undefined): string | null;
+export function retryDelaySeconds(attempts: number): number;
+export function shouldRetry(attempts: number): boolean;
+export function isRetryableStatus(status: string): boolean;
+export function parseInboundIntent(body: string | null | undefined): InboundIntent;
+export function summarizeMessages(rows: readonly { status?: string }[]): {
+  total: number; queued: number; sending: number; sent: number; failed: number; skipped: number;
+};
+export function alertDedupeKey(alertId: number): string;
+export function invoiceCreatedDedupeKey(invoiceId: number): string;
+export function testResultDedupeKey(resultId: number): string;
+
+// --- Phase 6: tests, marks, mastery --------------------------------------------------------------------------------
+export const TEST_LIMITS: Readonly<{
+  titleMax: number; maxMarksMax: number; noteMax: number; fileUrlMax: number; pageMax: number; passPct: number;
+}>;
+export function gradeOf(pct: number): string;
+export function percentOf(marks: number, maxMarks: number): number | null;
+export function validateTestInput(input: unknown, today?: string): 
+  | { ok: true; value: { title: string; testDate: string; maxMarks: number; batchId: number | null; topicId: number | null } }
+  | { ok: false; errors: Record<string, string> };
+export function parseMarks(raw: unknown, maxMarks: number): { ok: true; value: number | null } | { ok: false; error: string };
+export function averagePct(series: readonly number[]): number | null;
+export function improvementOf(series: readonly number[]): { first: number; last: number; delta: number; pct: number; direction: "up" | "down" | "flat" } | null;
+export function masteryOf(series: readonly number[]): number | null;
+export function isPass(pct: number, passPct?: number): boolean;
