@@ -392,3 +392,11 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
   .sx .acct-grid>*{min-height:88px}
   .sx .sqt-v,.sx .kpi.solo strong{font-size:clamp(17px,1.5vw,21px)}
 }
+/* Phones: smaller 2-column tiles (wider-than-tall so they stay short), titles clipped inside */
+@media(max-width:899px){
+  .sx .card.sqt,.sx .kpi.solo,.sx .acct-grid>*{aspect-ratio:1.4/1;padding:10px 11px!important}
+  .sx .sqt-v,.sx .kpi.solo strong{font-size:clamp(16px,4.6vw,19px)}
+  .sx .sqt-h,.sx .kpi.solo small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sx .acct-grid>*>span:first-child{width:24px!important;height:24px!important}
+  .sx .acct-grid b{font-size:12px!important}
+}
