@@ -49,7 +49,7 @@ type InvoiceRow = {
 async function loadInvoice(workspaceId: number, invoiceId: number): Promise<InvoiceRow | null> {
   const r = await db.execute(sql`
     SELECT i.id, i.workspace_id, i.student_id, i.batch_id, i.period, i.amount, i.due_at, i.status, i.paid_at,
-           s.full_name, s.nickname, b.title AS batch_title,
+           s.full_name, s.nickname, b.name AS batch_title,
            (SELECT g.name FROM coaching_guardians g WHERE g.student_id = s.id ORDER BY g.id LIMIT 1) AS guardian_name
     FROM coaching_invoices i
     JOIN coaching_students s ON s.id = i.student_id
