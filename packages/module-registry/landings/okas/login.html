@@ -223,7 +223,7 @@ function tabs(){return `<div class="zp-tabs" role="tablist" style="--i:${S.tab==
 function stepper(){return `<nav class="zp-stepper"><ol>${STEPS.map((l,i)=>`<li class="${i<S.su?"is-done":i===S.su?"is-now":""}"></li>`).join("")}</ol><p>Step ${S.su+1} of 5: ${STEPS[S.su]}</p></nav>`}
 const passBtn=(id)=>`<button type="button" class="zp-trail" id="${id}" aria-label="Show password">${eye}</button>`;
 function bindPass(id,inp){const b=$("#"+id),i=$("#"+inp);b.onclick=()=>{i.type=i.type==="password"?"text":"password"}}
-function view(html,showTabs){root.innerHTML=(showTabs?tabs():"")+`<div class="zp-view">${html}</div>`+(S.li&&S.li.step?"":`<p class="zp-foot">${S.tab==="in"?'New to AYZEN? <button data-tab="up">Sign up</button>':'Already have an account? <button data-tab="in">Sign in</button>'}</p>`);root.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{if(b.dataset.tab==="up"){location.assign("/register"+(NX&&NEXT===NX?"?next="+encodeURIComponent(NX):""));return}S.tab=b.dataset.tab;S.li=null;S.rs=0;render()});}
+function view(html,showTabs){root.innerHTML=(showTabs?tabs():"")+`<div class="zp-view">${html}</div>`+(S.li&&S.li.step?"":`<p class="zp-foot">${S.tab==="in"?'New to AYZEN? <button data-tab="up">Sign up</button>':'Already have an account? <button data-tab="in">Sign in</button>'}</p>`);root.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.li=null;S.rs=0;render()});}
 const val=id=>$("#"+id).value;
 function render(){S.rs?reset():S.tab==="in"?(S.li&&S.li.step?stepup():signin()):signup()}
 /* ---- authenticator + passkeys (module account security) ---- */
