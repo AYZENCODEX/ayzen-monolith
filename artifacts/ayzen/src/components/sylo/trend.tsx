@@ -186,8 +186,10 @@ export function SqTile({ label, value, hint, tone }: { label: string; value: Rea
   return (
     <div className="card sqt">
       <div className="mono sqt-l">{label}</div>
-      <div className="sqt-v" style={{ color: tone }}>{value}</div>
-      {hint && <div className="mono sqt-h">{hint}</div>}
+      <div className="sqt-b">
+        <div className="sqt-v" style={{ color: tone }}>{value}</div>
+        {hint && <div className="mono sqt-h">{hint}</div>}
+      </div>
     </div>
   );
 }

@@ -351,13 +351,52 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
 .sx .codecard .dl{color:var(--di);font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase}
 @media(max-width:600px){.sx .codes{grid-template-columns:1fr}}
 
-/* Compact stat tiles — dashboard / console (small, grid-packed, left-aligned) */
-.sx .kpi.solo,.sx .card.sqt{display:block;text-align:left;padding:12px 14px;min-width:0;overflow:hidden;position:relative}
-.sx .card.sqt::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:2px;background:var(--c,var(--ac));border-radius:2px}
-.sx .kpi.solo::before{display:none}
-.sx .kpi.solo strong{font-size:clamp(18px,2.2vw,24px);margin:5px 0 2px;overflow-wrap:anywhere}
-.sx .sqt-l{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--di)}
-.sx .sqt-v{font:600 clamp(17px,2vw,22px)/1.15 var(--head);margin:6px 0 3px;overflow-wrap:anywhere}
-.sx .sqt-h{font-size:10.5px;color:var(--mu);overflow-wrap:anywhere}
-.sx .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+/* Bento stat tiles — 2 columns on phones, 4 on desktop, square, label top / value bottom */
+.sx .tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:900px){.sx .tgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}
 .sx .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start}
+.sx .card.sqt,.sx .kpi.solo{aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;
+  padding:14px;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:14px;margin:0;
+  background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,.065))}
+.sx .kpi.solo{border-right:1px solid var(--line)}
+.sx .card.sqt::before,.sx .kpi.solo::before{display:none}
+.sx .sqt-l,.sx .kpi.solo label{font:500 9.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--di)}
+.sx .sqt-b{display:grid;gap:3px;width:100%;min-width:0}
+.sx .sqt-v,.sx .kpi.solo strong{font:600 clamp(18px,5.2vw,26px)/1.1 var(--head);margin:0;overflow-wrap:anywhere}
+.sx .sqt-h,.sx .kpi.solo small{font-size:10.5px;color:var(--mu);overflow-wrap:anywhere}
+@media(min-width:900px){.sx .sqt-v,.sx .kpi.solo strong{font-size:clamp(20px,1.9vw,28px)}}
+/* square account tiles on info / credentials pickers */
+.sx .acct-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:900px){.sx .acct-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.sx .acct-grid>*{aspect-ratio:1/1;flex-direction:column!important;align-items:flex-start!important;justify-content:space-between;padding:14px!important;text-align:left;gap:8px!important}
+.sx .acct-grid .text-lg{display:none}
+/* Desktop: keep tiles compact (square only on phones, where the 2x2 grid makes them a comfortable size) */
+@media(min-width:900px){
+  .sx .card.sqt,.sx .kpi.solo{aspect-ratio:auto;min-height:104px;gap:10px}
+  .sx .acct-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  .sx .acct-grid>*{aspect-ratio:auto;min-height:110px}
+}
+/* Smaller tiles; titles always stay inside the card */
+.sx .tgrid,.sx .acct-grid{gap:8px}
+.sx .card.sqt,.sx .kpi.solo,.sx .acct-grid>*{overflow:hidden;padding:11px 12px!important}
+.sx .sqt-v,.sx .kpi.solo strong{font-size:clamp(16px,4.4vw,21px)}
+.sx .sqt-l,.sx .kpi.solo label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx .acct-grid>*{min-width:0}
+.sx .acct-grid>*>span:not(:first-child),.sx .acct-grid b{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx .acct-grid b{font-size:12.5px!important}
+.sx .acct-grid>*>span:first-child{width:28px!important;height:28px!important;flex:none}
+.sx .acct-grid>*>span:first-child svg{width:14px!important;height:14px!important}
+@media(min-width:900px){
+  .sx .card.sqt,.sx .kpi.solo{min-height:84px}
+  .sx .acct-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+  .sx .acct-grid>*{min-height:88px}
+  .sx .sqt-v,.sx .kpi.solo strong{font-size:clamp(17px,1.5vw,21px)}
+}
+/* Phones: smaller 2-column tiles (wider-than-tall so they stay short), titles clipped inside */
+@media(max-width:899px){
+  .sx .card.sqt,.sx .kpi.solo,.sx .acct-grid>*{aspect-ratio:1.4/1;padding:10px 11px!important}
+  .sx .sqt-v,.sx .kpi.solo strong{font-size:clamp(16px,4.6vw,19px)}
+  .sx .sqt-h,.sx .kpi.solo small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sx .acct-grid>*>span:first-child{width:24px!important;height:24px!important}
+  .sx .acct-grid b{font-size:12px!important}
+}

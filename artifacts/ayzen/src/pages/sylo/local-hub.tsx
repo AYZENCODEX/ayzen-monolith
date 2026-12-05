@@ -295,7 +295,7 @@ function LocalViewInner({ view }: { view: LocalMode }) {
               <Stat label="Age" value={age(a.account_create_date) ?? "—"} />
               <Stat label="Owned for" value={age(a.account_buy_date) ?? "—"} />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            <div className="acct-grid">
               <AccountProgress id={a.id} kind="value" label="Value improvement" nowValue={worth || null} />
               <AccountProgress id={a.id} kind="follower" label="Follower improvement" nowValue={Number(String(a.followers ?? "").replace(/[^\d.]/g, "")) || null} />
             </div>
@@ -319,7 +319,7 @@ function LocalViewInner({ view }: { view: LocalMode }) {
 
     if (view === "credentials") {
       if (!acct) return (
-        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="acct-grid">
           <Tile href={`${base}/account`} icon={KeyRound} tint="text-primary bg-primary/10 border-primary/25" title={`${a.category} account`} sub={a.username || a.email} hint="Main · Recovery" />
           <Tile href={`${base}/mail`} icon={Mail} tint="text-cyan-400 bg-cyan-400/10 border-cyan-400/25" title="Mail server" sub={a.email} hint="IMAP / SMTP configuration" />
         </div>
@@ -354,7 +354,7 @@ function LocalViewInner({ view }: { view: LocalMode }) {
 
     // info
     if (!acct) return (
-      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="acct-grid">
         <Tile href={`${base}/stats`} icon={BarChart2} tint="text-amber-400 bg-amber-400/10 border-amber-400/25" title="Followers & value" sub={[a.followers && `${a.followers} followers`, money(worth)].filter(Boolean).join(" · ") || null} hint="Dates, followers, worth" />
         <Tile href={`${base}/seller`} icon={Store} tint="text-orange-400 bg-orange-400/10 border-orange-400/25" title="Seller" sub={a.seller_name} hint="Who sold it and where" />
       </div>
