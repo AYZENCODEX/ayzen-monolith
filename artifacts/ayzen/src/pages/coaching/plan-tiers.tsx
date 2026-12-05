@@ -16,15 +16,16 @@ export default function PlanTiers() {
       <PageHead
         eyebrow="Subscription"
         title="Okas plans"
-        sub="Taka values are exactly what the owner stated. A plan whose price is not decided yet shows 'price not set' instead of a made up number."
+        sub="Every taka value here is exactly what the owner stated. A plan with no decided price shows 'price not set', never 0."
       />
 
       <div className="okas-card" style={{ marginBottom: 12 }}>
         <div className="okas-card-body" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
           <Info size={14} style={{ flex: "none", marginTop: 2 }} />
           <p className="okas-hint" style={{ margin: 0 }}>
-            Lite is priced at 625, exactly half of Okas Go (1,250). The other ratio notes (GO .50 / XP .25 / HEXA 2) are still not applied: they conflict with the stated GO price.
-            Overrides set here are workspace-local and need no deploy.
+            Go 1,250 · Go+ 1,750 · Go Premium 3,000 · XP 2,500 · XP+ 3,500 · Hexa 3,750 · Hexa+ 5,250 · Lite 625 BDT, all flat monthly rates as stated.
+            Capacity is only shown where the owner gave a number (Go 50, Premium 100, XP 200, Hexa 300, Lite 50). Go+, XP+ and Hexa+ show "student cap not set" until that is decided.
+            Edits here are workspace overrides, applied immediately and reversible with Reset to stated.
           </p>
         </div>
       </div>

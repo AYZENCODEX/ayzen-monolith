@@ -27,6 +27,19 @@
   --ok-radius-sm: 9px;
   --ok-sidebar-w: 246px;
   --ok-topbar-h: 58px;
+  /* Alias the light-theme names used by the newer form/step/pick components
+     onto this console palette, so they never fall back to pale defaults. */
+  --okas-bg: var(--ok-bg);
+  --okas-surface: var(--ok-panel);
+  --okas-surface-2: rgba(255, 255, 255, 0.045);
+  --okas-line: var(--ok-line);
+  --okas-ink: var(--ok-text);
+  --okas-ink-2: var(--ok-text-2);
+  --okas-ink-3: var(--ok-muted);
+  --okas-accent: var(--ok-accent);
+  --okas-accent-soft: #57f0d5;
+  --okas-accent-wash: var(--ok-accent-dim);
+  --okas-danger: var(--ok-danger);
 
   background:
     radial-gradient(1200px 600px at 78% -10%, rgba(47, 227, 196, 0.07), transparent 60%),
@@ -95,9 +108,18 @@
 .okas-nav { display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .okas-nav-group { display: flex; flex-direction: column; gap: 2px; }
 .okas-nav-label {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  background: none; border: 0; cursor: pointer; text-align: left;
   font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase;
-  color: var(--ok-muted-2); padding: 0 8px 4px; font-weight: 600;
+  color: var(--ok-muted-2); padding: 2px 8px 5px; font-weight: 600;
+  border-radius: 7px; transition: color 0.15s, background 0.15s;
 }
+.okas-nav-label:hover { color: var(--ok-text-2); background: rgba(255, 255, 255, 0.03); }
+.okas-nav-group[data-open="true"] > .okas-nav-label { color: var(--ok-muted); }
+.okas-nav-label .okas-badge { margin-left: auto; }
+.okas-nav-chev { margin-left: auto; color: var(--ok-muted-2); transition: transform 0.18s ease; }
+.okas-nav-label[aria-expanded="true"] .okas-nav-chev { transform: rotate(180deg); }
+.okas-nav-group[data-open="false"] { gap: 0; }
 .okas-nav-item {
   display: flex; align-items: center; gap: 9px;
   padding: 7px 9px; border-radius: 8px;
@@ -926,3 +948,20 @@
 .okas-pick-row:hover { background: var(--okas-surface-2, #f7f5f0); }
 .okas-pick-row[data-active="true"] { background: var(--okas-accent-wash, rgba(27,107,74,.10)); }
 .okas-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; padding: 14px; border-radius: 12px; background: var(--okas-surface-2, #f7f5f0); }
+
+
+/* --- syllabus topics ----------------------------------------------------- */
+.okas-topics { list-style: none; margin: 0; padding: 0; }
+.okas-topic { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--ok-line); }
+.okas-topic:last-child { border-bottom: 0; }
+.okas-topic-main { display: flex; align-items: center; gap: 12px; }
+.okas-topic-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.okas-topic-title { font-size: 13.5px; font-weight: 560; letter-spacing: -0.01em; }
+.okas-topic-pos { color: var(--ok-muted); font-variant-numeric: tabular-nums; }
+.okas-topic-acts { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 46px; }
+@media (max-width: 640px) { .okas-topic-acts { padding-left: 0; } }
+.okas-sessionlist { list-style: none; margin: 0; padding: 0; }
+.okas-sessionlist li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--ok-line); font-size: 13px; }
+.okas-sessionlist li:last-child { border-bottom: 0; }
+.okas-session-what { font-weight: 520; }
+.okas-span { grid-column: 1 / -1; }

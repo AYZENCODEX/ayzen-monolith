@@ -210,23 +210,61 @@ function isActive(location: string, path: string): boolean {
 
 function NavList({ groups, badges, onNavigate }: { groups: { group: string; items: FlatItem[] }[]; badges: Record<string, { count: number; tone?: "warn" | "danger" }>; onNavigate?: () => void }) {
   const [location] = useLocation();
+  // Hierarchical sidebar: each group is a parent that opens and closes.
+  // The group holding the current page is always open; the rest remember
+  // what the teacher left them as.
+  const [closed, setClosed] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("okas.nav.closed");
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  function toggle(group: string) {
+    setClosed((prev) => {
+      const next = prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group];
+      try {
+        localStorage.setItem("okas.nav.closed", JSON.stringify(next));
+      } catch {
+        /* private mode: just do not persist */
+      }
+      return next;
+    });
+  }
   return (
     <nav className="okas-nav">
-      {groups.map(({ group, items }) => (
-        <div className="okas-nav-group" key={group}>
-          <div className="okas-nav-label">{group}</div>
-          {items.map((item) => {
-            const badge = badges[item.path];
-            return (
-              <Link key={item.key} href={item.path} onClick={onNavigate} className="okas-nav-item" data-active={isActive(location, item.path)}>
-                {ICON_OF[item.path] ?? <LayoutDashboard />}
-                <span>{item.label}</span>
-                {badge && badge.count > 0 && <span className="okas-badge" data-tone={badge.tone}>{badge.count > 99 ? "99+" : badge.count}</span>}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+      {groups.map(({ group, items }) => {
+        const hasActive = items.some((i) => isActive(location, i.path));
+        const open = hasActive || !closed.includes(group);
+        const alert = items.reduce((n, i) => n + (badges[i.path]?.count ?? 0), 0);
+        const alertTone = items.map((i) => badges[i.path]).find((b) => b && b.count > 0)?.tone;
+        return (
+          <div className="okas-nav-group" key={group} data-open={open}>
+            <button
+              type="button"
+              className="okas-nav-label"
+              aria-expanded={open}
+              onClick={() => toggle(group)}
+            >
+              <span>{group}</span>
+              {!open && alert > 0 && <span className="okas-badge" data-tone={alertTone}>{alert > 99 ? "99+" : alert}</span>}
+              <ChevronDown className="okas-nav-chev" size={13} data-open={open} />
+            </button>
+            {open && items.map((item) => {
+              const badge = badges[item.path];
+              return (
+                <Link key={item.key} href={item.path} onClick={onNavigate} className="okas-nav-item" data-active={isActive(location, item.path)}>
+                  {ICON_OF[item.path] ?? <LayoutDashboard />}
+                  <span>{item.label}</span>
+                  {badge && badge.count > 0 && <span className="okas-badge" data-tone={badge.tone}>{badge.count > 99 ? "99+" : badge.count}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        );
+      })}
     </nav>
   );
 }

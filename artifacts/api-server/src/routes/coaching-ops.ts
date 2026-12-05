@@ -10,7 +10,7 @@ import {
 } from "@workspace/db";
 import {
   attendanceHeatmap, planBatchMerge, planStudentMigration, quickView,
-  resolveOkasPlan, todayInDhaka, validateAbsenceRequest, validateBackupRequest,
+  OKAS_PLAN_CATALOG, resolveOkasPlan, todayInDhaka, validateAbsenceRequest, validateBackupRequest,
   validatePlanOverride, canTransitionAbsenceRequest, canTransitionBackupRequest,
   isIsoDate,
 } from "@ayzen/coaching-core";
@@ -478,9 +478,20 @@ router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void>
   const m = await requireCoachingPermission(req, res, "console.view");
   if (!m) return;
   const [tiers, overrides] = await Promise.all([
-    db.select().from(PT).orderBy(asc(PT.sortOrder)),
-    db.select().from(PO).where(eq(PO.workspaceId, m.workspaceId)),
+    // Pre-migration the tier table does not exist yet: serve the same catalog
+    // the seed would insert so the Plans screen is not a dead end.
+    db.select().from(PT).orderBy(asc(PT.sortOrder)).catch(() => [] as (typeof PT.$inferSelect)[]),
+    db.select().from(PO).where(eq(PO.workspaceId, m.workspaceId)).catch(() => [] as (typeof PO.$inferSelect)[]),
   ]);
+  if (!tiers.length) {
+    res.json({
+      tiers: OKAS_PLAN_CATALOG.map((t) => ({
+        ...t, stated: { priceBdt: t.priceBdt, priceLabel: t.priceLabel, studentLimit: t.studentLimit },
+        override: null, overrideAllowed: false, note: "catalog default (tier table empty)", source: "catalog",
+      })),
+    });
+    return;
+  }
   const byKey = new Map(overrides.map((o) => [o.planKey, o]));
   res.json({
     tiers: tiers.map((t) => {

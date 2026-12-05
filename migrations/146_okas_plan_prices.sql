@@ -16,7 +16,7 @@ INSERT INTO coaching_plan_tiers (key, name, price_bdt, price_label, student_limi
   ('xp_plus',    'Okas XP+',        3500, '3.5K',  NULL, 'flat', NULL, 5, 'Owner stated 3.5K; capacity not stated.'),
   ('hexa',       'Okas Hexa',       3750, '3.75K', 300,  'flat', NULL, 6, 'Owner stated 3.75K and capacity 300.'),
   ('hexa_plus',  'Okas Hexa+',      5250, '5.25K', NULL, 'flat', NULL, 7, 'Owner stated 5.25K; capacity not stated.'),
-  ('lite',       'Okas Lite',       NULL, NULL,    50,   'per_student', NULL, 8, 'Owner: price depends on something not named yet; capacity 50.')
+  ('lite',       'Okas Lite',       625,  '625',   50,   'flat', NULL, 8, 'Owner: Lite is half of Okas Go, so 625 BDT. Capacity 50.')
 ON CONFLICT (key) DO UPDATE SET
   name = EXCLUDED.name,
   price_bdt = EXCLUDED.price_bdt,
