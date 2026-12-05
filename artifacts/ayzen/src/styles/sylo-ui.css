@@ -370,3 +370,9 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
 @media(min-width:900px){.sx .acct-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .sx .acct-grid>*{aspect-ratio:1/1;flex-direction:column!important;align-items:flex-start!important;justify-content:space-between;padding:14px!important;text-align:left;gap:8px!important}
 .sx .acct-grid .text-lg{display:none}
+/* Desktop: keep tiles compact (square only on phones, where the 2x2 grid makes them a comfortable size) */
+@media(min-width:900px){
+  .sx .card.sqt,.sx .kpi.solo{aspect-ratio:auto;min-height:104px;gap:10px}
+  .sx .acct-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  .sx .acct-grid>*{aspect-ratio:auto;min-height:110px}
+}
