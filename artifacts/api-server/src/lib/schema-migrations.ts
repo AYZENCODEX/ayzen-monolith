@@ -3939,4 +3939,33 @@ ON CONFLICT (service_key, table_name) DO NOTHING;`,
   `ALTER TABLE coaching_notes ADD COLUMN IF NOT EXISTS title TEXT`,
   `CREATE INDEX IF NOT EXISTS coaching_notes_student_visibility_idx
     ON coaching_notes(student_id, visibility)`,
+
+  // ── 143_okass_student_link_codes ────────────────────────────────────────
+  // Redeem-code student linking (PR #44 follow-up). Additive only: one new
+  // table, no existing row touched. Stores the HMAC of a code, never the code.
+  `CREATE TABLE IF NOT EXISTS coaching_student_link_codes (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    created_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    consumed_at TIMESTAMPTZ,
+    consumed_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    revoked_at TIMESTAMPTZ,
+    revoked_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT coaching_student_link_codes_hash_uq UNIQUE (code_hash)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_student_link_codes_live_uq
+    ON coaching_student_link_codes (student_id)
+    WHERE consumed_at IS NULL AND revoked_at IS NULL`,
+  `CREATE INDEX IF NOT EXISTS coaching_student_link_codes_student_idx
+    ON coaching_student_link_codes (student_id, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS coaching_student_link_codes_expiry_idx
+    ON coaching_student_link_codes (expires_at)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES
+    ('coaching', 'coaching_student_link_codes')
+  ON CONFLICT (service_key, table_name) DO NOTHING;`,
 ];

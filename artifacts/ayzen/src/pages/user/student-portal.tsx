@@ -10,10 +10,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { getApiBase } from "@/lib/api-base";
+import { redeemStudentLinkCode } from "@/lib/student-link-api";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -225,6 +227,76 @@ function KpiCard({
 
 // ─── Page ───────────────────────────────────────────────────────────────────
 
+/**
+ * Shown only while this account has no student record. The code is typed here,
+ * posted once, and never stored in the browser: the server binds the account to
+ * the student the code was minted for, so there is nothing to choose here.
+ */
+function LinkStudentCard({ onLinked }: { onLinked: () => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = code.trim();
+    if (!clean) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await redeemStudentLinkCode(clean);
+      setCode("");
+      onLinked();
+    } catch (err: any) {
+      setError(
+        err?.code === "ATTEMPTS_THROTTLED" || err?.code === "RATE_LIMITED"
+          ? err.message
+          : err?.message && err?.status && err.status < 500
+            ? err.message
+            : "Could not link right now. Try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="w-full text-left">
+      <CardHeader>
+        <CardTitle className="text-base">Link your student account</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Ask the Okass office for a link code, then enter it here. Each code works once and expires.
+        </p>
+        <form onSubmit={submit} className="space-y-3">
+          <Input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="XXXX-XXXX-XXXX-XXXX"
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            spellCheck={false}
+            inputMode="text"
+            maxLength={23}
+            aria-label="Student link code"
+            disabled={busy}
+          />
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" className="w-full" disabled={busy || code.trim().length === 0}>
+            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Link account
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function StudentPortalPage() {
   const { token } = useAuth() as any;
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -278,7 +350,7 @@ export default function StudentPortalPage() {
         code: err?.code ?? "PORTAL_UNAVAILABLE",
         message:
           err?.code === "NO_STUDENT_RECORD"
-            ? "This account is not linked to a student record yet. Ask the Okass office to link it."
+            ? "This account is not linked to a student record yet. Enter the link code the Okass office gave you."
             : err?.status === 401
               ? "Your session expired. Please sign in again."
               : "Could not load your portal right now.",
@@ -318,6 +390,23 @@ export default function StudentPortalPage() {
   }
 
   if (error) {
+    if (error.code === "NO_STUDENT_RECORD") {
+      return (
+        <div className="mx-auto flex min-h-[60vh] w-full max-w-md flex-col items-center justify-center gap-4 px-4">
+          <GraduationCap className="h-10 w-10 text-primary" />
+          <div className="space-y-1 text-center">
+            <p className="text-base font-semibold">Student portal</p>
+            <p className="text-sm text-muted-foreground">{error.message}</p>
+          </div>
+          <LinkStudentCard
+            onLinked={() => {
+              setLoading(true);
+              load();
+            }}
+          />
+        </div>
+      );
+    }
     return (
       <div className="mx-auto flex min-h-[60vh] w-full max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
         <AlertCircle className="h-10 w-10 text-amber-500" />
