@@ -1,13 +1,218 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { can } from "@ayzen/coaching-core";
 import { useCoachingMe } from "@/components/coaching/coaching-shell";
 import { useBatches } from "@/lib/coaching-api";
 import { useDropEnrollment, useEnrollExisting, useStudent } from "@/lib/coaching-students-api";
+import {
+  buildInviteUrl,
+  createStudentInvite,
+  listStudentInvites,
+  revokeStudentInvite,
+  type CreatedInvite,
+  type InviteSummary,
+} from "@/lib/student-link-api";
 import { Av, Card, Empty, ErrorNote, Loading, PageHead, Pill } from "@/components/coaching/okas/ui";
 import { Select } from "@/components/coaching/okas/form";
 
 const taka = (n: number) => `৳${n.toLocaleString("en-US")}`;
+
+const INVITE_STATE_TONE: Record<InviteSummary["state"], "good" | "warn" | "muted" | "danger"> = {
+  active: "good",
+  used: "muted",
+  expired: "warn",
+  revoked: "danger",
+};
+
+function when(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString();
+}
+
+/**
+ * Teacher-side portal access. The generated code is held in component state
+ * only, so it disappears on reload / navigation and can never be read back from
+ * the server: regenerate to get a fresh one. That is the one-time reveal.
+ */
+/**
+ * Teacher-side portal access.
+ *
+ * Generates a one-time INVITE LINK for exactly one student. The raw link is
+ * held in component state only, so it disappears on reload / navigation and can
+ * never be read back from the server: regenerate to get a fresh one. That is
+ * the one-time reveal, and it is why only a hash of the token is stored.
+ */
+function PortalAccessCard({ studentId }: { studentId: number }) {
+  const [invites, setInvites] = useState<InviteSummary[]>([]);
+  const [portalUserId, setPortalUserId] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState<{ invite: CreatedInvite; url: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  async function refresh() {
+    try {
+      const out = await listStudentInvites(studentId);
+      setInvites(out.invites);
+      setPortalUserId(out.portalUserId);
+      setError(null);
+    } catch (err) {
+      setError(err as Error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentId]);
+
+  async function generate() {
+    setBusy(true);
+    setError(null);
+    setCopied(false);
+    try {
+      const created = await createStudentInvite(studentId);
+      setRevealed({ invite: created, url: buildInviteUrl(created.path) });
+      await refresh();
+    } catch (err) {
+      setError(err as Error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revoke(inviteId: number) {
+    if (!window.confirm("Cancel this invite link? The student will not be able to use it.")) return;
+    setBusy(true);
+    try {
+      await revokeStudentInvite(studentId, inviteId);
+      if (revealed?.invite.id === inviteId) setRevealed(null);
+      await refresh();
+    } catch (err) {
+      setError(err as Error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy() {
+    if (!revealed) return;
+    try {
+      await navigator.clipboard.writeText(revealed.url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <Card title="Portal access" sub={portalUserId ? "Linked to a login" : "Not linked yet"}>
+      <div className="okas-card-body" style={{ paddingTop: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+        {loading ? <p className="okas-hint">Loading...</p> : null}
+
+        {!loading && portalUserId ? (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <Pill tone="good" dot>Linked</Pill>
+            <span className="okas-hint">This student can already sign in to the portal.</span>
+          </div>
+        ) : null}
+
+        {!loading && !portalUserId ? (
+          <>
+            <p className="okas-hint">
+              Generate a one-time invite link and send it to the student. They open it, set their own email and
+              password, and their account is created and linked to this student record. The link works once and
+              expires on its own.
+            </p>
+
+            {revealed ? (
+              <div
+                style={{
+                  border: "1px solid var(--ok-line)",
+                  borderRadius: 10,
+                  padding: 10,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                  background: "var(--ok-soft, rgba(0,0,0,0.02))",
+                }}
+              >
+                <div style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "space-between" }}>
+                  <span className="okas-hint">Send this once. It cannot be shown again.</span>
+                  <Pill tone="warn">One-time</Pill>
+                </div>
+                <code
+                  style={{ fontSize: 12, lineHeight: 1.5, wordBreak: "break-all" }}
+                  aria-label="Student invite link"
+                >
+                  {revealed.url}
+                </code>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <button type="button" className="okas-btn" data-size="sm" data-variant="primary" onClick={copy}>
+                    {copied ? "Copied" : "Copy link"}
+                  </button>
+                  <span className="okas-hint">Expires {when(revealed.invite.expiresAt)}</span>
+                </div>
+                <span className="okas-hint">
+                  Only a hash of this token is stored. If the link is lost, regenerate and the old one stops working.
+                </span>
+              </div>
+            ) : null}
+
+            <div>
+              <button
+                type="button"
+                className="okas-btn"
+                data-variant={revealed ? "ghost" : "primary"}
+                disabled={busy}
+                onClick={generate}
+              >
+                {revealed ? "Generate new link" : "Generate invite link"}
+              </button>
+            </div>
+          </>
+        ) : null}
+
+        {invites.length > 0 ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--ok-line)", paddingTop: 10 }}>
+            <span className="okas-hint">Recent invites</span>
+            {invites.slice(0, 5).map((inv) => (
+              <div key={inv.id} className="okas-rowline" style={{ alignItems: "center" }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 500 }}>#{inv.id}</div>
+                  <div className="okas-hint">
+                    {inv.claimedEmail ? `Claimed by ${inv.claimedEmail}` : `Created ${when(inv.createdAt)}`}
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <Pill tone={INVITE_STATE_TONE[inv.state]} dot>{inv.state}</Pill>
+                  {inv.state === "active" ? (
+                    <button
+                      type="button"
+                      className="okas-btn"
+                      data-size="sm"
+                      data-variant="ghost"
+                      disabled={busy}
+                      onClick={() => revoke(inv.id)}
+                    >
+                      Cancel
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {error ? <ErrorNote error={error} onRetry={refresh} /> : null}
+      </div>
+    </Card>
+  );
+}
 
 function Row({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
@@ -125,6 +330,7 @@ export default function StudentDetail({ id }: { id: number }) {
               ))}
             </div>
           </Card>
+          {can(role, "students.enroll") ? <PortalAccessCard studentId={s.id} /> : null}
         </div>
       </div>
     </>

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -225,6 +226,68 @@ function KpiCard({
 
 // ─── Page ───────────────────────────────────────────────────────────────────
 
+/**
+ * Shown only while this account has no student record. The invite token is
+ * handed straight to the invite route and never stored in the browser: the
+ * server binds the account to the student the invite was minted for, so there
+ * is nothing to choose here.
+ */
+function LinkStudentCard({ onLinked }: { onLinked: () => void }) {
+  const [link, setLink] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function open(e: React.FormEvent) {
+    e.preventDefault();
+    const match = link.trim().match(/student-invite\/([A-Za-z0-9_-]{16,})/);
+    if (!match) {
+      setError("That does not look like an invite link. Paste the whole link your teacher sent.");
+      return;
+    }
+    setError(null);
+    // Same tab, so the invite page sees this session and offers "link this
+    // account" instead of a second signup.
+    window.location.assign(`/student-invite/${match[1]}`);
+  }
+
+  return (
+    <Card className="w-full text-left">
+      <CardHeader>
+        <CardTitle className="text-base">Link your student account</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Your teacher sends you a personal invite link. Open it in this browser, signed in as you are now, and
+          choose "Link this account". Each link works once and expires.
+        </p>
+        <form onSubmit={open} className="space-y-3">
+          <Input
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="Paste your invite link"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="Student invite link"
+          />
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" className="w-full" disabled={link.trim().length === 0}>
+            Open invite link
+          </Button>
+        </form>
+        <p className="text-xs text-muted-foreground">
+          No link? Message the Okass office and ask them to generate one for you.
+        </p>
+        <button type="button" className="text-xs underline text-muted-foreground" onClick={onLinked}>
+          I already linked, refresh
+        </button>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function StudentPortalPage() {
   const { token } = useAuth() as any;
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -278,7 +341,7 @@ export default function StudentPortalPage() {
         code: err?.code ?? "PORTAL_UNAVAILABLE",
         message:
           err?.code === "NO_STUDENT_RECORD"
-            ? "This account is not linked to a student record yet. Ask the Okass office to link it."
+            ? "This account is not linked to a student record yet. Enter the link code the Okass office gave you."
             : err?.status === 401
               ? "Your session expired. Please sign in again."
               : "Could not load your portal right now.",
@@ -318,6 +381,23 @@ export default function StudentPortalPage() {
   }
 
   if (error) {
+    if (error.code === "NO_STUDENT_RECORD") {
+      return (
+        <div className="mx-auto flex min-h-[60vh] w-full max-w-md flex-col items-center justify-center gap-4 px-4">
+          <GraduationCap className="h-10 w-10 text-primary" />
+          <div className="space-y-1 text-center">
+            <p className="text-base font-semibold">Student portal</p>
+            <p className="text-sm text-muted-foreground">{error.message}</p>
+          </div>
+          <LinkStudentCard
+            onLinked={() => {
+              setLoading(true);
+              load();
+            }}
+          />
+        </div>
+      );
+    }
     return (
       <div className="mx-auto flex min-h-[60vh] w-full max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
         <AlertCircle className="h-10 w-10 text-amber-500" />

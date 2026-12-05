@@ -57,6 +57,7 @@ import Register       from "@/pages/register";
 import ForgotPassword from "@/pages/forgot-password";
 import NotFound       from "@/pages/not-found";
 import EmergencyAccessConfirm from "@/pages/emergency-access/confirm";
+import StudentInviteSignup    from "@/pages/user/student-invite-signup";
 import EmergencyAccessView    from "@/pages/emergency-access/view";
 import FinanceReceiptPublic   from "@/pages/finance/receipt";
 import SyloPublicProfile from "@/pages/sylo/public-profile";
@@ -272,6 +273,12 @@ function Router() {
           the Vault's own PIN/passkey re-auth) and outside AppLayout/
           ProtectedRoute entirely, same tier as /login. */}
       <Route path="/emergency-access/confirm/:token" component={EmergencyAccessConfirm} />
+      {/* Okass student invite link. Public like /login: the token in the URL is
+          the only credential, the page asks for the student's own email and
+          password, and the backend does the atomic create-and-link. */}
+      <Route path="/student-invite/:token">
+        {(params) => <StudentInviteSignup token={params.token} />}
+      </Route>
       <Route path="/emergency-access/view/:token"    component={EmergencyAccessView} />
 
       {/* Finance — public, unauthenticated receipt link for a single ledger
