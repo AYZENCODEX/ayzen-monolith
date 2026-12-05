@@ -80,12 +80,14 @@ CREATE TABLE IF NOT EXISTS coaching_plan_tiers (
 );
 
 INSERT INTO coaching_plan_tiers (key, name, price_bdt, price_label, student_limit, basis, multiplier_hint, sort_order, note) VALUES
-  ('go',         'Okas Go',         1250, '1.25K', 50,   'flat',        '0.5',  1, 'Owner stated 1.25K and capacity 50.'),
-  ('go_plus',    'Okas Go+',        1750, '1.75K', NULL, 'flat',        NULL,   2, 'Owner stated 1.75K; capacity not stated.'),
-  ('go_premium', 'Okas Go Premium', 3000, '3K',    100,  'flat',        NULL,   3, 'Owner stated 3K for 100 students.'),
-  ('xp',         'Okas XP',         NULL, NULL,    200,  'ratio',       '0.25', 4, 'Owner wrote OKAS XP = .25; price not stated.'),
-  ('hexa',       'Okas Hexa',       NULL, NULL,    300,  'ratio',       '2',    5, 'Owner wrote OKAS HEXA = 2; price not stated.'),
-  ('lite',       'Okas Lite',       NULL, NULL,    50,   'per_student', NULL,   6, 'Owner: price depends on something not named yet.')
+  ('go',         'Okas Go',         1250, '1.25K', 50,   'flat', NULL, 1, 'Owner stated 1.25K and capacity 50.'),
+  ('go_plus',    'Okas Go+',        1750, '1.75K', NULL, 'flat', NULL, 2, 'Owner stated 1.75K; capacity not stated.'),
+  ('go_premium', 'Okas Go Premium', 3000, '3K',    100,  'flat', NULL, 3, 'Owner stated 3K for 100 students.'),
+  ('xp',         'Okas XP',         2500, '2.5K',  200,  'flat', NULL, 4, 'Owner stated 2.5K and capacity 200.'),
+  ('xp_plus',    'Okas XP+',        3500, '3.5K',  NULL, 'flat', NULL, 5, 'Owner stated 3.5K; capacity not stated.'),
+  ('hexa',       'Okas Hexa',       3750, '3.75K', 300,  'flat', NULL, 6, 'Owner stated 3.75K and capacity 300.'),
+  ('hexa_plus',  'Okas Hexa+',      5250, '5.25K', NULL, 'flat', NULL, 7, 'Owner stated 5.25K; capacity not stated.'),
+  ('lite',       'Okas Lite',       NULL, NULL,    50,   'per_student', NULL, 8, 'Owner: price depends on something not named yet; capacity 50.')
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS coaching_plan_overrides (

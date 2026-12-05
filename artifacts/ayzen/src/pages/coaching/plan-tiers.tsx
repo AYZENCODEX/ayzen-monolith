@@ -23,7 +23,7 @@ export default function PlanTiers() {
         <div className="okas-card-body" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
           <Info size={14} style={{ flex: "none", marginTop: 2 }} />
           <p className="okas-hint" style={{ margin: 0 }}>
-            Per-student multipliers (GO / XP / HEXA against LITE) were not applied: they conflict with the stated GO price.
+            Lite is priced at 625, exactly half of Okas Go (1,250). The other ratio notes (GO .50 / XP .25 / HEXA 2) are still not applied: they conflict with the stated GO price.
             Overrides set here are workspace-local and need no deploy.
           </p>
         </div>

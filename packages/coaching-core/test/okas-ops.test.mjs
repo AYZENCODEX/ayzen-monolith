@@ -20,32 +20,43 @@ import {
   attendanceHeatmap,
 } from "../src/okas-ops.mjs";
 
-test("catalog keeps every literal tier the owner gave", () => {
-  assert.deepEqual(okasPlanKeys(), ["go", "go_plus", "go_premium", "xp", "hexa", "lite"]);
+test("catalog keeps every literal tier and price the owner gave", () => {
+  assert.deepEqual(okasPlanKeys(), ["go", "go_plus", "go_premium", "xp", "xp_plus", "hexa", "hexa_plus", "lite"]);
   assert.equal(okasPlan("go").priceBdt, 1250);
   assert.equal(okasPlan("go_plus").priceBdt, 1750);
   assert.equal(okasPlan("go_premium").priceBdt, 3000);
+  assert.equal(okasPlan("xp").priceBdt, 2500);
+  assert.equal(okasPlan("xp_plus").priceBdt, 3500);
+  assert.equal(okasPlan("hexa").priceBdt, 3750);
+  assert.equal(okasPlan("hexa_plus").priceBdt, 5250);
+  // capacities the owner stated, and nothing invented
+  assert.equal(okasPlan("go").studentLimit, 50);
   assert.equal(okasPlan("go_premium").studentLimit, 100);
   assert.equal(okasPlan("xp").studentLimit, 200);
   assert.equal(okasPlan("hexa").studentLimit, 300);
   assert.equal(okasPlan("lite").studentLimit, 50);
-  assert.equal(okasPlan("go").studentLimit, 50);
-  // unstated prices must stay null, never 0
-  assert.equal(okasPlan("xp").priceBdt, null);
-  assert.equal(okasPlan("hexa").priceBdt, null);
-  assert.equal(okasPlan("lite").priceBdt, null);
   assert.equal(okasPlan("go_plus").studentLimit, null);
-  assert.equal(OKAS_PLAN_CATALOG.length, 6);
+  assert.equal(okasPlan("xp_plus").studentLimit, null);
+  assert.equal(okasPlan("hexa_plus").studentLimit, null);
+  // lite: owner's final word is "lite = half of okas go"
+  assert.equal(okasPlan("lite").priceBdt, 625);
+  assert.equal(okasPlan("lite").priceBdt * 2, okasPlan("go").priceBdt);
+  assert.equal(OKAS_PLAN_CATALOG.length, 8);
 });
 
-test("owner notes are preserved as hints and never multiplied", () => {
-  assert.equal(okasPlan("go").multiplierHint, 0.5);
-  assert.equal(okasPlan("xp").multiplierHint, 0.25);
-  assert.equal(okasPlan("hexa").multiplierHint, 2);
-  assert.equal(okasPlan("lite").basis, "per_student");
-  const xp = resolveOkasPlan("xp");
-  assert.equal(xp.priceBdt, null);
-  assert.equal(okasPlanQuote(xp, 200), null);
+test("plus variants are priced flat, not derived from the base tier", () => {
+  // The owner gave Go+ 1.75K, XP+ 3.5K and Hexa+ 5.25K outright. Nothing here
+  // multiplies a base price by 1.4 or 2.
+  assert.equal(okasPlan("xp_plus").priceBdt, 3500);
+  assert.equal(okasPlan("xp_plus").priceBdt !== okasPlan("xp").priceBdt * 2, true);
+  assert.equal(okasPlan("hexa_plus").priceBdt, 5250);
+  assert.equal(okasPlan("hexa_plus").priceBdt !== okasPlan("hexa").priceBdt * 2, true);
+  for (const key of okasPlanKeys()) {
+    assert.equal(okasPlan(key).multiplierHint, null, `${key} must not carry a multiplier`);
+  }
+  assert.equal(okasPlan("lite").basis, "flat");
+  const hexa = resolveOkasPlan("hexa");
+  assert.deepEqual(okasPlanQuote(hexa, 300), { totalBdt: 3750, sortable: true });
 });
 
 test("admin override wins and is labelled as an override", () => {

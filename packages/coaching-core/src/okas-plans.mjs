@@ -1,13 +1,13 @@
 /**
  * Okas subscription tiers, as the owner stated them.
  *
- * The price list is deliberately NOT a single formula. The owner gave literal
- * monthly prices for three tiers and four separate notes ("OKAS GO=.5O",
- * "OKAS XP= .25", "OKAS HEXA = 2", "OKAS LITE PRICE ER UPOR DEPEND KORE") whose
- * meaning is not settled yet, so nothing here multiplies anything. Every tier
- * carries the literal facts we were given, plus a `basis` that says how the
- * number is meant to be read, plus an admin override path so a tier can be
- * corrected from the UI without a deploy.
+ * The price list is deliberately NOT a formula. The owner first gave four
+ * ambiguous ratio notes ("OKAS GO=.5O", "OKAS XP= .25", "OKAS HEXA = 2",
+ * "OKAS LITE PRICE ER UPOR DEPEND KORE") and then replaced them with literal
+ * monthly prices per tier, plus a "+" variant for Go, XP and Hexa, and finally
+ * "Lite okas go er half" -> lite is 625, exactly half of Go's 1,250. Nothing here
+ * multiplies anything at runtime. Every tier carries the literal facts we were given, plus
+ * an admin override path so a tier can be corrected from the UI without a deploy.
  *
  * priceBdt === null means "not stated yet" and every consumer must render it as
  * "not set", never as zero.
@@ -23,9 +23,8 @@ export const OKAS_PLAN_CATALOG = Object.freeze([
     priceLabel: "1.25K",
     studentLimit: 50,
     basis: "flat",
-    // owner note: "OKAS GO=.5O" — kept verbatim, not applied.
-    multiplierHint: 0.5,
-    stated: Object.freeze(["price 1.25K", "note 0.5", "capacity 50 (owner listed 50 for Lite too)"]),
+    multiplierHint: null,
+    stated: Object.freeze(["price 1.25K", "capacity 50"]),
   }),
   Object.freeze({
     key: "go_plus",
@@ -50,32 +49,53 @@ export const OKAS_PLAN_CATALOG = Object.freeze([
   Object.freeze({
     key: "xp",
     name: "Okas XP",
-    priceBdt: null,
-    priceLabel: null,
+    priceBdt: 2500,
+    priceLabel: "2.5K",
     studentLimit: 200,
-    basis: "ratio",
-    multiplierHint: 0.25,
-    stated: Object.freeze(["price not stated", "note 0.25", "capacity 200"]),
+    basis: "flat",
+    multiplierHint: null,
+    stated: Object.freeze(["price 2.5K", "capacity 200"]),
+  }),
+  Object.freeze({
+    key: "xp_plus",
+    name: "Okas XP+",
+    priceBdt: 3500,
+    priceLabel: "3.5K",
+    studentLimit: null,
+    basis: "flat",
+    multiplierHint: null,
+    stated: Object.freeze(["price 3.5K", "capacity not stated"]),
   }),
   Object.freeze({
     key: "hexa",
     name: "Okas Hexa",
-    priceBdt: null,
-    priceLabel: null,
+    priceBdt: 3750,
+    priceLabel: "3.75K",
     studentLimit: 300,
-    basis: "ratio",
-    multiplierHint: 2,
-    stated: Object.freeze(["price not stated", "note 2", "capacity 300"]),
+    basis: "flat",
+    multiplierHint: null,
+    stated: Object.freeze(["price 3.75K", "capacity 300"]),
+  }),
+  Object.freeze({
+    key: "hexa_plus",
+    name: "Okas Hexa+",
+    priceBdt: 5250,
+    priceLabel: "5.25K",
+    studentLimit: null,
+    basis: "flat",
+    multiplierHint: null,
+    stated: Object.freeze(["price 5.25K", "capacity not stated"]),
   }),
   Object.freeze({
     key: "lite",
     name: "Okas Lite",
-    priceBdt: null,
-    priceLabel: null,
+    // Owner, final: "Lite okas go er half" -> half of Okas Go's stated 1,250 = 625 BDT.
+    priceBdt: 625,
+    priceLabel: "625",
     studentLimit: 50,
-    basis: "per_student",
+    basis: "flat",
     multiplierHint: null,
-    stated: Object.freeze(["price depends on something the owner did not name", "capacity 50"]),
+    stated: Object.freeze(["price 625 (half of Okas Go 1,250)", "capacity 50"]),
   }),
 ]);
 
