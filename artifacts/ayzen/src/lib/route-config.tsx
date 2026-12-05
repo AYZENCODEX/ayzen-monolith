@@ -99,6 +99,7 @@ const SyloConsole       = lazy(() => import("@/pages/sylo/console"));
 const SyloAccount       = lazy(() => import("@/pages/sylo/account"));
 const SyloConnectors    = lazy(() => import("@/pages/sylo/connectors"));
 const CoachingPage = lazy(() => import("@/pages/coaching/page"));
+const StudentPortalPage = lazy(() => import("@/pages/user/student-portal"));
 const SyloAccessList    = lazy(() => import("@/pages/sylo/access-list"));
 const SyloDevKeys = lazy(() => import("@/pages/sylo/dev-keys"));
 const SyloZynth = lazy(() => import("@/pages/sylo/zynth"));
@@ -541,6 +542,9 @@ export const USER_ROUTES: RouteConfig[] = [
   // the Sidebar Builder that don't point at an existing route — keep last.
   { path: "/user/custom/:slug",  component: UserCustomPage },
   // OKAS (coaching)
+  // Okass student portal (a student sees only their own record)
+  { path: "/portal", component: StudentPortalPage },
+  { path: "/student-portal", component: StudentPortalPage },
   { path: "/coaching", component: CoachingPage },
   { path: "/coaching/console", component: CoachingPage },
   { path: "/coaching/messages", component: CoachingPage },

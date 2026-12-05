@@ -183,6 +183,7 @@ import coachingPaymentsRouter from "./coaching-payments";
 import coachingBillingRouter from "./coaching-billing";
 import coachingNotesRouter from "./coaching-notes";
 import coachingPrivacyRouter from "./coaching-privacy";
+import studentPortalRouter from "./student-portal";
 
 const router: IRouter = Router();
 
@@ -363,5 +364,7 @@ router.use("/coaching", coachingGatewayRouter);
 router.use("/coaching", coachingMessagesRouter);
 router.use("/coaching", coachingTestsRouter);
 router.use("/coaching", coachingConsoleRouter);
+// Okass student portal: self-scoped reads for a student's own record.
+router.use(studentPortalRouter);
 
 export default router;
