@@ -45,7 +45,10 @@ export default function Subscription() {
       <PageHead
         eyebrow="Billing"
         title="Progress subscription"
-        sub="What you pay AYZEN each month, based on how many students you actually teach."
+        sub=<>
+          What you pay AYZEN each month, based on how many students you actually teach.{" "}
+          <a href="/coaching/plans" className="okas-link">Okas plan rates and caps</a>
+        </>
         actions={
           <button className="okas-btn" data-variant="primary" onClick={() => void generate.mutateAsync()}
             disabled={generate.isPending}>

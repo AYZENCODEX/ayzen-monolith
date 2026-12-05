@@ -260,3 +260,76 @@ export function averagePct(series: readonly number[]): number | null;
 export function improvementOf(series: readonly number[]): { first: number; last: number; delta: number; pct: number; direction: "up" | "down" | "flat" } | null;
 export function masteryOf(series: readonly number[]): number | null;
 export function isPass(pct: number, passPct?: number): boolean;
+
+/* ---- Okas subscription tiers (owner-stated, admin overridable) ---- */
+export type OkasPlanKey = "go" | "go_plus" | "go_premium" | "xp" | "hexa" | "lite";
+export type OkasPlanBasis = "flat" | "ratio" | "per_student";
+export interface OkasPlan {
+  readonly key: OkasPlanKey;
+  readonly name: string;
+  readonly priceBdt: number | null;
+  readonly priceLabel: string | null;
+  readonly studentLimit: number | null;
+  readonly basis: OkasPlanBasis;
+  readonly multiplierHint: number | null;
+  readonly stated: readonly string[];
+}
+export const OKAS_PLAN_BASES: readonly OkasPlanBasis[];
+export const OKAS_PLAN_CATALOG: readonly OkasPlan[];
+export const PLAN_OVERRIDE_LIMITS: Readonly<{ priceMax: number; studentLimitMin: number; studentLimitMax: number }>;
+export function okasPlanKeys(): OkasPlanKey[];
+export function okasPlan(key: string): OkasPlan | null;
+export interface OkasPlanOverride { priceBdt?: number | null; studentLimit?: number | null }
+export interface ResolvedOkasPlan {
+  key: OkasPlanKey; name: string; priceBdt: number | null; priceLabel: string | null;
+  studentLimit: number | null; basis: OkasPlanBasis; multiplierHint: number | null;
+  stated: readonly string[]; priceSource: "catalog" | "override" | "unset"; limitSource: "catalog" | "override" | "unset";
+}
+export function resolveOkasPlan(key: string, override?: OkasPlanOverride | null): ResolvedOkasPlan | null;
+export function validatePlanOverride(input: unknown): { ok: true; value: { priceBdt: number | null; studentLimit: number | null } } | { ok: false; errors: { priceBdt?: string; studentLimit?: string } };
+export function okasPlanQuote(plan: ResolvedOkasPlan, students?: number | null): { totalBdt: number; sortable: boolean } | null;
+export function okasCapacity(plan: ResolvedOkasPlan | null, activeStudents: number): { known: boolean; allowed: boolean; left: number | null; full: boolean };
+
+/* ---- Console operations: quick view, merge, migrate, requests, heatmap ---- */
+export interface QuickViewAttendance { present?: number; absent?: number; late?: number; expected?: number }
+export interface QuickViewTest { marks: number | null; total: number | null }
+export interface QuickView {
+  sessionsExpected: number; present: number; absent: number; late: number;
+  absenceRatePct: number | null; attendanceRatePct: number | null;
+  testsCounted: number; testPerformancePct: number | null;
+  payment: { dueBdt: number; paidBdt: number; state: "due" | "paid" | "none" };
+}
+export function quickView(input?: { attendance?: QuickViewAttendance; tests?: QuickViewTest[]; dueBdt?: number; paidBdt?: number }): QuickView;
+
+export function planBatchMerge(input: {
+  targetCapacity?: number | null; targetActive?: number; targetStudentIds?: number[];
+  sourceStudents?: { studentId: number; feeOverride?: number | null }[];
+}): {
+  ok: boolean; moves: { studentId: number; feeOverride: number | null }[];
+  alreadyEnrolled: { studentId: number; feeOverride: number | null }[];
+  seatsNeeded: number; seatsLeft: number | null; overflow: number;
+};
+export function planStudentMigration(input: { targetCapacity?: number | null; targetActive?: number; alreadyInTarget?: boolean }): { ok: boolean; reason: "already_enrolled" | "full" | null };
+
+export type AbsenceRequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+export type BackupRequestStatus = "pending" | "scheduled" | "declined" | "cancelled" | "completed";
+export const ABSENCE_REQUEST_STATUSES: readonly AbsenceRequestStatus[];
+export const BACKUP_CLASS_STATUSES: readonly BackupRequestStatus[];
+export function canTransitionAbsenceRequest(from: string, to: string): boolean;
+export function canTransitionBackupRequest(from: string, to: string): boolean;
+export function validateAbsenceRequest(input: unknown): { ok: true; value: { fromDate: string; toDate: string; reason: string } } | { ok: false; errors: Record<string, string> };
+export function validateBackupRequest(input: unknown): { ok: true; value: { missedDate: string; preferredDate: string; preferredTime: string; reason: string } } | { ok: false; errors: Record<string, string> };
+
+export interface HeatmapCell { date: string; present: number; absent: number; late: number; total: number; status: "present" | "absent" | "late" | "none" }
+export function attendanceHeatmap(input: { todayIso: string; days?: number; events?: { date: string; status?: string }[] }): { startIso: string | null; endIso: string | null; cells: HeatmapCell[]; max: number };
+
+export type FormStep = { readonly key: string; readonly label: string; readonly hint: string; readonly fields: readonly string[] };
+export const BATCH_STEPS: readonly FormStep[];
+export function studentSteps(mode: "create" | "edit" | string): readonly FormStep[];
+export const TEST_STEPS: readonly FormStep[];
+export const PAYMENT_STEPS: readonly FormStep[];
+export function stepIndexForError(steps: readonly FormStep[], field: string): number;
+export function firstStepWithError(steps: readonly FormStep[], errors: Record<string, string> | null | undefined): number;
+export function stepHasError(steps: readonly FormStep[], index: number, errors: Record<string, string> | null | undefined): boolean;
+export function stepStatus(steps: readonly FormStep[], index: number, current: number, errors: Record<string, string> | null | undefined): "current" | "done" | "todo" | "error";
+export function stepProgressPct(steps: readonly FormStep[], current: number): number;

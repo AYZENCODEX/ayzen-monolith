@@ -170,6 +170,12 @@ export default function AdminProjects() {
   const { toast } = useToast();
 
   const apiBase = getApiBase;
+  // This file reads the admin token straight out of localStorage (see handleCreate);
+  // the template fetches below used a helper that was never imported here.
+  const authHeaders = (): Record<string, string> => {
+    const token = localStorage.getItem("ayzen_token") ?? "";
+    return token ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` } : { "Content-Type": "application/json" };
+  };
 
   // Lazy-loaded once, the first time the create dialog is opened — a plain
   // authed fetch (same pattern as handleCreate below) rather than

@@ -280,7 +280,7 @@ export default function VaultKycDetail() {
         ]}
       />
 
-      <ManageTabs tabs={TABS.map((t) => ({ id: t.id, label: t.label }))} value={tab} onChange={setTab} />
+      <ManageTabs tabs={TABS.map((t) => ({ id: t.id, label: t.label }))} value={tab} onChange={(t) => setTab(t as typeof tab)} />
 
       {/* Overview Tab — Health + Risk */}
       {tab === "overview" && (

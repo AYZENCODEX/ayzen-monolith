@@ -4001,4 +4001,107 @@ ON CONFLICT (service_key, table_name) DO NOTHING;`,
   `INSERT INTO service_table_ownership (service_key, table_name) VALUES
     ('coaching', 'coaching_student_invites')
   ON CONFLICT (service_key, table_name) DO NOTHING;`,
+
+  // ── 145_okass_console_ops ───────────────────────────────────────────────
+  // Batch/student console round: absence notice, backup class request, the
+  // owner's tier list (price/limit may be NULL = not settled yet), per-workspace
+  // tier overrides and support tickets. New tables only; existing rows untouched.
+  `CREATE TABLE IF NOT EXISTS coaching_absence_requests (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+    batch_id INTEGER REFERENCES coaching_batches(id) ON DELETE SET NULL,
+    from_date DATE NOT NULL,
+    to_date DATE NOT NULL,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    decided_at TIMESTAMPTZ,
+    decision_note TEXT,
+    created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_absence_requests_ws_idx
+    ON coaching_absence_requests (workspace_id, status, from_date)`,
+  `CREATE INDEX IF NOT EXISTS coaching_absence_requests_student_idx
+    ON coaching_absence_requests (student_id, from_date)`,
+  `CREATE INDEX IF NOT EXISTS coaching_absence_requests_batch_idx
+    ON coaching_absence_requests (batch_id, from_date)`,
+  `CREATE TABLE IF NOT EXISTS coaching_backup_requests (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+    batch_id INTEGER REFERENCES coaching_batches(id) ON DELETE SET NULL,
+    missed_date DATE NOT NULL,
+    preferred_date DATE NOT NULL,
+    preferred_time TEXT NOT NULL,
+    reason TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    scheduled_session_id INTEGER REFERENCES coaching_class_sessions(id) ON DELETE SET NULL,
+    decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    decided_at TIMESTAMPTZ,
+    decision_note TEXT,
+    created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_backup_requests_ws_idx
+    ON coaching_backup_requests (workspace_id, status, preferred_date)`,
+  `CREATE INDEX IF NOT EXISTS coaching_backup_requests_student_idx
+    ON coaching_backup_requests (student_id, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS coaching_plan_tiers (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    price_bdt INTEGER,
+    price_label TEXT,
+    student_limit INTEGER,
+    basis TEXT NOT NULL DEFAULT 'flat',
+    multiplier_hint TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    active TEXT NOT NULL DEFAULT 'true',
+    note TEXT,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `INSERT INTO coaching_plan_tiers (key, name, price_bdt, price_label, student_limit, basis, multiplier_hint, sort_order, note) VALUES
+    ('go', 'Okas Go', 1250, '1.25K', 50, 'flat', '0.5', 1, 'Owner stated 1.25K and capacity 50.'),
+    ('go_plus', 'Okas Go+', 1750, '1.75K', NULL, 'flat', NULL, 2, 'Owner stated 1.75K; capacity not stated.'),
+    ('go_premium', 'Okas Go Premium', 3000, '3K', 100, 'flat', NULL, 3, 'Owner stated 3K for 100 students.'),
+    ('xp', 'Okas XP', NULL, NULL, 200, 'ratio', '0.25', 4, 'Owner wrote OKAS XP = .25; price not stated.'),
+    ('hexa', 'Okas Hexa', NULL, NULL, 300, 'ratio', '2', 5, 'Owner wrote OKAS HEXA = 2; price not stated.'),
+    ('lite', 'Okas Lite', NULL, NULL, 50, 'per_student', NULL, 6, 'Owner: price depends on something not named yet.')
+  ON CONFLICT (key) DO NOTHING`,
+  `CREATE TABLE IF NOT EXISTS coaching_plan_overrides (
+    workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+    plan_key TEXT NOT NULL REFERENCES coaching_plan_tiers(key) ON DELETE CASCADE,
+    price_bdt INTEGER,
+    student_limit INTEGER,
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT coaching_plan_overrides_uq UNIQUE (workspace_id, plan_key)
+  )`,
+  `CREATE TABLE IF NOT EXISTS coaching_support_tickets (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    priority TEXT NOT NULL DEFAULT 'normal',
+    status TEXT NOT NULL DEFAULT 'open',
+    resolution TEXT,
+    created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    closed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    closed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_support_tickets_ws_idx
+    ON coaching_support_tickets (workspace_id, status, created_at DESC)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES
+    ('coaching', 'coaching_absence_requests'),
+    ('coaching', 'coaching_backup_requests'),
+    ('coaching', 'coaching_plan_tiers'),
+    ('coaching', 'coaching_plan_overrides'),
+    ('coaching', 'coaching_support_tickets')
+  ON CONFLICT (service_key, table_name) DO NOTHING;`,
 ];

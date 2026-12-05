@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
 import {
-  DAY_LABELS, WEEK_DAYS, validateBatchInput,
+  BATCH_STEPS, DAY_LABELS, WEEK_DAYS, firstStepWithError, validateBatchInput,
   type BatchInput, type SpecificOrMixed, type WeekDay,
 } from "@ayzen/coaching-core";
 import { CoachingApiError } from "@/lib/coaching-api";
-import { Area, Chips, Field, FormNote, FormShell, Segmented, Text } from "@/components/coaching/okas/form";
+import { Chips, Field, FormNote, FormShell, Segmented, StepNav, Steps, Text } from "@/components/coaching/okas/form";
 
 type Errors = Partial<Record<keyof BatchInput, string>>;
 
@@ -39,6 +39,8 @@ export function BatchForm({ initial, submitLabel, onSubmit }: {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(0);
+  const steps = BATCH_STEPS;
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
   const toggleDay = (d: WeekDay) => set("classDays", f.classDays.includes(d) ? f.classDays.filter((x) => x !== d) : [...f.classDays, d]);
@@ -47,14 +49,22 @@ export function BatchForm({ initial, submitLabel, onSubmit }: {
     e.preventDefault();
     setFormError(null);
     const r = validateBatchInput(f);
-    if (!r.ok) { setErrors(r.errors); setFormError("Please fix the highlighted fields."); return; }
+    if (!r.ok) {
+      setErrors(r.errors);
+      setFormError("Please fix the highlighted fields.");
+      setStep(firstStepWithError(steps, r.errors));
+      return;
+    }
     setErrors({});
     setBusy(true);
     try {
       await onSubmit(r.value);
     } catch (err) {
       if (err instanceof CoachingApiError) {
-        if (err.fieldErrors) setErrors(err.fieldErrors);
+        if (err.fieldErrors) {
+          setErrors(err.fieldErrors);
+          setStep(firstStepWithError(steps, err.fieldErrors));
+        }
         setFormError(err.message);
       } else {
         setFormError("Could not save. Check your connection and try again.");
@@ -80,16 +90,25 @@ export function BatchForm({ initial, submitLabel, onSubmit }: {
         </div>
       }
       footer={
-        <>
-          <button type="button" className="okas-btn" onClick={() => window.history.back()} disabled={busy}>Cancel</button>
-          <button type="submit" className="okas-btn" data-variant="primary" disabled={busy}>
-            {busy ? "Saving..." : submitLabel}
-          </button>
-        </>
+        <StepNav
+          current={step}
+          total={steps.length}
+          busy={busy}
+          onBack={() => (step === 0 ? window.history.back() : setStep(step - 1))}
+          onNext={() => setStep(Math.min(step + 1, steps.length - 1))}
+          submitLabel={submitLabel}
+        />
       }
     >
-      <section className="okas-card">
-        <div className="okas-eyebrow">Identity</div>
+      <div className="okas-card">
+        <Steps steps={steps} current={step} onGo={setStep} errors={errors} />
+      </div>
+
+      {formError && <FormNote tone="danger">{formError}</FormNote>}
+
+      {step === 0 && (
+      <section className="okas-card okas-step-pane">
+        <div className="okas-eyebrow">Identity<span className="okas-eyebrow-sub"> · step 1 of {steps.length}</span></div>
         <div className="okas-form-grid" style={{ marginTop: 10 }}>
           <Field id="b-name" label="Batch name" error={errors.name}>
             <Text id="b-name" value={f.name} onChange={(v) => set("name", v)} placeholder="e.g. HSC Physics A" />
@@ -106,9 +125,11 @@ export function BatchForm({ initial, submitLabel, onSubmit }: {
           </Field>
         </div>
       </section>
+      )}
 
-      <section className="okas-card">
-        <div className="okas-eyebrow">Schedule</div>
+      {step === 1 && (
+      <section className="okas-card okas-step-pane">
+        <div className="okas-eyebrow">Schedule<span className="okas-eyebrow-sub"> · step 2 of {steps.length}</span></div>
         <div className="okas-field" style={{ marginTop: 10 }}>
           <span className="okas-label">Class days</span>
           <div className="okas-chips">
@@ -130,9 +151,11 @@ export function BatchForm({ initial, submitLabel, onSubmit }: {
           </Field>
         </div>
       </section>
+      )}
 
-      <section className="okas-card">
-        <div className="okas-eyebrow">Seats and money</div>
+      {step === 2 && (
+      <section className="okas-card okas-step-pane">
+        <div className="okas-eyebrow">Seats and money<span className="okas-eyebrow-sub"> · step 3 of {steps.length}</span></div>
         <div className="okas-form-grid" style={{ marginTop: 10 }}>
           <Field id="b-capacity" label="Capacity (students)" error={errors.capacity}>
             <Text id="b-capacity" inputMode="numeric" value={f.capacity} onChange={(v) => set("capacity", v)} />
@@ -141,10 +164,6 @@ export function BatchForm({ initial, submitLabel, onSubmit }: {
             <Text id="b-fee" inputMode="numeric" value={f.monthlyFee} onChange={(v) => set("monthlyFee", v)} placeholder="e.g. 1500" />
           </Field>
         </div>
-      </section>
-
-      <section className="okas-card">
-        <div className="okas-eyebrow">Who it is for</div>
         <div className="okas-field" style={{ marginTop: 10 }}>
           <span className="okas-label">School / college</span>
           <Segmented name="School or college" value={f.institutionType} onChange={(v) => set("institutionType", v)}
@@ -165,8 +184,7 @@ export function BatchForm({ initial, submitLabel, onSubmit }: {
             : <p className="okas-hint">{specificHint(f.curriculumType, "curriculum")}</p>}
         </div>
       </section>
-
-      {formError && <FormNote tone="danger">{formError}</FormNote>}
+      )}
     </FormShell>
   );
 }

@@ -6,6 +6,8 @@ export const PERMISSIONS = Object.freeze({
   assistant: Object.freeze([
     "console.view", "batches.view", "students.view", "students.enroll",
     "presence.mark", "presence.view", "guardian.view", "notes.manage", "tests.enter",
+    // The console's request queue is a teacher-facing inbox; deciding and admin stay owner-only.
+    "requests.view", "requests.create",
   ]),
 });
 
