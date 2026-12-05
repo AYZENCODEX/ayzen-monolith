@@ -388,7 +388,7 @@ function AccountsGrid({ entry, others, view, onPick }: { entry: EntryAny; others
   return (
     <div className="space-y-3">
       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/50 px-1">{view === "info" ? "Choose what to view" : "Accounts on this entity"}</p>
-      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="acct-grid">
         {cards.map((c) => {
           const Icon = c.icon; const has = !!c.sub;
           return (

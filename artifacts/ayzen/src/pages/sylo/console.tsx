@@ -33,7 +33,7 @@ function PortfolioTiles() {
   const combined = allLoaded ? eWorth + local.data!.totalWorth + kyc.data!.totalWorth : null;
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="tgrid">
       <StatTile
         label="Combined worth" icon={Coins} tone="primary"
         loading={entity.isPending || local.isPending || kyc.isPending}
