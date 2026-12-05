@@ -322,3 +322,14 @@ export function validateBackupRequest(input: unknown): { ok: true; value: { miss
 
 export interface HeatmapCell { date: string; present: number; absent: number; late: number; total: number; status: "present" | "absent" | "late" | "none" }
 export function attendanceHeatmap(input: { todayIso: string; days?: number; events?: { date: string; status?: string }[] }): { startIso: string | null; endIso: string | null; cells: HeatmapCell[]; max: number };
+
+export type FormStep = { readonly key: string; readonly label: string; readonly hint: string; readonly fields: readonly string[] };
+export const BATCH_STEPS: readonly FormStep[];
+export function studentSteps(mode: "create" | "edit" | string): readonly FormStep[];
+export const TEST_STEPS: readonly FormStep[];
+export const PAYMENT_STEPS: readonly FormStep[];
+export function stepIndexForError(steps: readonly FormStep[], field: string): number;
+export function firstStepWithError(steps: readonly FormStep[], errors: Record<string, string> | null | undefined): number;
+export function stepHasError(steps: readonly FormStep[], index: number, errors: Record<string, string> | null | undefined): boolean;
+export function stepStatus(steps: readonly FormStep[], index: number, current: number, errors: Record<string, string> | null | undefined): "current" | "done" | "todo" | "error";
+export function stepProgressPct(steps: readonly FormStep[], current: number): number;

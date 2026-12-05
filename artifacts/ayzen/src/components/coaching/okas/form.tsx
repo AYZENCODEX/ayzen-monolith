@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { stepProgressPct, stepStatus, type FormStep } from "@ayzen/coaching-core";
 
 /** Okas form kit — the single set of inputs every coaching form uses. */
 
@@ -144,6 +145,72 @@ export function Chips({ id, values, onChange, placeholder, listId }: {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+
+/**
+ * Step rail for multi-step forms. Shows where you are, what is left, and which visited step
+ * still has an error, so a long batch/student/award form reads as three short ones.
+ * Steps are passed in from @ayzen/coaching-core so the labels and the error-to-step mapping
+ * cannot drift from the validation that decides them.
+ */
+export function Steps({ steps, current, onGo, errors, locked }: {
+  steps: readonly FormStep[]; current: number; onGo: (i: number) => void;
+  errors?: Record<string, string>; locked?: boolean;
+}) {
+  const pct = stepProgressPct(steps, current);
+  return (
+    <div className="okas-steps">
+      <div className="okas-steps-track" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
+      <ol className="okas-steps-list">
+        {steps.map((step, i) => {
+          const state = stepStatus(steps, i, current, errors);
+          const reachable = !locked && (i <= current || state === "error");
+          return (
+            <li key={step.key}>
+              <button
+                type="button"
+                className="okas-step"
+                data-state={state}
+                aria-current={i === current ? "step" : undefined}
+                disabled={!reachable}
+                onClick={() => reachable && onGo(i)}
+              >
+                <span className="okas-step-dot" aria-hidden="true">
+                  {state === "done" ? <Check size={11} strokeWidth={3} /> : i + 1}
+                </span>
+                <span className="okas-step-text">
+                  <span className="okas-step-label">{step.label}</span>
+                  <span className="okas-step-hint">{step.hint}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+/** Back / Next / Save row for a stepped form. Submit stays on the last step only. */
+export function StepNav({ current, total, onBack, onNext, nextLabel, busy, submitLabel, onFinish }: {
+  current: number; total: number; onBack: () => void; onNext: () => void;
+  nextLabel?: string; busy?: boolean; submitLabel?: string; onFinish?: () => void;
+}) {
+  const last = current >= total - 1;
+  return (
+    <div className="okas-stepnav">
+      <button type="button" className="okas-btn" data-variant="ghost" onClick={onBack} disabled={current === 0 || busy}>
+        Back
+      </button>
+      <span className="okas-stepnav-count">Step {Math.min(current + 1, total)} of {total}</span>
+      {last && onFinish
+        ? <button type="button" className="okas-btn" data-variant="primary" disabled={busy} onClick={onFinish}>{busy ? "Saving..." : submitLabel || "Save"}</button>
+        : last
+        ? <button type="submit" className="okas-btn" data-variant="primary" disabled={busy}>{busy ? "Saving..." : submitLabel || "Save"}</button>
+        : <button type="button" className="okas-btn" data-variant="primary" onClick={onNext} disabled={busy}>{nextLabel || "Continue"}</button>}
     </div>
   );
 }

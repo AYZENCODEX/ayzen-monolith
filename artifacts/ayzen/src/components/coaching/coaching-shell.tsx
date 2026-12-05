@@ -96,6 +96,10 @@ const GROUP_OF: Record<string, string> = {
   "/coaching/subscription": "Finance",
   "/coaching/messages": "Growth",
   "/coaching/settings": "Growth",
+  "/coaching/requests": "Academics",
+  "/coaching/plans": "Finance",
+  "/coaching/payments/record": "Finance",
+  "/coaching/admin": "Workspace",
 };
 
 const ICON_OF: Record<string, ReactNode> = {
@@ -118,6 +122,10 @@ const ICON_OF: Record<string, ReactNode> = {
   "/coaching/subscription": <CreditCard />,
   "/coaching/messages": <MessageSquare />,
   "/coaching/settings": <Settings />,
+  "/coaching/requests": <ClipboardCheck />,
+  "/coaching/plans": <BookOpen />,
+  "/coaching/payments/record": <CreditCard />,
+  "/coaching/admin": <ShieldCheck />,
 };
 
 /** Human labels tuned for the console (server labels are long-form menu names). */
@@ -134,6 +142,7 @@ const LABEL_OF: Record<string, string> = {
   "/coaching/requests": "Requests",
   "/coaching/plans": "Plans",
   "/coaching/admin": "Admin",
+  "/coaching/payments/record": "Take payment",
 };
 
 /** Pages that exist in the client but not in the server nav list (added this cycle). */
@@ -142,6 +151,7 @@ const CLIENT_EXTRAS: FlatItem[] = [
   { key: "requests", label: "Requests", path: "/coaching/requests", permission: "requests.view" },
   { key: "plans", label: "Plans", path: "/coaching/plans", permission: "console.view" },
   { key: "admin", label: "Admin", path: "/coaching/admin", permission: "admin.view" },
+  { key: "payments-record", label: "Take payment", path: "/coaching/payments/record", permission: "payments.view" },
 ];
 
 /** Routes that only act as a create form; they live behind page CTAs, not the sidebar. */

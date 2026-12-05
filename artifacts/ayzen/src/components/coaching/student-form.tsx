@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import {
-  parseFeeOverride, validateStudentInput, type GuardianRelation, type StudentInput,
+  firstStepWithError, parseFeeOverride, studentSteps, validateStudentInput,
+  type GuardianRelation, type StudentInput,
 } from "@ayzen/coaching-core";
 import { CoachingApiError, useBatches } from "@/lib/coaching-api";
 import type { EnrollStudentBody } from "@/lib/coaching-students-api";
-import { Field, FormNote, FormShell, Select, Text } from "@/components/coaching/okas/form";
+import { Field, FormNote, FormShell, Select, StepNav, Steps, Text } from "@/components/coaching/okas/form";
 
 interface FormState {
   fullName: string; nickname: string; schoolCollege: string; curriculum: string;
@@ -36,6 +37,10 @@ export function StudentForm(props: Props) {
   const [duplicateId, setDuplicateId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const batches = useBatches("active");
+  const steps = studentSteps(create ? "create" : "edit");
+  const [step, setStep] = useState(0);
+  const stepKey = steps[Math.min(step, steps.length - 1)]?.key ?? "student";
+  const offset = create ? 1 : 0; // step 0 is the batch picker on a new admission
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
 
@@ -50,7 +55,12 @@ export function StudentForm(props: Props) {
       const fee = parseFeeOverride(f.feeOverride);
       if (!fee.ok) errs.feeOverride = "Fee must be a whole taka amount"; else feeOverride = fee.value;
     }
-    if (!r.ok || Object.keys(errs).length) { setErrors(errs); setFormError("Please fix the highlighted fields."); return; }
+    if (!r.ok || Object.keys(errs).length) {
+      setErrors(errs);
+      setFormError("Please fix the highlighted fields.");
+      setStep(firstStepWithError(steps, errs));
+      return;
+    }
     setErrors({});
     setBusy(true);
     try {
@@ -58,7 +68,10 @@ export function StudentForm(props: Props) {
       else await props.onSubmit(r.value);
     } catch (err) {
       if (err instanceof CoachingApiError) {
-        if (err.fieldErrors) setErrors(err.fieldErrors);
+        if (err.fieldErrors) {
+          setErrors(err.fieldErrors);
+          setStep(firstStepWithError(steps, err.fieldErrors));
+        }
         if (err.code === "DUPLICATE_STUDENT" && typeof err.data.studentId === "number") setDuplicateId(err.data.studentId);
         setFormError(err.message);
       } else {
@@ -94,21 +107,36 @@ export function StudentForm(props: Props) {
         </div>
       }
       footer={
-        <>
-          {create && (
-            <button type="button" className="okas-btn" disabled={busy} onClick={() => void run(true)}>
+        <div className="okas-stepnav-wrap">
+          <StepNav
+            current={step}
+            total={steps.length}
+            busy={busy}
+            onBack={() => (step === 0 ? window.history.back() : setStep(step - 1))}
+            onNext={() => setStep(Math.min(step + 1, steps.length - 1))}
+            submitLabel={create ? "Enroll student" : "Save changes"}
+          />
+          {create && step === steps.length - 1 && (
+            <button type="button" className="okas-btn" data-variant="ghost" disabled={busy} onClick={() => void run(true)}>
               Enroll &amp; add another
             </button>
           )}
-          <button type="submit" className="okas-btn" data-variant="primary" disabled={busy}>
-            {busy ? "Saving..." : create ? "Enroll student" : "Save changes"}
-          </button>
-        </>
+        </div>
       }
     >
-      {create && (
-        <section className="okas-card">
-          <div className="okas-eyebrow">Batch</div>
+      <div className="okas-card">
+        <Steps steps={steps} current={step} onGo={setStep} errors={errors} />
+      </div>
+
+      {formError && (
+        <FormNote tone="danger">
+          {formError}{duplicateId ? <> <Link href={`/coaching/students/view/${duplicateId}`} className="okas-link">Open existing student</Link></> : null}
+        </FormNote>
+      )}
+
+      {create && stepKey === "batch" && (
+        <section className="okas-card okas-step-pane">
+          <div className="okas-eyebrow">Batch<span className="okas-eyebrow-sub"> · step 1 of {steps.length}</span></div>
           <div className="okas-form-grid" style={{ marginTop: 10 }}>
             <Field id="s-batchId" label="Batch" error={errors.batchId}
               hint={chosen ? `${chosen.enrolled}/${chosen.capacity} enrolled` : undefined}>
@@ -136,8 +164,9 @@ export function StudentForm(props: Props) {
         </section>
       )}
 
-      <section className="okas-card">
-        <div className="okas-eyebrow">Student</div>
+      {stepKey === "student" && (
+      <section className="okas-card okas-step-pane">
+        <div className="okas-eyebrow">Student<span className="okas-eyebrow-sub"> · step {offset + 1} of {steps.length}</span></div>
         <div className="okas-form-grid" style={{ marginTop: 10 }}>
           {text("fullName", "Full name", { placeholder: "e.g. Rahim Uddin" })}
           {text("nickname", "Nickname", { hint: "Optional" })}
@@ -149,9 +178,11 @@ export function StudentForm(props: Props) {
           {text("residentialAddress", "Residential address", { hint: "Optional (where the student stays)" })}
         </div>
       </section>
+      )}
 
-      <section className="okas-card">
-        <div className="okas-eyebrow">Guardian (for alerts and invoices)</div>
+      {stepKey === "guardian" && (
+      <section className="okas-card okas-step-pane">
+        <div className="okas-eyebrow">Guardian (for alerts and invoices)<span className="okas-eyebrow-sub"> · step {offset + 2} of {steps.length}</span></div>
         <div className="okas-form-grid" style={{ marginTop: 10 }}>
           {text("guardianPhone", "Guardian phone", { inputMode: "tel", placeholder: "01712345678" })}
           <Field id="s-guardianRelation" label="Relation" error={errors.guardianRelation}>
@@ -162,11 +193,6 @@ export function StudentForm(props: Props) {
           {text("guardianName", "Guardian name", { hint: "Optional. Defaults to the father's/mother's name." })}
         </div>
       </section>
-
-      {formError && (
-        <FormNote tone="danger">
-          {formError}{duplicateId ? <> <Link href={`/coaching/students/view/${duplicateId}`} className="okas-link">Open existing student</Link></> : null}
-        </FormNote>
       )}
     </FormShell>
   );

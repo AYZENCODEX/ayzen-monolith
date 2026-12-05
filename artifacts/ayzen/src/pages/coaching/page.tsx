@@ -15,6 +15,7 @@ import PresenceToday from "./presence-today";
 import AttendanceSheet from "./attendance-sheet";
 import PresenceReport from "./presence-report";
 import PaymentsBatch from "./payments-batch";
+import PaymentsRecord from "./payments-record";
 import DueList from "./due-list";
 import VerifyRequests from "./verify-requests";
 import Invoices from "./invoices";
@@ -78,6 +79,7 @@ export default function CoachingPage() {
   else if (location === "/coaching/presence") body = <RequirePermission permission="presence.mark"><PresenceToday /></RequirePermission>;
   else if (location === "/coaching/presence/report") body = <RequirePermission permission="presence.view"><PresenceReport /></RequirePermission>;
   else if (location === "/coaching/payments" || location === "/coaching/batches/payment") body = <RequirePermission permission="payments.view"><PaymentsBatch /></RequirePermission>;
+  else if (location === "/coaching/payments/record") body = <RequirePermission permission="payments.view"><PaymentsRecord /></RequirePermission>;
   else if (location === "/coaching/payments/due") body = <RequirePermission permission="payments.view"><DueList /></RequirePermission>;
   else if (location === "/coaching/payments/verify") body = <RequirePermission permission="payments.verify"><VerifyRequests /></RequirePermission>;
   else if (location === "/coaching/payments/invoices") body = <RequirePermission permission="payments.view"><Invoices /></RequirePermission>;
