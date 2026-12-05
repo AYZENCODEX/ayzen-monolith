@@ -155,7 +155,7 @@ export async function notifyStudent(opts: {
 export async function queueInvoiceMessages(limit = MESSAGE_LIMITS.batchSize): Promise<number> {
   const res = await db.execute(sql`
     SELECT i.id, i.workspace_id, i.student_id, i.period, i.amount, i.due_at,
-           s.full_name, b.title AS batch_title
+           s.full_name, b.name AS batch_title
     FROM coaching_invoices i
     JOIN coaching_students s ON s.id = i.student_id
     JOIN coaching_batches b ON b.id = i.batch_id

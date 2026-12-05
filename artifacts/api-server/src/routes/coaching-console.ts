@@ -63,9 +63,9 @@ router.get("/console/summary", async (req, res) => {
         count(*) FILTER (WHERE a.status = 'absent')::int AS absent,
         count(*)::int AS marked
       FROM coaching_attendance a
-      JOIN coaching_sessions s ON s.id = a.session_id
+      JOIN coaching_class_sessions s ON s.id = a.session_id
       WHERE s.workspace_id = ${ws}::int
-        AND s.session_date = (SELECT max(session_date) FROM coaching_sessions WHERE workspace_id = ${ws}::int)
+        AND s.session_date = (SELECT max(session_date) FROM coaching_class_sessions WHERE workspace_id = ${ws}::int)
     `),
     db.execute(sql`
       WITH days AS (
@@ -74,9 +74,9 @@ router.get("/console/summary", async (req, res) => {
       SELECT d::text AS day,
         (SELECT coalesce(sum(p.amount), 0) FROM coaching_payments p
           WHERE p.workspace_id = ${ws}::int AND p.status = 'verified' AND p.verified_at::date = d)::int AS collected,
-        (SELECT count(*) FROM coaching_attendance a JOIN coaching_sessions s ON s.id = a.session_id
+        (SELECT count(*) FROM coaching_attendance a JOIN coaching_class_sessions s ON s.id = a.session_id
           WHERE s.workspace_id = ${ws}::int AND s.session_date = d AND a.status IN ('present', 'late'))::int AS present,
-        (SELECT count(*) FROM coaching_attendance a JOIN coaching_sessions s ON s.id = a.session_id
+        (SELECT count(*) FROM coaching_attendance a JOIN coaching_class_sessions s ON s.id = a.session_id
           WHERE s.workspace_id = ${ws}::int AND s.session_date = d)::int AS marked
       FROM days ORDER BY d ASC
     `),
@@ -86,7 +86,7 @@ router.get("/console/summary", async (req, res) => {
              count(*)::int AS marked
       FROM coaching_attendance a
       JOIN coaching_students s ON s.id = a.student_id
-      JOIN coaching_sessions cs ON cs.id = a.session_id
+      JOIN coaching_class_sessions cs ON cs.id = a.session_id
       WHERE cs.workspace_id = ${ws}::int AND cs.session_date >= current_date - 30
       GROUP BY s.id, s.full_name, s.nickname
       HAVING count(*) FILTER (WHERE a.status = 'absent') > 0
