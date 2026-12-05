@@ -404,7 +404,7 @@ const SPLIT_REDIRECT_MODULES = (process.env.SPLIT_REDIRECT_MODULES ?? "")
   .split(",").map((m) => m.trim().toLowerCase()).filter(Boolean);
 const PUBLIC_TOKEN_PREFIXES = ["/login", "/register", "/forgot-password", "/status",
   "/emergency-access", "/finance/receipt", "/finance/invoice", "/finance/payment-agreement",
-  "/receipt", "/oidc/callback"];
+  "/receipt", "/p", "/oidc/callback"];
 if (SPLIT_REDIRECTS) {
   const byId = new Map(SHARED_APP_DEFINITIONS.map((d) => [d.id, d] as const));
   app.get("/{*splat}", (req, res, next) => {

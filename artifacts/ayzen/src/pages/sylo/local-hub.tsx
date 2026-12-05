@@ -16,7 +16,8 @@ import { EntityPinGate } from "@/components/vault/entity-pin-gate";
 import { HealthChecklistCard } from "@/components/vault/health-checklist";
 import { LOCAL_ACCOUNT_HEALTH_CHECKS } from "@/config/columns/entity-view";
 import { ValuePnlPanel } from "@/components/value-pnl-panel";
-import { AccountTrend, ProgressCard, useAccountSeries } from "@/components/sylo/trend";
+import { AccountTrend, ProgressCard, SqTile, useAccountSeries } from "@/components/sylo/trend";
+import { HealthTiles } from "@/components/sylo/health-tiles";
 
 function AccountProgress({ id, kind, label, nowValue }: { id: number; kind: "value" | "follower"; label: string; nowValue: number | null }) {
   const q = useAccountSeries("local", id, kind);
@@ -286,24 +287,24 @@ function LocalViewInner({ view }: { view: LocalMode }) {
       <div className="space-y-4">
         <Seg items={[{ id: "overview", label: "Overview" }, { id: "pnl", label: "PnL" }, { id: "health", label: "Health" }]} value={dtab} onChange={setDtab} />
         {dtab === "overview" && (
-          <>
-            <div className="grid grid-cols-2 gap-3">
-              <Stat label="Worth" value={money(worth) ?? "$0"} tone="text-amber-400" />
-              <Stat label="Buy price" value={money(buy) ?? "$0"} tone="text-cyan-400" />
-              <Stat label="ROI" value={roi === null ? "—" : `${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%`} tone={roi === null ? undefined : roi >= 0 ? "text-emerald-400" : "text-red-400"} />
-              <Stat label="Followers" value={a.followers || "—"} />
-              <Stat label="Age" value={age(a.account_create_date) ?? "—"} />
-              <Stat label="Owned for" value={age(a.account_buy_date) ?? "—"} />
+          <div key="overview" className="sx-pane" style={{ display: "grid", gap: 14 }}>
+            <div className="tgrid">
+              <SqTile label="Worth" value={money(worth) ?? "$0"} tone="var(--brass)" />
+              <SqTile label="Buy price" value={money(buy) ?? "$0"} />
+              <SqTile label="ROI" value={roi === null ? "—" : `${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%`} tone={roi === null ? undefined : roi >= 0 ? "var(--ok)" : "var(--bad)"} hint="worth vs buy" />
+              <SqTile label="Followers" value={a.followers || "—"} />
+              <SqTile label="Age" value={age(a.account_create_date) ?? "—"} />
+              <SqTile label="Owned for" value={age(a.account_buy_date) ?? "—"} />
             </div>
             <div className="acct-grid">
               <AccountProgress id={a.id} kind="value" label="Value improvement" nowValue={worth || null} />
               <AccountProgress id={a.id} kind="follower" label="Follower improvement" nowValue={Number(String(a.followers ?? "").replace(/[^\d.]/g, "")) || null} />
             </div>
             <div className="flex justify-end"><ValueEntryButton onClick={() => setValueOpen(true)} /></div>
-          </>
+          </div>
         )}
         {dtab === "pnl" && (
-          <div style={{ display: "grid", gap: 14 }}>
+          <div key="pnl" className="sx-pane" style={{ display: "grid", gap: 14 }}>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <AccountTrend sourceType="local" id={a.id} kind="value" title="Value" />
               <AccountTrend sourceType="local" id={a.id} kind="follower" title="Followers" color="var(--copper)" />
@@ -311,7 +312,7 @@ function LocalViewInner({ view }: { view: LocalMode }) {
             <ValuePnlPanel compact sourceType="local" sourceId={a.id} />
           </div>
         )}
-        {dtab === "health" && <HealthChecklistCard title="Local Account Health" checks={LOCAL_ACCOUNT_HEALTH_CHECKS} entry={a} />}
+        {dtab === "health" && <div key="health" className="sx-pane"><HealthTiles title="Local Account Health" checks={LOCAL_ACCOUNT_HEALTH_CHECKS} entry={a} /></div>}
         <ValueEntryDialog open={valueOpen} onOpenChange={setValueOpen} sourceType="local" sourceId={a.id} title={nameOf(a)}
           targets={[{ value: "account", label: "Local account", currentValue: worth, currentBuyValue: buy }]} onSaved={() => void q.refetch()} />
       </div>

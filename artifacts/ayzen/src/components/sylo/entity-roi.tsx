@@ -42,7 +42,8 @@ export function EntityRoi({ entityId, targets, part = "dashboard" }: { entityId:
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <div className="tgrid">
+      <div className="sx-eb">Overview</div>
+      <div className="tgrid" style={{ marginTop: -6 }}>
         <Tile label="ROI" value={roi === null ? "—" : `${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%`} tone={roi === null ? undefined : tone} hint="worth vs buy cost" />
         <Tile label="Worth" value={usd(worth)} />
         <Tile label="Buy cost" value={usd(buy)} />

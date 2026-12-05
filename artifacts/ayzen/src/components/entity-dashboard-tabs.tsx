@@ -699,7 +699,7 @@ export default function EntityDashboardTabs({ vaultEntryId, healthSlot }: { vaul
   const loading = isLoading || lbLoading;
 
   const sections: { key: Section; label: string }[] = [
-    { key: "overview", label: "Overview" },
+    { key: "overview", label: "Details" },
     { key: "project", label: "Project" },
     { key: "pnl", label: "PnL" },
     ...(!vaultEntryId ? [{ key: "health" as Section, label: "Health" }, { key: "analytics" as Section, label: "Analytics" }] : []),

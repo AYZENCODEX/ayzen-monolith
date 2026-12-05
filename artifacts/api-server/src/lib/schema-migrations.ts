@@ -2494,6 +2494,8 @@ export const MIGRATIONS = [
   "ALTER TABLE users ADD COLUMN IF NOT EXISTS finance_invoice_business_name TEXT",
   "ALTER TABLE users ADD COLUMN IF NOT EXISTS finance_invoice_business_address TEXT",
   "ALTER TABLE users ADD COLUMN IF NOT EXISTS finance_invoice_footer_note TEXT",
+  // 141_user_public_profile.sql — opt-in public profile page (Sylo /p/:username).
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS public_profile BOOLEAN NOT NULL DEFAULT false",
   `CREATE TABLE IF NOT EXISTS finance_invoice_line_items (
     id SERIAL PRIMARY KEY,
     invoice_id INTEGER NOT NULL,

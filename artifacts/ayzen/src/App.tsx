@@ -59,6 +59,7 @@ import NotFound       from "@/pages/not-found";
 import EmergencyAccessConfirm from "@/pages/emergency-access/confirm";
 import EmergencyAccessView    from "@/pages/emergency-access/view";
 import FinanceReceiptPublic   from "@/pages/finance/receipt";
+import SyloPublicProfile from "@/pages/sylo/public-profile";
 import FinanceInvoicePublic   from "@/pages/finance/invoice-public";
 import FinancePaymentAgreementPublic from "@/pages/finance/payment-agreement-public";
 import LocalEntityReceiptPublic from "@/pages/receipt/local";
@@ -277,6 +278,7 @@ function Router() {
           entry (routes/finance.ts GET /finance/receipt/:token). Same tier as
           the emergency-access links above — anyone with the link can view
           it, no AYZEN account required. */}
+      <Route path="/p/:username" component={SyloPublicProfile} />
       <Route path="/finance/receipt/:token" component={FinanceReceiptPublic} />
       {/* Phase 5 — Invoices + peer payment gateway + payment agreements.
           Same public, unauthenticated, token-gated tier as the receipt link

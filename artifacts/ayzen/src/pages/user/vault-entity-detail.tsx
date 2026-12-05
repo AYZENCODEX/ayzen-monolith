@@ -50,7 +50,7 @@ export type EntityView = "dashboard" | "credentials" | "info";
 
 const TAB_META: Record<DetailTab, { label: string; icon: React.ElementType }> = {
   dashboard:   { label: "Dashboard",   icon: TrendingUp },
-  overview:    { label: "Overview",    icon: Shield },
+  overview:    { label: "Details",     icon: Shield },
   credentials: { label: "Credentials", icon: Mail },
   twitter:     { label: "Twitter",     icon: AtSign },
   discord:     { label: "Discord",     icon: Hash },

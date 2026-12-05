@@ -45,6 +45,7 @@ export const usersTable = pgTable("users", {
   whatsappNumber: text("whatsapp_number"),
   facebookUrl: text("facebook_url"),
   location: text("location"),
+  publicProfile: boolean("public_profile").notNull().default(false),
   kycLevel: integer("kyc_level").notNull().default(0),
   kycVerified: boolean("kyc_verified").notNull().default(false),
   kycStatus: text("kyc_status").notNull().default("none"), // none | pending | approved | rejected

@@ -177,6 +177,7 @@ router.put("/profile", requireAuth, async (req, res): Promise<void> => {
     bio, twitterHandle, discordHandle, websiteUrl, telegramHandle, avatarUrl, username,
     whatsappNumber, facebookUrl, location, displayName,
   } = req.body as Record<string, string>;
+  const publicProfile = (req.body as Record<string, unknown>).publicProfile;
   const updates: Record<string, unknown> = {};
   if (bio !== undefined) updates.bio = bio.slice(0, 300);
   if (twitterHandle !== undefined) updates.twitterHandle = twitterHandle.replace(/^@/, "");
@@ -189,10 +190,49 @@ router.put("/profile", requireAuth, async (req, res): Promise<void> => {
   if (facebookUrl !== undefined) updates.facebookUrl = facebookUrl.trim().slice(0, 300);
   if (location !== undefined) updates.location = location.trim().slice(0, 100);
   if (displayName !== undefined) updates.displayName = normalizeDisplayName(displayName);
+  if (typeof publicProfile === "boolean") updates.publicProfile = publicProfile;
 
   const [updated] = await db.update(usersTable).set(updates).where(eq(usersTable.id, userId)).returning();
   if (!updated) { res.status(404).json({ error: "Not found" }); return; }
   res.json(sanitizeUser(updated));
+});
+
+
+// ─── Public profile (opt-in) ─────────────────────────────────────────────────
+// GET /api/public/profile/:username — no auth. Only returns a profile when the
+// owner turned "Public profile" on, and only fields meant to be shown publicly
+// (never email, WhatsApp, Telegram chat id, KYC details or balances).
+const publicProfileHits = new Map<string, { n: number; t: number }>();
+router.get("/public/profile/:username", async (req, res): Promise<void> => {
+  const ip = String(req.ip ?? "x"), now = Date.now();
+  const h = publicProfileHits.get(ip);
+  if (!h || now - h.t > 60_000) publicProfileHits.set(ip, { n: 1, t: now });
+  else if (++h.n > 60) { res.status(429).json({ error: "Too many requests" }); return; }
+
+  const handle = String(req.params.username ?? "").trim().toLowerCase().replace(/^@/, "");
+  if (!/^[a-z0-9_]{1,30}$/.test(handle)) { res.status(404).json({ error: "Profile not found" }); return; }
+  const [u] = await db.select().from(usersTable).where(sql`lower(${usersTable.username}) = ${handle}`);
+  if (!u || !u.publicProfile) { res.status(404).json({ error: "Profile not found" }); return; }
+
+  const [pc] = await db.select({ cnt: count() }).from(userProjectsTable).where(eq(userProjectsTable.userId, u.id));
+  const [tc] = await db.select({ cnt: count() }).from(taskSubmissionsTable)
+    .where(and(eq(taskSubmissionsTable.userId, u.id), eq(taskSubmissionsTable.status, "approved")));
+  res.setHeader("Cache-Control", "public, max-age=30");
+  res.json({
+    username: u.username,
+    displayName: u.displayName ?? null,
+    avatarUrl: u.avatarUrl ?? null,
+    bio: u.bio ?? null,
+    location: u.location ?? null,
+    websiteUrl: u.websiteUrl ?? null,
+    twitterHandle: u.twitterHandle ?? null,
+    discordHandle: u.discordHandle ?? null,
+    telegramHandle: u.telegramHandle ?? null,
+    verified: u.kycStatus === "approved",
+    memberSince: u.createdAt.toISOString(),
+    projectCount: Number(pc?.cnt ?? 0),
+    tasksCompleted: Number(tc?.cnt ?? 0),
+  });
 });
 
 // ─── KYC: Level v1 (basic profile) verification ───────────────────────────────

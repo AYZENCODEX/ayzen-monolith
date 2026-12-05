@@ -7,6 +7,7 @@
  *   AccountTrend  per-account value or follower chart + progress, read from value history
  *   carry         merge per-source monthly series into one carried-forward total
  */
+import { CountValue } from "@/components/sylo/motion";
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie, PieChart } from "recharts";
 import { customFetch } from "@workspace/api-client-react";
@@ -64,7 +65,7 @@ export function ProgressCard({ label, kind, first, now }: { label: string; kind:
           </div>
           <div className="mono" style={{ fontSize: 11, color: "var(--mu)", marginTop: 4 }}>from {f(first!)} first recorded</div>
           <div style={{ height: 6, borderRadius: 999, background: "rgba(255,255,255,.07)", marginTop: 12, overflow: "hidden" }}>
-            <div style={{ width: `${Math.min(100, Math.max(4, pct === null ? (up ? 100 : 4) : (up ? Math.min(100, 50 + pct / 2) : Math.max(4, 50 + pct / 2))))}%`, height: "100%", background: up ? "var(--ok)" : "var(--bad)" }} />
+            <div className="sx-fill" style={{ width: `${Math.min(100, Math.max(4, pct === null ? (up ? 100 : 4) : (up ? Math.min(100, 50 + pct / 2) : Math.max(4, 50 + pct / 2))))}%`, height: "100%", background: up ? "var(--ok)" : "var(--bad)" }} />
           </div>
         </>
       ) : (
@@ -187,7 +188,7 @@ export function SqTile({ label, value, hint, tone }: { label: string; value: Rea
     <div className="card sqt">
       <div className="mono sqt-l">{label}</div>
       <div className="sqt-b">
-        <div className="sqt-v" style={{ color: tone }}>{value}</div>
+        <div className="sqt-v" style={{ color: tone }}><CountValue value={value} /></div>
         {hint && <div className="mono sqt-h">{hint}</div>}
       </div>
     </div>
