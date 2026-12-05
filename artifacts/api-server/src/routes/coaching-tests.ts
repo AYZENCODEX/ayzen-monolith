@@ -64,7 +64,7 @@ router.get("/tests", async (req, res) => {
 
   const rows = await db.execute(sql`
     SELECT t.id, t.batch_id, t.topic_id, t.title, t.test_date, t.max_marks,
-           b.title AS batch_title,
+           b.name AS batch_title,
            bt.title AS topic_title,
            (SELECT count(*) FROM coaching_test_results r WHERE r.test_id = t.id AND r.marks IS NOT NULL)::int AS entered,
            (SELECT count(*) FROM coaching_enrollments e WHERE e.batch_id = t.batch_id AND e.status = 'active')::int AS roster,
@@ -104,7 +104,7 @@ router.get("/tests/:id", async (req, res) => {
   if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid test id" });
 
   const t = await db.execute(sql`
-    SELECT t.id, t.batch_id, t.topic_id, t.title, t.test_date, t.max_marks, b.title AS batch_title, bt.title AS topic_title
+    SELECT t.id, t.batch_id, t.topic_id, t.title, t.test_date, t.max_marks, b.name AS batch_title, bt.title AS topic_title
     FROM coaching_tests t
     JOIN coaching_batches b ON b.id = t.batch_id
     LEFT JOIN coaching_batch_topics bt ON bt.id = t.topic_id
