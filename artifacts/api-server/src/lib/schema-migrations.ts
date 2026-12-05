@@ -3928,4 +3928,15 @@ ON CONFLICT (service_key, table_name) DO NOTHING;`,
     ('coaching', 'coaching_audit_log'), ('coaching', 'coaching_consents'),
     ('coaching', 'coaching_data_requests')
   ON CONFLICT (service_key, table_name) DO NOTHING;`,
+  // ── 142_okass_student_portal ────────────────────────────────────────────
+  // Student-facing portal. Additive only: one nullable link column on students
+  // and a visibility switch on notes (default private, so every existing note
+  // stays hidden until a teacher publishes it). Safe to run on live BETA 2.
+  `ALTER TABLE coaching_students ADD COLUMN IF NOT EXISTS portal_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_students_portal_user_uq
+    ON coaching_students(portal_user_id) WHERE portal_user_id IS NOT NULL`,
+  `ALTER TABLE coaching_notes ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'private'`,
+  `ALTER TABLE coaching_notes ADD COLUMN IF NOT EXISTS title TEXT`,
+  `CREATE INDEX IF NOT EXISTS coaching_notes_student_visibility_idx
+    ON coaching_notes(student_id, visibility)`,
 ];
