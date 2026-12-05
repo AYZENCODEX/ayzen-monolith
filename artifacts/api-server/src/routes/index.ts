@@ -185,6 +185,7 @@ import coachingNotesRouter from "./coaching-notes";
 import coachingPrivacyRouter from "./coaching-privacy";
 import studentPortalRouter from "./student-portal";
 import studentLinkRouter from "./student-link";
+import studentInviteRouter from "./student-invite";
 
 const router: IRouter = Router();
 
@@ -368,5 +369,6 @@ router.use("/coaching", coachingConsoleRouter);
 // Okass student portal: self-scoped reads for a student's own record.
 router.use(studentPortalRouter);
 router.use(studentLinkRouter); // redeem-code linking (PR #44 follow-up)
+router.use(studentInviteRouter); // one-time invite-link signup
 
 export default router;

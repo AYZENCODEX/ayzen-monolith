@@ -57,6 +57,92 @@ export interface LinkCodeSummary {
   createdByUserId: number | null;
 }
 
+// ─── One-time invite links (current flow) ────────────────────────────────────
+//
+// A teacher generates a link for ONE student. The token is in the URL and is
+// returned by the API exactly once, in the create response; it is never listed,
+// never cached and never read back from the server. The student opens the link,
+// types their own email + password, and the backend creates the account and
+// binds it atomically. Only a hash of the token is stored server side.
+
+export interface CreatedInvite {
+  id: number;
+  studentId: number;
+  /** Shown once. Never fetched again. Never put in a log or storage. */
+  token: string;
+  /** App-relative path, e.g. /student-invite/abcd… */
+  path: string;
+  expiresAt: string;
+  ttlMinutes: number;
+}
+
+export type InviteState = "active" | "used" | "revoked" | "expired";
+
+export interface InviteSummary {
+  id: number;
+  studentId: number;
+  createdAt: string;
+  expiresAt: string;
+  consumedAt: string | null;
+  revokedAt: string | null;
+  state: InviteState;
+  createdByUserId: number | null;
+  /** Only the address the student typed at claim time. */
+  claimedEmail: string | null;
+}
+
+export interface InvitePreview {
+  valid: boolean;
+  /** Machine reason only: invite_invalid | invite_expired | invite_used | … */
+  reason: string | null;
+  expiresAt: string | null;
+}
+
+/** Turn the app-relative path from the API into the absolute link to share. */
+export function buildInviteUrl(path: string): string {
+  if (typeof window === "undefined") return path;
+  return `${window.location.origin}${path}`;
+}
+
+export function previewStudentInvite(token: string) {
+  return call<InvitePreview>(`/portal/invites/${encodeURIComponent(token)}`);
+}
+
+export function claimStudentInvite(token: string, email: string, password: string) {
+  return call<{ linked: true; email: string; created: boolean }>(
+    `/portal/invites/${encodeURIComponent(token)}/claim`,
+    { method: "POST", body: JSON.stringify({ email, password }) },
+  );
+}
+
+/** Attach an invite to the account the caller is already signed in as. */
+export function claimExistingStudentInvite(token: string) {
+  return call<{ linked: true; created: boolean }>(
+    `/portal/invites/${encodeURIComponent(token)}/claim-existing`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+}
+
+export function createStudentInvite(studentId: number, ttlMinutes?: number) {
+  return call<CreatedInvite>(`/portal/teacher/students/${studentId}/invites`, {
+    method: "POST",
+    body: JSON.stringify(ttlMinutes ? { ttlMinutes } : {}),
+  });
+}
+
+export function listStudentInvites(studentId: number) {
+  return call<{ invites: InviteSummary[]; portalUserId: number | null }>(
+    `/portal/teacher/students/${studentId}/invites`,
+  );
+}
+
+export function revokeStudentInvite(studentId: number, inviteId: number) {
+  return call<{ id: number; revoked: boolean }>(
+    `/portal/teacher/students/${studentId}/invites/${inviteId}`,
+    { method: "DELETE" },
+  );
+}
+
 export function createStudentLinkCode(studentId: number, ttlMinutes?: number) {
   return call<CreatedLinkCode>(`/portal/teacher/students/${studentId}/link-code`, {
     method: "POST",

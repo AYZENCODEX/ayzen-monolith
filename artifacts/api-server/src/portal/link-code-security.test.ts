@@ -196,10 +196,14 @@ test("the browser client never persists a code or puts it in a URL", () => {
   assert.match(CLIENT_API, /body: JSON\.stringify\(\{ code \}\)/);
 });
 
-test("the student link form posts the code and offers no student picker", () => {
+test("the student link form hands off to the invite route and offers no student picker", () => {
+  // The portal used to accept a typed code; it now only opens the one-time
+  // invite link, so the token is the only thing on the wire and the student
+  // never picks which record to bind. The typed-code API stays for compat.
   const start = STUDENT_PORTAL_PAGE.indexOf("function LinkStudentCard");
   const body = STUDENT_PORTAL_PAGE.slice(start, start + 2600);
-  assert.match(body, /redeemStudentLinkCode\(clean\)/);
+  assert.match(body, /window\.location\.assign\(`\/student-invite\/\$\{match\[1\]\}`\)/);
+  assert.doesNotMatch(body, /redeemStudentLinkCode/);
   assert.doesNotMatch(body, /studentId/);
   assert.match(STUDENT_PORTAL_PAGE, /error\.code === "NO_STUDENT_RECORD"/, "an unlinked account must land on the link form");
 });

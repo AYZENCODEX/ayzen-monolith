@@ -10,7 +10,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { getApiBase } from "@/lib/api-base";
-import { redeemStudentLinkCode } from "@/lib/student-link-api";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -228,36 +227,26 @@ function KpiCard({
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 /**
- * Shown only while this account has no student record. The code is typed here,
- * posted once, and never stored in the browser: the server binds the account to
- * the student the code was minted for, so there is nothing to choose here.
+ * Shown only while this account has no student record. The invite token is
+ * handed straight to the invite route and never stored in the browser: the
+ * server binds the account to the student the invite was minted for, so there
+ * is nothing to choose here.
  */
 function LinkStudentCard({ onLinked }: { onLinked: () => void }) {
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  async function submit(e: React.FormEvent) {
+  function open(e: React.FormEvent) {
     e.preventDefault();
-    const clean = code.trim();
-    if (!clean) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await redeemStudentLinkCode(clean);
-      setCode("");
-      onLinked();
-    } catch (err: any) {
-      setError(
-        err?.code === "ATTEMPTS_THROTTLED" || err?.code === "RATE_LIMITED"
-          ? err.message
-          : err?.message && err?.status && err.status < 500
-            ? err.message
-            : "Could not link right now. Try again.",
-      );
-    } finally {
-      setBusy(false);
+    const match = link.trim().match(/student-invite\/([A-Za-z0-9_-]{16,})/);
+    if (!match) {
+      setError("That does not look like an invite link. Paste the whole link your teacher sent.");
+      return;
     }
+    setError(null);
+    // Same tab, so the invite page sees this session and offers "link this
+    // account" instead of a second signup.
+    window.location.assign(`/student-invite/${match[1]}`);
   }
 
   return (
@@ -267,31 +256,33 @@ function LinkStudentCard({ onLinked }: { onLinked: () => void }) {
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          Ask the Okass office for a link code, then enter it here. Each code works once and expires.
+          Your teacher sends you a personal invite link. Open it in this browser, signed in as you are now, and
+          choose "Link this account". Each link works once and expires.
         </p>
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={open} className="space-y-3">
           <Input
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="XXXX-XXXX-XXXX-XXXX"
-            autoComplete="one-time-code"
-            autoCapitalize="characters"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="Paste your invite link"
+            autoComplete="off"
             spellCheck={false}
-            inputMode="text"
-            maxLength={23}
-            aria-label="Student link code"
-            disabled={busy}
+            aria-label="Student invite link"
           />
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
           ) : null}
-          <Button type="submit" className="w-full" disabled={busy || code.trim().length === 0}>
-            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Link account
+          <Button type="submit" className="w-full" disabled={link.trim().length === 0}>
+            Open invite link
           </Button>
         </form>
+        <p className="text-xs text-muted-foreground">
+          No link? Message the Okass office and ask them to generate one for you.
+        </p>
+        <button type="button" className="text-xs underline text-muted-foreground" onClick={onLinked}>
+          I already linked, refresh
+        </button>
       </CardContent>
     </Card>
   );

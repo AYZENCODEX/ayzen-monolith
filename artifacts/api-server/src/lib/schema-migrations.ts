@@ -3941,8 +3941,10 @@ ON CONFLICT (service_key, table_name) DO NOTHING;`,
     ON coaching_notes(student_id, visibility)`,
 
   // ── 143_okass_student_link_codes ────────────────────────────────────────
-  // Redeem-code student linking (PR #44 follow-up). Additive only: one new
-  // table, no existing row touched. Stores the HMAC of a code, never the code.
+  // Typed redeem-code linking. Kept alongside 144 so the routes committed in
+  // PR #45 keep working for any workspace that already used them; the portal
+  // UI now leads with one-time invite links instead. Stores the HMAC of a
+  // code, never the code.
   `CREATE TABLE IF NOT EXISTS coaching_student_link_codes (
     id SERIAL PRIMARY KEY,
     workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
@@ -3965,7 +3967,36 @@ ON CONFLICT (service_key, table_name) DO NOTHING;`,
     ON coaching_student_link_codes (student_id, created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS coaching_student_link_codes_expiry_idx
     ON coaching_student_link_codes (expires_at)`,
+
+  // ── 144_okass_student_invites ───────────────────────────────────────────
+  // One-time INVITE LINK student linking (replaces the typed redeem code that
+  // was drafted earlier in this branch and never applied anywhere). Additive
+  // only: one new table, no existing row touched. Stores the HMAC of the link
+  // token, never the token, and the email the student themselves typed.
+  `CREATE TABLE IF NOT EXISTS coaching_student_invites (
+    id SERIAL PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL,
+    created_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    consumed_at TIMESTAMPTZ,
+    consumed_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    claimed_email TEXT,
+    revoked_at TIMESTAMPTZ,
+    revoked_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT coaching_student_invites_hash_uq UNIQUE (token_hash)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_student_invites_live_uq
+    ON coaching_student_invites (student_id)
+    WHERE consumed_at IS NULL AND revoked_at IS NULL`,
+  `CREATE INDEX IF NOT EXISTS coaching_student_invites_student_idx
+    ON coaching_student_invites (student_id, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS coaching_student_invites_expiry_idx
+    ON coaching_student_invites (expires_at)`,
   `INSERT INTO service_table_ownership (service_key, table_name) VALUES
-    ('coaching', 'coaching_student_link_codes')
+    ('coaching', 'coaching_student_invites')
   ON CONFLICT (service_key, table_name) DO NOTHING;`,
 ];

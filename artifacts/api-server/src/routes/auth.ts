@@ -37,11 +37,8 @@ import {
 } from "../lib/sessions";
 import { setSessionCookie, clearSessionCookie, getSessionCookie, setModuleSessionCookie, clearModuleSessionCookie } from "../lib/session-cookie";
 import { resolveRequestModule } from "../lib/module-session-policy";
-// Enforcement Roadmap Track H, Phase H14: resolves the real RBAC-derived
-// `scopes`/`roles` a freshly-authenticated user's token should carry — see
-// that file's header for why a resolution failure degrades to no scopes
-// rather than failing the login itself.
-import { resolveSessionScopes } from "../lib/policy/rbac/session-scopes";
+// Enforcement Roadmap Track H, Phase H14's scopes/roles resolution moved with
+// mintSessionToken into lib/session-mint.ts (imported above).
 // OIDC Roadmap — Season 3, Phase 6e-b (Sylo Integration): after any of
 // this file's own session-revoke calls below succeeds, best-effort
 // notifies every registered first-party client (today: Sylo) via
@@ -91,25 +88,14 @@ function generateReferralCode(): string {
 }
 
 // ─── Session-bound token issuance ────────────────────────────────────────────
-// Every place that mints a login token goes through here so it also opens a
-// user_sessions row (lib/sessions.ts) — that's what turns "one token for
-// every AYZEN module" into an *account* session the user can actually see
-// and revoke from the Security page, the way Google's device list works,
-// instead of an opaque bearer token nobody can look up again.
-async function mintSessionToken(user: { id: number; role: string }, req: Request): Promise<string> {
-  const ip = getClientIp(req);
-  const userAgent = (req.headers["user-agent"] as string) || null;
-  const { jti } = await createSession({ userId: user.id, ip, userAgent });
-  // Phase H14: every call to mintSessionToken is a genuine fresh-credential
-  // event (password/OTP/OAuth-sync verified immediately above in every
-  // caller) — so this is exactly where `stepUpAt` gets set to "now", and
-  // where the user's current RBAC grants get resolved into the token's
-  // `scopes`/`roles` claims. A refresh that does NOT re-verify a credential
-  // (routes/auth.ts's own `/auth/refresh`) deliberately does not call this
-  // function's stepUpAt path — see that route's own token-carry-forward logic.
-  const { scopes, roles } = await resolveSessionScopes(user.id, user.role);
-  return signAuthToken(user.id, user.role, { sid: jti, scopes, roles, stepUpAt: new Date().toISOString() });
-}
+// Every place that mints a login token goes through lib/session-mint.ts so it
+// also opens a user_sessions row (lib/sessions.ts) — that's what turns "one
+// token for every AYZEN module" into an *account* session the user can actually
+// see and revoke from the Security page, the way Google's device list works,
+// instead of an opaque bearer token nobody can look up again. It lives outside
+// this file so the student invite signup (routes/student-link.ts) issues the
+// same session shape instead of a second, parallel implementation.
+import { mintSessionToken } from "../lib/session-mint";
 
 // ─── POST /auth/init — one-time seed: create first admin + optional user ─────
 // Only works when zero admins exist in the database.
