@@ -376,3 +376,19 @@ body.sx-portal [data-radix-popper-content-wrapper]{font-family:var(--mono)}
   .sx .acct-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
   .sx .acct-grid>*{aspect-ratio:auto;min-height:110px}
 }
+/* Smaller tiles; titles always stay inside the card */
+.sx .tgrid,.sx .acct-grid{gap:8px}
+.sx .card.sqt,.sx .kpi.solo,.sx .acct-grid>*{overflow:hidden;padding:11px 12px!important}
+.sx .sqt-v,.sx .kpi.solo strong{font-size:clamp(16px,4.4vw,21px)}
+.sx .sqt-l,.sx .kpi.solo label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx .acct-grid>*{min-width:0}
+.sx .acct-grid>*>span:not(:first-child),.sx .acct-grid b{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx .acct-grid b{font-size:12.5px!important}
+.sx .acct-grid>*>span:first-child{width:28px!important;height:28px!important;flex:none}
+.sx .acct-grid>*>span:first-child svg{width:14px!important;height:14px!important}
+@media(min-width:900px){
+  .sx .card.sqt,.sx .kpi.solo{min-height:84px}
+  .sx .acct-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+  .sx .acct-grid>*{min-height:88px}
+  .sx .sqt-v,.sx .kpi.solo strong{font-size:clamp(17px,1.5vw,21px)}
+}
