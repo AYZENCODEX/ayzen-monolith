@@ -29,6 +29,12 @@ import Notes from "./notes";
 import Subscription from "./subscription";
 import Privacy from "./privacy";
 import MobileRegister from "./mobile-attendance";
+import BatchDetail from "./batch-detail";
+import Student360 from "./student-360";
+import BatchMerge from "./batch-merge";
+import Requests from "./requests";
+import PlanTiers from "./plan-tiers";
+import AdminPortal from "./admin-portal";
 
 function flatten(items: readonly NavItem[]): NavItem[] {
   return items.flatMap((i) => (i.children ? flatten(i.children) : [i]));
@@ -60,8 +66,10 @@ export default function CoachingPage() {
   const studentEdit = /^\/coaching\/students\/edit\/(\d+)$/.exec(location);
   const sheet = /^\/coaching\/presence\/batch\/(\d+)$/.exec(location);
   const syllabus = /^\/coaching\/batches\/syllabus\/(\d+)$/.exec(location);
+  const batchView = /^\/coaching\/batches\/view\/(\d+)$/.exec(location);
+  const student360 = /^\/coaching\/students\/360\/(\d+)$/.exec(location);
   const item = flatten(NAV).find((i) => i.path === location);
-  const title = location === "/coaching/calendar" ? "Class calendar" : location === "/coaching/m/attendance" ? "Register" : sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView ? "Student" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
+  const title = location === "/coaching/calendar" ? "Class calendar" : location === "/coaching/m/attendance" ? "Register" : sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView || student360 ? "Student" : batchView ? "Batch" : location === "/coaching/batches/merge" ? "Merge" : location === "/coaching/requests" ? "Requests" : location === "/coaching/plans" ? "Plans" : location === "/coaching/admin" ? "Admin" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
 
   let body: ReactNode;
   if (location === "/coaching/batches") body = <RequirePermission permission="batches.view"><BatchDashboard /></RequirePermission>;
@@ -85,6 +93,12 @@ export default function CoachingPage() {
   else if (location === "/coaching/privacy") body = <RequirePermission permission="settings.manage"><Privacy /></RequirePermission>;
   else if (location === "/coaching/messages") body = <RequirePermission permission="guardian.view"><MessageLog /></RequirePermission>;
   else if (sheet) body = <RequirePermission permission="presence.view"><AttendanceSheet id={Number(sheet[1])} /></RequirePermission>;
+  else if (batchView) body = <RequirePermission permission="batches.view"><BatchDetail id={Number(batchView[1])} /></RequirePermission>;
+  else if (student360) body = <RequirePermission permission="students.view"><Student360 id={Number(student360[1])} /></RequirePermission>;
+  else if (location === "/coaching/batches/merge") body = <RequirePermission permission="batches.merge"><BatchMerge /></RequirePermission>;
+  else if (location === "/coaching/requests") body = <RequirePermission permission="requests.view"><Requests /></RequirePermission>;
+  else if (location === "/coaching/plans") body = <RequirePermission permission="console.view"><PlanTiers /></RequirePermission>;
+  else if (location === "/coaching/admin") body = <RequirePermission permission="admin.view"><AdminPortal /></RequirePermission>;
   else if (syllabus) body = <RequirePermission permission="batches.view"><BatchSyllabus id={Number(syllabus[1])} /></RequirePermission>;
   else if (batchEdit) body = <RequirePermission permission="batches.manage"><BatchEdit id={Number(batchEdit[1])} /></RequirePermission>;
   else if (location === "/coaching/students") body = <RequirePermission permission="students.view"><StudentList /></RequirePermission>;

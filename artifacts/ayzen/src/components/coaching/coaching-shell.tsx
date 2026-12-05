@@ -131,11 +131,17 @@ const LABEL_OF: Record<string, string> = {
   "/coaching/students/progress": "Progress",
   "/coaching/subscription": "Subscription",
   "/coaching/messages": "Message log",
+  "/coaching/requests": "Requests",
+  "/coaching/plans": "Plans",
+  "/coaching/admin": "Admin",
 };
 
 /** Pages that exist in the client but not in the server nav list (added this cycle). */
 const CLIENT_EXTRAS: FlatItem[] = [
   { key: "calendar", label: "Class calendar", path: "/coaching/calendar", permission: "batches.view" },
+  { key: "requests", label: "Requests", path: "/coaching/requests", permission: "requests.view" },
+  { key: "plans", label: "Plans", path: "/coaching/plans", permission: "console.view" },
+  { key: "admin", label: "Admin", path: "/coaching/admin", permission: "admin.view" },
 ];
 
 /** Routes that only act as a create form; they live behind page CTAs, not the sidebar. */

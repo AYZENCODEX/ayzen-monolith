@@ -10,3 +10,6 @@ export * from "./presence-report.mjs";
 export * from "./payments.mjs";
 export * from "./messaging.mjs";
 export * from "./tests.mjs";
+
+export * from "./okas-plans.mjs";
+export * from "./okas-ops.mjs";

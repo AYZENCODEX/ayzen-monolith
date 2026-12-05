@@ -284,7 +284,7 @@ function LocalViewInner({ view }: { view: LocalMode }) {
   const body = (() => {
     if (view === "dashboard") return (
       <div className="space-y-4">
-        <Seg items={[{ id: "overview", label: "Overview" }, { id: "pnl", label: "PnL" }, { id: "health", label: "Health" }]} value={dtab} onChange={setDtab} />
+        <Seg items={[{ id: "overview", label: "Overview" }, { id: "pnl", label: "PnL" }, { id: "health", label: "Health" }]} value={dtab} onChange={(v) => setDtab(v as "overview" | "pnl" | "health")} />
         {dtab === "overview" && (
           <>
             <div className="grid grid-cols-2 gap-3">
@@ -338,7 +338,7 @@ function LocalViewInner({ view }: { view: LocalMode }) {
       );
       return (
         <div className="space-y-3">
-          <Seg items={[{ id: "main", label: "Main" }, { id: "recovery", label: "Recovery" }, { id: "history", label: "History" }]} value={sub} onChange={setSub} />
+          <Seg items={[{ id: "main", label: "Main" }, { id: "recovery", label: "Recovery" }, { id: "history", label: "History" }]} value={sub} onChange={(v) => setSub(v as "main" | "recovery" | "history")} />
           {sub === "history" ? <LocalHistory a={a} /> : sub === "main" ? (
             <Panel title={`${a.category} · Main`}>
               <Row label="Username" value={a.username} secret field="username" accId={a.id} onChanged={() => void q.refetch()} /><Row label="Email" value={a.email} secret field="email" accId={a.id} onChanged={() => void q.refetch()} /><Row label="Password" value={a.password} secret field="password" accId={a.id} onChanged={() => void q.refetch()} /><Row label="2FA" value={a.twofa} secret field="twofa" accId={a.id} onChanged={() => void q.refetch()} />
@@ -378,7 +378,7 @@ function LocalViewInner({ view }: { view: LocalMode }) {
           <button type="button" className="btn sm p" onClick={() => setValueOpen(true)}><TrendingUp className="w-3.5 h-3.5" /> Add value</button>
           <button type="button" className="btn sm" onClick={() => setFolOpen(true)}><Users className="w-3.5 h-3.5" /> Add followers</button>
         </div>
-        <Seg items={[{ id: "value", label: "Value PnL" }, { id: "followers", label: "Follower growth" }]} value={statTab} onChange={setStatTab} />
+        <Seg items={[{ id: "value", label: "Value PnL" }, { id: "followers", label: "Follower growth" }]} value={statTab} onChange={(v) => setStatTab(v as "value" | "followers")} />
         {statTab === "value"
           ? <ValuePnlPanel compact sourceType="local" sourceId={a.id} />
           : <ValuePnlPanel compact metric="follower" title="Follower growth" sourceType="local" sourceId={a.id} />}

@@ -372,7 +372,7 @@ function VaultLocalDetailContent() {
         ]}
       />
 
-      <ManageTabs tabs={TABS} value={tab} onChange={setTab} />
+      <ManageTabs tabs={TABS} value={tab} onChange={(t) => setTab(t as typeof tab)} />
 
       {/* Credentials Tab */}
       {tab === "credentials" && (

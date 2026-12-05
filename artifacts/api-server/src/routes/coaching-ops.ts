@@ -1,0 +1,815 @@
+import { Router } from "express";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import {
+  db,
+  coachingAbsenceRequestsTable, coachingAttendanceTable, coachingBackupRequestsTable,
+  coachingBatchesTable, coachingClassSessionsTable, coachingEnrollmentsTable,
+  coachingGuardiansTable, coachingInvoicesTable, coachingPlanOverridesTable,
+  coachingPlanTiersTable, coachingStudentsTable, coachingSupportTicketsTable,
+  coachingTestResultsTable, coachingTestsTable,
+} from "@workspace/db";
+import {
+  attendanceHeatmap, planBatchMerge, planStudentMigration, quickView,
+  resolveOkasPlan, todayInDhaka, validateAbsenceRequest, validateBackupRequest,
+  validatePlanOverride, canTransitionAbsenceRequest, canTransitionBackupRequest,
+  isIsoDate,
+} from "@ayzen/coaching-core";
+import { requireAuth } from "../middlewares/auth";
+import { requireCoachingPermission } from "../lib/coaching-access";
+import { parseId } from "../lib/coaching-syllabus";
+
+const router = Router();
+
+const B = coachingBatchesTable;
+const E = coachingEnrollmentsTable;
+const S = coachingStudentsTable;
+const G = coachingGuardiansTable;
+const A = coachingAttendanceTable;
+const CS = coachingClassSessionsTable;
+const I = coachingInvoicesTable;
+const T = coachingTestsTable;
+const TR = coachingTestResultsTable;
+const AR = coachingAbsenceRequestsTable;
+const BR = coachingBackupRequestsTable;
+const PT = coachingPlanTiersTable;
+const PO = coachingPlanOverridesTable;
+const ST = coachingSupportTicketsTable;
+
+/**
+ * Okas console operations API (PR #45 follow-up).
+ *
+ * Every read and write is scoped to the caller's workspace. Merge and migration
+ * come in two steps on purpose: `preview` returns the plan and touches nothing,
+ * and only the `apply` call (which re-runs the same planner) writes rows.
+ */
+
+const MAX_HEATMAP_DAYS = 400;
+
+function bad(res: import("express").Response, error: string) {
+  res.status(400).json({ error });
+}
+
+/** Roster of active enrollments for a batch, with the student row attached. */
+async function activeRoster(workspaceId: number, batchId: number) {
+  return db
+    .select({
+      enrollmentId: E.id, studentId: S.id, fullName: S.fullName, nickname: S.nickname,
+      joinedAt: E.joinedAt, status: E.status, feeOverride: E.feeOverride,
+    })
+    .from(E)
+    .innerJoin(S, eq(S.id, E.studentId))
+    .where(and(eq(E.workspaceId, workspaceId), eq(E.batchId, batchId), eq(E.status, "active")))
+    .orderBy(asc(sql`lower(${S.fullName})`), asc(S.id));
+}
+
+// ── batch dashboard: cards ────────────────────────────────────────────────────
+
+// GET /api/coaching/dashboard/batches?q=
+// One call feeds the card grid: name, subject, roster count, capacity, next class.
+router.get("/coaching/dashboard/batches", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "batches.view");
+  if (!m) return;
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const today = todayInDhaka();
+
+  const batches = await db
+    .select()
+    .from(B)
+    .where(and(
+      eq(B.workspaceId, m.workspaceId),
+      q ? sql`(lower(${B.name}) LIKE ${"%" + q.toLowerCase() + "%"} OR lower(coalesce(${B.subject}, '')) LIKE ${"%" + q.toLowerCase() + "%"})` : undefined,
+    ))
+    .orderBy(asc(sql`lower(${B.name})`), asc(B.id));
+
+  const ids = batches.map((b) => b.id);
+  const counts = ids.length
+    ? await db
+        .select({ batchId: E.batchId, n: sql<number>`count(*)::int` })
+        .from(E)
+        .where(and(eq(E.workspaceId, m.workspaceId), eq(E.status, "active"), inArray(E.batchId, ids)))
+        .groupBy(E.batchId)
+    : [];
+  const countBy = new Map(counts.map((c) => [c.batchId, c.n]));
+
+  const nextSessions = ids.length
+    ? await db
+        .select({ batchId: CS.batchId, sessionDate: CS.sessionDate })
+        .from(CS)
+        .where(and(eq(CS.workspaceId, m.workspaceId), gte(CS.sessionDate, today), inArray(CS.batchId, ids)))
+        .orderBy(asc(CS.sessionDate))
+    : [];
+  const nextBy = new Map<number, string>();
+  for (const s of nextSessions) if (!nextBy.has(s.batchId)) nextBy.set(s.batchId, s.sessionDate);
+
+  res.json({
+    today,
+    batches: batches.map((b) => ({
+      id: b.id, name: b.name, subject: b.subject, classLevel: b.classLevel,
+      status: b.status,
+      classDays: b.classDays, startTime: b.startTime, endTime: b.endTime, location: b.location,
+      monthlyFee: b.monthlyFee, archivedAt: b.archivedAt,
+      studentCount: countBy.get(b.id) ?? 0,
+      capacity: b.capacity,
+      nextSessionDate: nextBy.get(b.id) ?? null,
+      canMerge: true,
+    })),
+  });
+});
+
+// ── batch page: roster + enrolled students ────────────────────────────────────
+
+// GET /api/coaching/batches/:id/roster
+router.get("/coaching/batches/:id/roster", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "students.view");
+  if (!m) return;
+  const batchId = parseId(req.params.id);
+  if (!batchId) { bad(res, "Invalid batch id"); return; }
+  const [batch] = await db.select().from(B).where(and(eq(B.id, batchId), eq(B.workspaceId, m.workspaceId))).limit(1);
+  if (!batch) { res.status(404).json({ error: "Batch not found" }); return; }
+
+  const roster = await activeRoster(m.workspaceId, batchId);
+  const ids = roster.map((r) => r.studentId);
+
+  const guardians = ids.length
+    ? await db.select().from(G).where(and(eq(G.workspaceId, m.workspaceId), inArray(G.studentId, ids)))
+    : [];
+  const gBy = new Map<number, typeof guardians>();
+  for (const g of guardians) {
+    const list = gBy.get(g.studentId) ?? [];
+    list.push(g);
+    gBy.set(g.studentId, list);
+  }
+
+  res.json({
+    batch: { id: batch.id, name: batch.name, subject: batch.subject, classLevel: batch.classLevel, capacity: batch.capacity, status: batch.status },
+    students: roster.map((r) => ({
+      ...r,
+      guardians: (gBy.get(r.studentId) ?? []).map((g) => ({
+        id: g.id, name: g.name, phone: g.phone, relation: g.relation, whatsappOptIn: g.whatsappOptIn,
+      })),
+    })),
+  });
+});
+
+// ── student quick view + full detail ──────────────────────────────────────────
+
+async function studentFacts(workspaceId: number, studentId: number) {
+  const [student] = await db
+    .select()
+    .from(S)
+    .where(and(eq(S.id, studentId), eq(S.workspaceId, workspaceId)))
+    .limit(1);
+  if (!student) return null;
+
+  const [attendance, tests, invoices, guardians, enrollments] = await Promise.all([
+    db
+      .select({ status: A.status, n: sql<number>`count(*)::int` })
+      .from(A)
+      .where(and(eq(A.workspaceId, workspaceId), eq(A.studentId, studentId)))
+      .groupBy(A.status),
+    db
+      .select({
+        id: TR.id, testId: TR.testId, marks: TR.marks, recordedAt: TR.createdAt,
+        title: T.title, maxMarks: T.maxMarks, testDate: T.testDate,
+      })
+      .from(TR)
+      .leftJoin(T, eq(T.id, TR.testId))
+      .where(and(eq(TR.workspaceId, workspaceId), eq(TR.studentId, studentId)))
+      .orderBy(desc(TR.createdAt))
+      .limit(50),
+    db
+      .select()
+      .from(I)
+      .where(and(eq(I.workspaceId, workspaceId), eq(I.studentId, studentId)))
+      .orderBy(desc(I.createdAt))
+      .limit(50),
+    db
+      .select()
+      .from(G)
+      .where(and(eq(G.workspaceId, workspaceId), eq(G.studentId, studentId))),
+    db
+      .select({ batchId: E.batchId, status: E.status, joinedAt: E.joinedAt, batchName: B.name })
+      .from(E)
+      .innerJoin(B, eq(B.id, E.batchId))
+      .where(and(eq(E.workspaceId, workspaceId), eq(E.studentId, studentId)))
+      .orderBy(desc(E.joinedAt)),
+  ]);
+
+  const sum = (s: string) => attendance.filter((a) => a.status === s).reduce((n, a) => n + a.n, 0);
+  const present = sum("present") + sum("late");
+  const absent = sum("absent");
+  const expected = present + absent;
+
+  // Invoice status vocabulary is the stored one: pending/claimed/paid/rejected/void.
+  // Everything except paid and void is still owed; "overdue" is derived from dueAt, not stored.
+  const dueBdt = invoices
+    .filter((i) => i.status !== "paid" && i.status !== "void")
+    .reduce((n, i) => n + i.amount, 0);
+
+  const quality = quickView({
+    attendance: { present, absent, late: sum("late"), expected },
+    tests: tests.map((t) => ({ marks: t.marks == null ? null : Number(t.marks), total: t.maxMarks ?? null })),
+    dueBdt,
+  });
+
+  return { student, attendance, tests, invoices, guardians, enrollments, present, absent, dueBdt, quality };
+}
+
+// GET /api/coaching/students/:id/quick-view
+router.get("/coaching/students/:id/quick-view", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "students.view");
+  if (!m) return;
+  const studentId = parseId(req.params.id);
+  if (!studentId) { bad(res, "Invalid student id"); return; }
+  const f = await studentFacts(m.workspaceId, studentId);
+  if (!f) { res.status(404).json({ error: "Student not found" }); return; }
+
+  res.json({
+    student: {
+      id: f.student.id, fullName: f.student.fullName, nickname: f.student.nickname,
+      schoolCollege: f.student.schoolCollege, curriculum: f.student.curriculum,
+      fatherName: f.student.fatherName, motherName: f.student.motherName,
+      address: f.student.address, residentialAddress: f.student.residentialAddress,
+    },
+    batches: f.enrollments,
+    metrics: {
+      absenceRatePct: f.quality.absenceRatePct,
+      testPerformancePct: f.quality.testPerformancePct,
+      testsCounted: f.quality.testsCounted,
+      sessions: f.present + f.absent,
+      present: f.present,
+      absent: f.absent,
+    },
+    payment: f.quality.payment,
+    guardians: f.guardians.map((g) => ({ id: g.id, name: g.name, phone: g.phone, relation: g.relation, whatsappOptIn: g.whatsappOptIn })),
+  });
+});
+
+// GET /api/coaching/students/:id/full?days=120
+router.get("/coaching/students/:id/full", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "students.view");
+  if (!m) return;
+  const studentId = parseId(req.params.id);
+  if (!studentId) { bad(res, "Invalid student id"); return; }
+  const f = await studentFacts(m.workspaceId, studentId);
+  if (!f) { res.status(404).json({ error: "Student not found" }); return; }
+
+  const days = Math.min(MAX_HEATMAP_DAYS, Math.max(7, Number(req.query.days ?? 120) || 120));
+  const today = todayInDhaka();
+  const from = new Date(`${today}T00:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - (days - 1));
+  const fromIso = from.toISOString().slice(0, 10);
+
+  const events = await db
+    .select({ date: CS.sessionDate, status: A.status })
+    .from(A)
+    .innerJoin(CS, eq(CS.id, A.sessionId))
+    .where(and(eq(A.workspaceId, m.workspaceId), eq(A.studentId, studentId), gte(CS.sessionDate, fromIso)))
+    .orderBy(asc(CS.sessionDate));
+
+  res.json({
+    student: f.student,
+    batches: f.enrollments,
+    guardians: f.guardians,
+    metrics: {
+      absenceRatePct: f.quality.absenceRatePct,
+      testPerformancePct: f.quality.testPerformancePct,
+      sessions: f.present + f.absent,
+      present: f.present,
+      absent: f.absent,
+    },
+    payment: f.quality.payment,
+    invoices: f.invoices,
+    tests: f.tests,
+    attendance: attendanceHeatmap({ todayIso: today, days, events }),
+  });
+});
+
+// ── merge + migrate ──────────────────────────────────────────────────────────
+
+// POST /api/coaching/batches/merge/preview  { targetBatchId, sourceBatchIds: [] }
+router.post("/coaching/batches/merge/preview", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "batches.merge");
+  if (!m) return;
+  const targetBatchId = parseId(req.body?.targetBatchId);
+  const rawSources: unknown = req.body?.sourceBatchIds;
+  if (!targetBatchId || !Array.isArray(rawSources) || rawSources.length === 0) {
+    bad(res, "targetBatchId and sourceBatchIds are required");
+    return;
+  }
+  const sourceIds = rawSources.map((x) => parseId(x)).filter((x): x is number => x != null && x !== targetBatchId);
+  if (sourceIds.length === 0) { bad(res, "Pick at least one source batch other than the target"); return; }
+
+  const rows = await db
+    .select()
+    .from(B)
+    .where(and(eq(B.workspaceId, m.workspaceId), inArray(B.id, [targetBatchId, ...sourceIds])));
+  const target = rows.find((r) => r.id === targetBatchId);
+  if (!target) { res.status(404).json({ error: "Target batch not found" }); return; }
+  const missing = sourceIds.filter((id) => !rows.some((r) => r.id === id));
+  if (missing.length) { res.status(404).json({ error: "Source batch not found", missing }); return; }
+
+  const targetRoster = await activeRoster(m.workspaceId, targetBatchId);
+  const sources = await db
+    .select({ batchId: E.batchId, studentId: E.studentId, fullName: S.fullName })
+    .from(E)
+    .innerJoin(S, eq(S.id, E.studentId))
+    .where(and(eq(E.workspaceId, m.workspaceId), eq(E.status, "active"), inArray(E.batchId, sourceIds)))
+    .orderBy(asc(E.batchId), asc(sql`lower(${S.fullName})`));
+
+  const plan = planBatchMerge({
+    targetCapacity: target.capacity,
+    targetActive: targetRoster.length,
+    targetStudentIds: targetRoster.map((r) => r.studentId),
+    sourceStudents: sources,
+  });
+
+  res.json({
+    preview: true,
+    target: { id: target.id, name: target.name, capacity: target.capacity, active: targetRoster.length },
+    sources: rows.filter((r) => r.id !== targetBatchId).map((r) => ({ id: r.id, name: r.name })),
+    plan,
+    nameByStudentId: Object.fromEntries(sources.map((s) => [s.studentId, s.fullName])),
+  });
+});
+
+// POST /api/coaching/batches/merge  { targetBatchId, sourceBatchIds: [], archiveSources?: bool, confirm: true }
+router.post("/coaching/batches/merge", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "batches.merge", { write: true });
+  if (!m) return;
+  if (req.body?.confirm !== true) { bad(res, "Send confirm: true to apply this merge"); return; }
+  const targetBatchId = parseId(req.body?.targetBatchId);
+  const rawSources: unknown = req.body?.sourceBatchIds;
+  if (!targetBatchId || !Array.isArray(rawSources)) { bad(res, "targetBatchId and sourceBatchIds are required"); return; }
+  const sourceIds = rawSources.map((x) => parseId(x)).filter((x): x is number => x != null && x !== targetBatchId);
+  if (!sourceIds.length) { bad(res, "Pick at least one source batch"); return; }
+
+  const rows = await db.select().from(B).where(and(eq(B.workspaceId, m.workspaceId), inArray(B.id, [targetBatchId, ...sourceIds])));
+  const target = rows.find((r) => r.id === targetBatchId);
+  if (!target || rows.length !== sourceIds.length + 1) { res.status(404).json({ error: "Batch not found" }); return; }
+
+  const result = await db.transaction(async (tx) => {
+    const targetRoster = await tx
+      .select({ studentId: E.studentId })
+      .from(E)
+      .where(and(eq(E.workspaceId, m.workspaceId), eq(E.batchId, targetBatchId), eq(E.status, "active")));
+    const sourceRows = await tx
+      .select({ id: E.id, batchId: E.batchId, studentId: E.studentId })
+      .from(E)
+      .where(and(eq(E.workspaceId, m.workspaceId), eq(E.status, "active"), inArray(E.batchId, sourceIds)));
+
+    const plan = planBatchMerge({
+      targetCapacity: target.capacity,
+      targetActive: targetRoster.length,
+      targetStudentIds: targetRoster.map((r) => r.studentId),
+      sourceStudents: sourceRows,
+    });
+    if (!plan.ok) return { ok: false as const, plan };
+
+    const moveIds = sourceRows.filter((r) => plan.moves.some((mv) => mv.studentId === r.studentId)).map((r) => r.id);
+    if (moveIds.length) {
+      await tx
+        .update(E)
+        .set({ batchId: targetBatchId, updatedAt: new Date() })
+        .where(and(eq(E.workspaceId, m.workspaceId), inArray(E.id, moveIds)));
+    }
+    // Students who were already in the target keep one active row: retire the duplicate source enrollment.
+    const dupIds = sourceRows.filter((r) => !plan.moves.some((mv) => mv.studentId === r.studentId)).map((r) => r.id);
+    if (dupIds.length) {
+      await tx
+        .update(E)
+        .set({ status: "merged", leftAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(E.workspaceId, m.workspaceId), inArray(E.id, dupIds)));
+    }
+
+    let archived: number[] = [];
+    if (req.body?.archiveSources === true) {
+      // Empty source batches only: a source that still holds students is left alone.
+      const stillThere = await tx
+        .select({ batchId: E.batchId })
+        .from(E)
+        .where(and(eq(E.workspaceId, m.workspaceId), eq(E.status, "active"), inArray(E.batchId, sourceIds)));
+      const busy = new Set(stillThere.map((r) => r.batchId));
+      archived = sourceIds.filter((id) => !busy.has(id));
+      if (archived.length) {
+        await tx
+          .update(B)
+          .set({ status: "archived", archivedAt: new Date(), updatedAt: new Date() })
+          .where(and(eq(B.workspaceId, m.workspaceId), inArray(B.id, archived)));
+      }
+    }
+
+    return { ok: true as const, plan, moved: moveIds.length, duplicatesRetired: dupIds.length, archived };
+  });
+
+  if (!result.ok) {
+    res.status(409).json({ error: "Merge would overflow the target batch", plan: result.plan });
+    return;
+  }
+  res.json({ merged: true, ...result });
+});
+
+// POST /api/coaching/students/:id/migrate  { targetBatchId, preview?: true }
+router.post("/coaching/students/:id/migrate", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "students.migrate", { write: true });
+  if (!m) return;
+  const studentId = parseId(req.params.id);
+  const targetBatchId = parseId(req.body?.targetBatchId);
+  if (!studentId || !targetBatchId) { bad(res, "student id and targetBatchId are required"); return; }
+
+  const [target] = await db
+    .select()
+    .from(B)
+    .where(and(eq(B.id, targetBatchId), eq(B.workspaceId, m.workspaceId)))
+    .limit(1);
+  if (!target) { res.status(404).json({ error: "Target batch not found" }); return; }
+
+  const already = await db
+    .select({ id: E.id })
+    .from(E)
+    .where(and(eq(E.workspaceId, m.workspaceId), eq(E.batchId, targetBatchId), eq(E.studentId, studentId), eq(E.status, "active")))
+    .limit(1);
+  const [{ n: activeCount }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(E)
+    .where(and(eq(E.workspaceId, m.workspaceId), eq(E.batchId, targetBatchId), eq(E.status, "active")));
+
+  const verdict = planStudentMigration({
+    alreadyInTarget: already.length > 0,
+    targetCapacity: target.capacity,
+    targetActive: activeCount,
+  });
+
+  const current = await db
+    .select({ id: E.id, batchId: E.batchId, batchName: B.name })
+    .from(E)
+    .innerJoin(B, eq(B.id, E.batchId))
+    .where(and(eq(E.workspaceId, m.workspaceId), eq(E.studentId, studentId), eq(E.status, "active")));
+
+  if (req.body?.preview === true || req.query.preview === "true") {
+    res.json({ preview: true, target: { id: target.id, name: target.name, active: activeCount, capacity: target.capacity }, current, verdict });
+    return;
+  }
+  if (!verdict.ok) { res.status(409).json({ error: verdict.reason, current, verdict }); return; }
+
+  const done = await db.transaction(async (tx) => {
+    const left = await tx
+      .update(E)
+      .set({ status: "migrated", leftAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(E.workspaceId, m.workspaceId), eq(E.studentId, studentId), eq(E.status, "active")))
+      .returning({ id: E.id, batchId: E.batchId });
+    const [row] = await tx
+      .insert(E)
+      .values({
+        workspaceId: m.workspaceId, batchId: targetBatchId, studentId,
+        joinedAt: todayInDhaka(), status: "active", createdBy: m.userId,
+      })
+      .returning();
+    return { closed: left, enrollment: row };
+  });
+
+  res.json({ migrated: true, ...done });
+});
+
+// ── subscription tiers ───────────────────────────────────────────────────────
+
+// GET /api/coaching/plans/tiers
+router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "console.view");
+  if (!m) return;
+  const [tiers, overrides] = await Promise.all([
+    db.select().from(PT).orderBy(asc(PT.sortOrder)),
+    db.select().from(PO).where(eq(PO.workspaceId, m.workspaceId)),
+  ]);
+  const byKey = new Map(overrides.map((o) => [o.planKey, o]));
+  res.json({
+    tiers: tiers.map((t) => {
+      const o = byKey.get(t.key);
+      const resolved = resolveOkasPlan(t.key, o ?? null) ?? { ...t };
+      return {
+        ...resolved,
+        name: t.name, priceLabel: resolved.priceLabel ?? t.priceLabel, basis: t.basis,
+        // Literal facts the owner wrote, shown next to whatever is effectively in force.
+        stated: { priceBdt: t.priceBdt, priceLabel: t.priceLabel, studentLimit: t.studentLimit },
+        override: o ? { priceBdt: o.priceBdt, studentLimit: o.studentLimit, updatedAt: o.updatedAt } : null,
+        overrideAllowed: true,
+        note: t.note,
+      };
+    }),
+  });
+});
+
+// PUT /api/coaching/plans/tiers/:key  { priceBdt, studentLimit }   (null clears the override)
+router.put("/coaching/plans/tiers/:key", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "plans.manage", { write: true });
+  if (!m) return;
+  const key = String(req.params.key);
+  const [tier] = await db.select().from(PT).where(eq(PT.key, key)).limit(1);
+  if (!tier) { res.status(404).json({ error: "Unknown tier" }); return; }
+
+  const check = validatePlanOverride({ priceBdt: req.body?.priceBdt ?? null, studentLimit: req.body?.studentLimit ?? null });
+  if (!check.ok) { res.status(422).json({ error: "Invalid override", errors: check.errors }); return; }
+
+  if (check.value.priceBdt === null && check.value.studentLimit === null) {
+    await db.delete(PO).where(and(eq(PO.workspaceId, m.workspaceId), eq(PO.planKey, key)));
+    res.json({ cleared: true, key });
+    return;
+  }
+  const [row] = await db
+    .insert(PO)
+    .values({ workspaceId: m.workspaceId, planKey: key, priceBdt: check.value.priceBdt, studentLimit: check.value.studentLimit, updatedBy: m.userId, updatedAt: new Date() })
+    .onConflictDoUpdate({
+      target: [PO.workspaceId, PO.planKey],
+      set: { priceBdt: check.value.priceBdt, studentLimit: check.value.studentLimit, updatedBy: m.userId, updatedAt: new Date() },
+    })
+    .returning();
+  res.json({ override: row });
+});
+
+// ── absence + backup requests ────────────────────────────────────────────────
+
+function statusFilter(req: import("express").Request) {
+  const s = typeof req.query.status === "string" ? req.query.status : "";
+  return ["pending", "approved", "rejected", "cancelled", "scheduled", "declined", "completed"].includes(s) ? s : null;
+}
+
+async function studentInWorkspace(workspaceId: number, studentId: number) {
+  const [s] = await db.select({ id: S.id }).from(S).where(and(eq(S.id, studentId), eq(S.workspaceId, workspaceId))).limit(1);
+  return s ?? null;
+}
+
+// GET /api/coaching/absence-requests?status=&studentId=&from=&to=
+router.get("/coaching/absence-requests", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "requests.view");
+  if (!m) return;
+  const status = statusFilter(req);
+  const studentId = req.query.studentId ? parseId(req.query.studentId) : null;
+  const rows = await db
+    .select({
+      id: AR.id, studentId: AR.studentId, studentName: S.fullName, batchId: AR.batchId, batchName: B.name,
+      fromDate: AR.fromDate, toDate: AR.toDate, reason: AR.reason, status: AR.status,
+      decisionNote: AR.decisionNote, decidedAt: AR.decidedAt, createdAt: AR.createdAt,
+    })
+    .from(AR)
+    .innerJoin(S, eq(S.id, AR.studentId))
+    .leftJoin(B, eq(B.id, AR.batchId))
+    .where(and(
+      eq(AR.workspaceId, m.workspaceId),
+      status ? eq(AR.status, status) : undefined,
+      studentId ? eq(AR.studentId, studentId) : undefined,
+    ))
+    .orderBy(desc(AR.fromDate), desc(AR.id))
+    .limit(200);
+  res.json({ requests: rows });
+});
+
+// POST /api/coaching/absence-requests
+router.post("/coaching/absence-requests", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "requests.create", { write: true });
+  if (!m) return;
+  const studentId = parseId(req.body?.studentId);
+  if (!studentId) { bad(res, "studentId is required"); return; }
+  if (!(await studentInWorkspace(m.workspaceId, studentId))) { res.status(404).json({ error: "Student not found" }); return; }
+  const body = {
+    fromDate: req.body?.fromDate, toDate: req.body?.toDate, reason: String(req.body?.reason ?? "").trim(),
+  };
+  const check = validateAbsenceRequest(body);
+  if (!check.ok) { res.status(422).json({ error: "Invalid request", errors: check.errors }); return; }
+
+  const batchId = parseId(req.body?.batchId);
+  const [row] = await db
+    .insert(AR)
+    .values({
+      workspaceId: m.workspaceId, studentId, batchId: batchId ?? null,
+      fromDate: body.fromDate, toDate: body.toDate, reason: body.reason,
+      status: "pending", createdBy: m.userId,
+    })
+    .returning();
+  res.status(201).json({ request: row });
+});
+
+// PATCH /api/coaching/absence-requests/:id  { action: approve|reject|cancel, note }
+router.patch("/coaching/absence-requests/:id", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "requests.decide", { write: true });
+  if (!m) return;
+  const id = parseId(req.params.id);
+  if (!id) { bad(res, "Invalid request id"); return; }
+  const [row] = await db.select().from(AR).where(and(eq(AR.id, id), eq(AR.workspaceId, m.workspaceId))).limit(1);
+  if (!row) { res.status(404).json({ error: "Request not found" }); return; }
+
+  const action = String(req.body?.action ?? "");
+  const next = action === "approve" ? "approved" : action === "reject" ? "rejected" : action === "cancel" ? "cancelled" : null;
+  if (!next) { bad(res, "action must be approve, reject or cancel"); return; }
+  if (!canTransitionAbsenceRequest(row.status, next)) {
+    res.status(409).json({ error: `Cannot go from ${row.status} to ${next}`, status: row.status });
+    return;
+  }
+  const [updated] = await db
+    .update(AR)
+    .set({ status: next, decidedBy: m.userId, decidedAt: new Date(), decisionNote: typeof req.body?.note === "string" ? req.body.note : row.decisionNote, updatedAt: new Date() })
+    .where(and(eq(AR.id, id), eq(AR.workspaceId, m.workspaceId)))
+    .returning();
+  res.json({ request: updated });
+});
+
+// GET /api/coaching/backup-requests
+router.get("/coaching/backup-requests", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "requests.view");
+  if (!m) return;
+  const status = statusFilter(req);
+  const rows = await db
+    .select({
+      id: BR.id, studentId: BR.studentId, studentName: S.fullName, batchId: BR.batchId, batchName: B.name,
+      missedDate: BR.missedDate, preferredDate: BR.preferredDate, preferredTime: BR.preferredTime,
+      reason: BR.reason, status: BR.status, decisionNote: BR.decisionNote, createdAt: BR.createdAt,
+    })
+    .from(BR)
+    .innerJoin(S, eq(S.id, BR.studentId))
+    .leftJoin(B, eq(B.id, BR.batchId))
+    .where(and(eq(BR.workspaceId, m.workspaceId), status ? eq(BR.status, status) : undefined))
+    .orderBy(desc(BR.preferredDate), desc(BR.id))
+    .limit(200);
+  res.json({ requests: rows });
+});
+
+// POST /api/coaching/backup-requests
+router.post("/coaching/backup-requests", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "requests.create", { write: true });
+  if (!m) return;
+  const studentId = parseId(req.body?.studentId);
+  if (!studentId) { bad(res, "studentId is required"); return; }
+  if (!(await studentInWorkspace(m.workspaceId, studentId))) { res.status(404).json({ error: "Student not found" }); return; }
+  const body = {
+    missedDate: req.body?.missedDate, preferredDate: req.body?.preferredDate,
+    preferredTime: req.body?.preferredTime, reason: typeof req.body?.reason === "string" ? req.body.reason.trim() : "",
+  };
+  const check = validateBackupRequest(body);
+  if (!check.ok) { res.status(422).json({ error: "Invalid request", errors: check.errors }); return; }
+
+  const batchId = parseId(req.body?.batchId);
+  const [row] = await db
+    .insert(BR)
+    .values({
+      workspaceId: m.workspaceId, studentId, batchId: batchId ?? null,
+      missedDate: body.missedDate, preferredDate: body.preferredDate, preferredTime: body.preferredTime,
+      reason: body.reason || null, status: "pending", createdBy: m.userId,
+    })
+    .returning();
+  res.status(201).json({ request: row });
+});
+
+// PATCH /api/coaching/backup-requests/:id  { action: schedule|decline|cancel|complete, note, sessionId }
+router.patch("/coaching/backup-requests/:id", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "requests.decide", { write: true });
+  if (!m) return;
+  const id = parseId(req.params.id);
+  if (!id) { bad(res, "Invalid request id"); return; }
+  const [row] = await db.select().from(BR).where(and(eq(BR.id, id), eq(BR.workspaceId, m.workspaceId))).limit(1);
+  if (!row) { res.status(404).json({ error: "Request not found" }); return; }
+
+  const action = String(req.body?.action ?? "");
+  const next = action === "schedule" ? "scheduled" : action === "decline" ? "declined"
+    : action === "cancel" ? "cancelled" : action === "complete" ? "completed" : null;
+  if (!next) { bad(res, "action must be schedule, decline, cancel or complete"); return; }
+  if (!canTransitionBackupRequest(row.status, next)) {
+    res.status(409).json({ error: `Cannot go from ${row.status} to ${next}`, status: row.status });
+    return;
+  }
+  const sessionId = parseId(req.body?.sessionId);
+  if (sessionId) {
+    const [s] = await db.select({ id: CS.id }).from(CS).where(and(eq(CS.id, sessionId), eq(CS.workspaceId, m.workspaceId))).limit(1);
+    if (!s) { res.status(404).json({ error: "Session not found" }); return; }
+  }
+  const [updated] = await db
+    .update(BR)
+    .set({
+      status: next, decidedBy: m.userId, decidedAt: new Date(),
+      decisionNote: typeof req.body?.note === "string" ? req.body.note : row.decisionNote,
+      scheduledSessionId: sessionId ?? row.scheduledSessionId,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(BR.id, id), eq(BR.workspaceId, m.workspaceId)))
+    .returning();
+  res.json({ request: updated });
+});
+
+// ── teacher admin portal ─────────────────────────────────────────────────────
+
+// GET /api/coaching/admin/overview?from=&to=
+// Everything the owner needs on one screen: roster size, revenue in the window,
+// outstanding dues, request backlog, support queue, plan capacity, cost inputs.
+router.get("/coaching/admin/overview", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view");
+  if (!m) return;
+  const today = todayInDhaka();
+  const fromRaw = typeof req.query.from === "string" ? req.query.from : null;
+  const toRaw = typeof req.query.to === "string" ? req.query.to : today;
+  if ((fromRaw && !isIsoDate(fromRaw)) || !isIsoDate(toRaw)) { bad(res, "from/to must be YYYY-MM-DD"); return; }
+  const to = toRaw;
+  const from = fromRaw ?? new Date(new Date(`${toRaw}T00:00:00Z`).getTime() - 29 * 864e5).toISOString().slice(0, 10);
+
+  const [counts, invoiceAgg, attendanceAgg, requestCounts, backupCounts, supportCounts, tiers, overrides, members] = await Promise.all([
+    db.select({ n: sql<number>`count(*)::int` }).from(S).where(eq(S.workspaceId, m.workspaceId)),
+    db
+      .select({
+        status: I.status, n: sql<number>`count(*)::int`,
+        amount: sql<number>`coalesce(sum(${I.amount}), 0)::int`,
+        paid: sql<number>`coalesce(sum(CASE WHEN ${I.status} = 'paid' THEN ${I.amount} ELSE 0 END), 0)::int`,
+      })
+      .from(I)
+      .where(eq(I.workspaceId, m.workspaceId))
+      .groupBy(I.status),
+    db
+      .select({ status: A.status, n: sql<number>`count(*)::int` })
+      .from(A)
+      .where(eq(A.workspaceId, m.workspaceId))
+      .groupBy(A.status),
+    db.select({ status: AR.status, n: sql<number>`count(*)::int` }).from(AR).where(eq(AR.workspaceId, m.workspaceId)).groupBy(AR.status),
+    db.select({ status: BR.status, n: sql<number>`count(*)::int` }).from(BR).where(eq(BR.workspaceId, m.workspaceId)).groupBy(BR.status),
+    db.select({ status: ST.status, n: sql<number>`count(*)::int` }).from(ST).where(eq(ST.workspaceId, m.workspaceId)).groupBy(ST.status),
+    db.select().from(PT).orderBy(asc(PT.sortOrder)),
+    db.select().from(PO).where(eq(PO.workspaceId, m.workspaceId)),
+    db.select({ n: sql<number>`count(*)::int` }).from(E).where(and(eq(E.workspaceId, m.workspaceId), eq(E.status, "active"))),
+  ]);
+
+  const overrideBy = new Map(overrides.map((o) => [o.planKey, o]));
+  const tier = tiers.find((t) => t.key === m.planKey) ?? null;
+  const effectiveTier = tier
+    ? resolveOkasPlan(tier.key, overrideBy.get(tier.key) ?? null)
+    : null;
+
+  res.json({
+    window: { from, to, today },
+    students: counts[0]?.n ?? 0,
+    activeEnrollments: members[0]?.n ?? 0,
+    payments: {
+      byStatus: invoiceAgg,
+      outstandingBdt: invoiceAgg
+        .filter((r) => r.status !== "paid" && r.status !== "void")
+        .reduce((n, r) => n + r.amount, 0),
+      collectedBdt: invoiceAgg.reduce((n, r) => n + r.paid, 0),
+      invoicedBdt: invoiceAgg.reduce((n, r) => n + r.amount, 0),
+    },
+    attendance: attendanceAgg,
+    requests: { absence: requestCounts, backup: backupCounts },
+    support: supportCounts,
+    plan: effectiveTier,
+    revenueNote: "Invoice sums only. Costs and net revenue are not derived: no cost table is populated in this phase.",
+  });
+});
+
+// GET /api/coaching/admin/support?status=
+router.get("/coaching/admin/support", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view");
+  if (!m) return;
+  const status = typeof req.query.status === "string" && ["open", "pending", "closed"].includes(req.query.status) ? req.query.status : null;
+  const rows = await db
+    .select()
+    .from(ST)
+    .where(and(eq(ST.workspaceId, m.workspaceId), status ? eq(ST.status, status) : undefined))
+    .orderBy(desc(ST.createdAt))
+    .limit(200);
+  res.json({ tickets: rows });
+});
+
+// POST /api/coaching/admin/support
+router.post("/coaching/admin/support", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  if (!m) return;
+  const subject = String(req.body?.subject ?? "").trim();
+  const body = String(req.body?.body ?? "").trim();
+  if (subject.length < 3 || body.length < 3) { res.status(422).json({ error: "subject and body are required" }); return; }
+  const category = ["general", "billing", "technical", "account"].includes(req.body?.category) ? req.body.category : "general";
+  const priority = ["low", "normal", "high"].includes(req.body?.priority) ? req.body.priority : "normal";
+  const [row] = await db
+    .insert(ST)
+    .values({ workspaceId: m.workspaceId, subject, body, category, priority, status: "open", createdBy: m.userId })
+    .returning();
+  res.status(201).json({ ticket: row });
+});
+
+// PATCH /api/coaching/admin/support/:id  { action: close|reopen|resolve, resolution }
+router.patch("/coaching/admin/support/:id", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.support", { write: true });
+  if (!m) return;
+  const id = parseId(req.params.id);
+  if (!id) { bad(res, "Invalid ticket id"); return; }
+  const action = String(req.body?.action ?? "");
+  if (!["close", "reopen", "resolve"].includes(action)) { bad(res, "action must be close, reopen or resolve"); return; }
+  const next = action === "reopen" ? "open" : action === "resolve" ? "pending" : "closed";
+  const [row] = await db
+    .update(ST)
+    .set({
+      status: next,
+      resolution: typeof req.body?.resolution === "string" ? req.body.resolution : undefined,
+      closedBy: next === "closed" ? m.userId : null,
+      closedAt: next === "closed" ? new Date() : null,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(ST.id, id), eq(ST.workspaceId, m.workspaceId)))
+    .returning();
+  if (!row) { res.status(404).json({ error: "Ticket not found" }); return; }
+  res.json({ ticket: row });
+});
+
+export default router;
