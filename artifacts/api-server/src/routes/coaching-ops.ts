@@ -7,6 +7,7 @@ import {
   coachingGuardiansTable, coachingInvoicesTable, coachingPlanOverridesTable,
   coachingPlanTiersTable, coachingStudentsTable, coachingSupportTicketsTable,
   coachingTestResultsTable, coachingTestsTable,
+  coachingPaymentsTable, coachingBatchTopicsTable, coachingTopicMasteryTable,
 } from "@workspace/db";
 import {
   attendanceHeatmap, planBatchMerge, planStudentMigration, quickView,
@@ -34,6 +35,9 @@ const BR = coachingBackupRequestsTable;
 const PT = coachingPlanTiersTable;
 const PO = coachingPlanOverridesTable;
 const ST = coachingSupportTicketsTable;
+const PAY = coachingPaymentsTable;
+const BT = coachingBatchTopicsTable;
+const TM = coachingTopicMasteryTable;
 
 /**
  * Okas console operations API (PR #45 follow-up).
@@ -90,6 +94,14 @@ router.get("/coaching/dashboard/batches", requireAuth, async (req, res): Promise
         .groupBy(E.batchId)
     : [];
   const countBy = new Map(counts.map((c) => [c.batchId, c.n]));
+  const dues = ids.length
+    ? await db
+        .select({ batchId: I.batchId, n: sql<number>`coalesce(sum(${I.amount}), 0)::int` })
+        .from(I)
+        .where(and(eq(I.workspaceId, m.workspaceId), inArray(I.batchId, ids), sql`${I.status} NOT IN ('paid', 'void')`))
+        .groupBy(I.batchId)
+    : [];
+  const dueBy = new Map(dues.map((d) => [d.batchId, d.n]));
 
   const nextSessions = ids.length
     ? await db
@@ -109,6 +121,7 @@ router.get("/coaching/dashboard/batches", requireAuth, async (req, res): Promise
       classDays: b.classDays, startTime: b.startTime, endTime: b.endTime, location: b.location,
       monthlyFee: b.monthlyFee, archivedAt: b.archivedAt,
       studentCount: countBy.get(b.id) ?? 0,
+      dueBdt: dueBy.get(b.id) ?? 0,
       capacity: b.capacity,
       nextSessionDate: nextBy.get(b.id) ?? null,
       canMerge: true,
@@ -140,10 +153,41 @@ router.get("/coaching/batches/:id/roster", requireAuth, async (req, res): Promis
     gBy.set(g.studentId, list);
   }
 
+  // Per-student numbers for the roster cards (absence %, open dues in this batch, test average in this batch).
+  const att = ids.length
+    ? await db.select({ studentId: A.studentId, status: A.status, n: sql<number>`count(*)::int` })
+        .from(A).where(and(eq(A.workspaceId, m.workspaceId), inArray(A.studentId, ids))).groupBy(A.studentId, A.status)
+    : [];
+  const dueRows = ids.length
+    ? await db.select({ studentId: I.studentId, n: sql<number>`coalesce(sum(${I.amount}), 0)::int` })
+        .from(I)
+        .where(and(eq(I.workspaceId, m.workspaceId), eq(I.batchId, batchId), inArray(I.studentId, ids), sql`${I.status} NOT IN ('paid', 'void')`))
+        .groupBy(I.studentId)
+    : [];
+  const testRows = ids.length
+    ? await db.select({ studentId: TR.studentId, marks: TR.marks, maxMarks: T.maxMarks })
+        .from(TR).innerJoin(T, eq(T.id, TR.testId))
+        .where(and(eq(TR.workspaceId, m.workspaceId), eq(T.batchId, batchId), inArray(TR.studentId, ids)))
+    : [];
+  const absRate = (sid: number) => {
+    const rows = att.filter((x) => x.studentId === sid);
+    const get = (st: string) => rows.filter((x) => x.status === st).reduce((n, x) => n + x.n, 0);
+    const absent = get("absent"), total = absent + get("present") + get("late");
+    return total ? Math.round((absent / total) * 100) : 0;
+  };
+  const testPct = (sid: number) => {
+    const rows = testRows.filter((x) => x.studentId === sid && x.marks != null && x.maxMarks);
+    if (!rows.length) return null;
+    return Math.round(rows.reduce((n, x) => n + (Number(x.marks) / Number(x.maxMarks)) * 100, 0) / rows.length);
+  };
+
   res.json({
     batch: { id: batch.id, name: batch.name, subject: batch.subject, classLevel: batch.classLevel, capacity: batch.capacity, status: batch.status },
     students: roster.map((r) => ({
       ...r,
+      absenceRatePct: absRate(r.studentId),
+      dueBdt: dueRows.find((d) => d.studentId === r.studentId)?.n ?? 0,
+      testPct: testPct(r.studentId),
       guardians: (gBy.get(r.studentId) ?? []).map((g) => ({
         id: g.id, name: g.name, phone: g.phone, relation: g.relation, whatsappOptIn: g.whatsappOptIn,
       })),
@@ -267,9 +311,45 @@ router.get("/coaching/students/:id/full", requireAuth, async (req, res): Promise
     .where(and(eq(A.workspaceId, m.workspaceId), eq(A.studentId, studentId), gte(CS.sessionDate, fromIso)))
     .orderBy(asc(CS.sessionDate));
 
+  const payments = await db
+    .select({
+      id: PAY.id, invoiceId: PAY.invoiceId, method: PAY.method, amount: PAY.amount, status: PAY.status,
+      verifiedAt: PAY.verifiedAt, createdAt: PAY.createdAt, period: I.period,
+    })
+    .from(PAY)
+    .innerJoin(I, eq(I.id, PAY.invoiceId))
+    .where(and(eq(PAY.workspaceId, m.workspaceId), eq(I.studentId, studentId)))
+    .orderBy(desc(PAY.createdAt))
+    .limit(50);
+
+  // Student progress: syllabus coverage of each active batch + this student's topic mastery.
+  const activeBatchIds = f.enrollments.filter((e) => e.status === "active").map((e) => e.batchId);
+  const topics = activeBatchIds.length
+    ? await db.select({ id: BT.id, batchId: BT.batchId, title: BT.title, status: BT.status, position: BT.position })
+        .from(BT).where(and(eq(BT.workspaceId, m.workspaceId), inArray(BT.batchId, activeBatchIds))).orderBy(asc(BT.position))
+    : [];
+  const mastery = topics.length
+    ? await db.select({ topicId: TM.topicId, pct: TM.masteryPct, measuredAt: TM.measuredAt })
+        .from(TM).where(and(eq(TM.workspaceId, m.workspaceId), eq(TM.studentId, studentId), inArray(TM.topicId, topics.map((t) => t.id))))
+        .orderBy(desc(TM.measuredAt))
+    : [];
+  const progress = f.enrollments.filter((e) => e.status === "active").map((e) => {
+    const mine = topics.filter((t) => t.batchId === e.batchId);
+    const done = mine.filter((t) => t.status === "completed").length;
+    return {
+      batchId: e.batchId, batchName: e.batchName, topicsTotal: mine.length, topicsDone: done,
+      topics: mine.map((t) => ({
+        id: t.id, title: t.title, status: t.status,
+        masteryPct: mastery.find((x) => x.topicId === t.id)?.pct ?? null,
+      })),
+    };
+  });
+
   res.json({
     student: f.student,
     batches: f.enrollments,
+    payments,
+    progress,
     guardians: f.guardians,
     metrics: {
       absenceRatePct: f.quality.absenceRatePct,
@@ -440,11 +520,18 @@ router.post("/coaching/students/:id/migrate", requireAuth, async (req, res): Pro
     targetActive: activeCount,
   });
 
+  // fromBatchId (optional): only leave that batch. Without it the student leaves every active batch.
+  const fromBatchId = req.body?.fromBatchId == null ? null : parseId(req.body.fromBatchId);
+  if (req.body?.fromBatchId != null && !fromBatchId) { bad(res, "Invalid fromBatchId"); return; }
   const current = await db
     .select({ id: E.id, batchId: E.batchId, batchName: B.name })
     .from(E)
     .innerJoin(B, eq(B.id, E.batchId))
-    .where(and(eq(E.workspaceId, m.workspaceId), eq(E.studentId, studentId), eq(E.status, "active")));
+    .where(and(
+      eq(E.workspaceId, m.workspaceId), eq(E.studentId, studentId), eq(E.status, "active"),
+      fromBatchId ? eq(E.batchId, fromBatchId) : undefined,
+    ));
+  if (fromBatchId && current.length === 0) { res.status(409).json({ error: "Student is not active in the source batch" }); return; }
 
   if (req.body?.preview === true || req.query.preview === "true") {
     res.json({ preview: true, target: { id: target.id, name: target.name, active: activeCount, capacity: target.capacity }, current, verdict });
@@ -456,7 +543,10 @@ router.post("/coaching/students/:id/migrate", requireAuth, async (req, res): Pro
     const left = await tx
       .update(E)
       .set({ status: "migrated", leftAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(E.workspaceId, m.workspaceId), eq(E.studentId, studentId), eq(E.status, "active")))
+      .where(and(
+        eq(E.workspaceId, m.workspaceId), eq(E.studentId, studentId), eq(E.status, "active"),
+        fromBatchId ? eq(E.batchId, fromBatchId) : undefined,
+      ))
       .returning({ id: E.id, batchId: E.batchId });
     const [row] = await tx
       .insert(E)

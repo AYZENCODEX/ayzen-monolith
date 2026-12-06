@@ -1,218 +1,173 @@
-import { useMemo, useState } from "react";
-import { Link } from "wouter";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "wouter";
 import {
-  Archive, ArchiveRestore, ArrowRight, BookOpen, CalendarDays, CheckSquare, ChevronRight,
-  MoreVertical, Pencil, Plus, Search, Square, Users, Wallet,
+  Archive, ArchiveRestore, BookOpen, CalendarDays, CheckSquare, ChevronRight, MoreVertical, Pencil,
+  Plus, Repeat, Search, Square, Users, X,
 } from "lucide-react";
 import { can } from "@ayzen/coaching-core";
 import { useCoachingMe } from "@/components/coaching/coaching-shell";
-import { Empty, ErrorNote, Loading, PageHead, Pill, Seg } from "@/components/coaching/okas/ui";
+import { Empty, ErrorNote, Loading, Pill, Seg } from "@/components/coaching/okas/ui";
 import { useSetBatchArchived } from "@/lib/coaching-api";
 import { useOkasDashboard, type BatchCardRow } from "@/lib/okas-api";
 
 const taka = (n: number) => `৳${Math.round(n).toLocaleString("en-US")}`;
-
 const DAY: Record<string, string> = { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" };
-const scheduleOf = (b: { classDays: string[]; startTime: string; endTime: string }) =>
-  `${b.classDays.map((d) => DAY[d] ?? d).join("/")} ${b.startTime}–${b.endTime}`;
+const scheduleOf = (b: BatchCardRow) => `${(b.classDays ?? []).map((d) => DAY[d] ?? d).join("/")} ${b.startTime}–${b.endTime}`;
 
 /**
- * Batch dashboard: a card per batch, search on top, a per-card 3-dot menu, and a
- * select-then-act bar for bulk moves (merge, migrate, archive).
+ * Batch dashboard.
+ * - one compact card per batch (3-4 fit on a phone screen)
+ * - top row: search + one 3-dot button
+ * - tick one or more batches, then the 3-dot button lists what you can do with them
+ * - tapping a card opens that batch's students
  */
 export default function BatchDashboard() {
+  const [, navigate] = useLocation();
   const [status, setStatus] = useState<"active" | "archived">("active");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
-  const [menuOpen, setMenuOpen] = useState<number | null>(null);
+  const [menu, setMenu] = useState(false);
   const me = useCoachingMe().data;
   const role = me && "role" in me ? me.role : null;
   const canManage = !!role && can(role, "batches.manage");
   const canMerge = !!role && can(role, "batches.merge");
-  const canEnroll = !!role && can(role, "students.enroll");
-
+  const canMigrate = !!role && can(role, "students.migrate");
+  const setArchived = useSetBatchArchived();
   const { data, isLoading, isError, refetch } = useOkasDashboard(status);
 
+  const all = data?.batches ?? [];
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const all = data?.batches ?? [];
     if (!term) return all;
-    return all.filter((b) =>
-      [b.name, b.subject, b.classLevel, b.location ?? "", String(b.monthlyFee)].join(" ").toLowerCase().includes(term),
-    );
-  }, [data, q]);
+    return all.filter((b) => [b.name, b.subject ?? "", b.classLevel ?? "", b.location ?? "", String(b.monthlyFee)].join(" ").toLowerCase().includes(term));
+  }, [all, q]);
 
-  const seatsTotal = useMemo(() => (data?.batches ?? []).reduce((n, b) => n + b.capacity, 0), [data]);
-  const studentsTotal = useMemo(() => (data?.batches ?? []).reduce((n, b) => n + b.studentCount, 0), [data]);
-  const fillPct = seatsTotal > 0 ? Math.round((studentsTotal / seatsTotal) * 100) : 0;
-  const nextClassLabel = useMemo(() => {
-    const dates = (data?.batches ?? []).map((b) => b.nextSessionDate).filter((d): d is string => Boolean(d)).sort();
-    return dates[0] ?? "none";
-  }, [data]);
+  // Drop selections that disappeared (filter, tab switch, archive).
+  useEffect(() => { setSelected((cur) => cur.filter((id) => rows.some((r) => r.id === id))); }, [rows]);
 
-  function toggle(id: number) {
-    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const sel = rows.filter((r) => selected.includes(r.id));
+  const one = sel.length === 1 ? sel[0] : null;
+  const toggle = (id: number) => setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const close = () => setMenu(false);
+  const go = (href: string) => { close(); navigate(href); };
+
+  async function bulkArchive(archive: boolean) {
+    close();
+    const word = archive ? "Archive" : "Unarchive";
+    if (!window.confirm(`${word} ${sel.length} batch${sel.length === 1 ? "" : "es"}? Data is kept.`)) return;
+    for (const b of sel) await setArchived.mutateAsync({ id: b.id, archive }).catch(() => undefined);
+    setSelected([]);
+    void refetch();
   }
 
-  const bulkHref = selected.length >= 2
-    ? `/coaching/batches/merge?target=${selected[0]}&sources=${selected.slice(1).join(",")}`
-    : null;
-
   return (
-    <>
-      <PageHead
-        eyebrow="Academics"
-        title="Batches"
-        sub="Each batch is a class with its own days, fee and capacity. Tap a card to open its students."
-        actions={canManage ? <Link href="/coaching/batches/new" className="okas-btn" data-variant="primary"><Plus size={14} /> Create batch</Link> : undefined}
-      />
-
-      {data && (
-        <div className="okas-kpis">
-          <Kpi icon={<BookOpen size={13} />} label="Batches" value={`${data.batches.length}`} hint={`${seatsTotal} seats`} />
-          <Kpi icon={<Users size={13} />} label="Students" value={`${studentsTotal}`} hint={`${fillPct}% filled`} />
-          <Kpi icon={<Wallet size={13} />} label="Next class" value={nextClassLabel} hint="earliest upcoming session" />
-        </div>
-      )}
-
-      <div className="okas-toolbar">
-        <form className="okas-search" role="search" onSubmit={(e) => e.preventDefault()} style={{ maxWidth: 420, flex: 1 }}>
+    <div className="okas-bd">
+      <div className="okas-bd-top">
+        <form className="okas-search okas-bd-search" role="search" onSubmit={(e) => e.preventDefault()}>
           <Search size={14} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search batch, subject, class, area" aria-label="Search batches" />
-          {q && <button type="button" className="okas-btn" data-size="sm" data-variant="ghost" onClick={() => setQ("")}>clear</button>}
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search batches" aria-label="Search batches" />
+          {q && <button type="button" className="okas-icon-btn" aria-label="Clear search" onClick={() => setQ("")}><X size={14} /></button>}
         </form>
-        <Seg
-          options={[{ key: "active" as const, label: `Active${data ? ` ${data.batches.length}` : ""}` }, { key: "archived" as const, label: `Archived` }]}
-          value={status}
-          onChange={(v) => { setStatus(v as "active" | "archived"); setSelected([]); }}
-        />
-      </div>
-
-      {selected.length > 0 && (
-        <div className="okas-bulkbar" role="region" aria-label="Batch actions">
-          <span><b>{selected.length}</b> selected</span>
-          {bulkHref && canMerge && <Link href={bulkHref} className="okas-btn" data-size="sm" data-variant="primary">Merge batches</Link>}
-          {canMerge && <Link href={`/coaching/batches/merge?target=${selected[0]}&sources=${selected.slice(1).join(",")}&mode=migrate`} className="okas-btn" data-size="sm">Migrate students</Link>}
-          <button type="button" className="okas-btn" data-size="sm" data-variant="ghost" onClick={() => setSelected([])}>Clear</button>
-        </div>
-      )}
-
-      {isLoading && <Loading rows={4} />}
-      {isError && <ErrorNote onRetry={() => refetch()}>Could not load batches.</ErrorNote>}
-
-      {data && rows.length === 0 && (
-        <Empty
-          title={q ? `No batch matches "${q}"` : status === "active" ? "No active batches yet" : "No archived batches"}
-          action={!q && status === "active" && canManage ? <Link className="okas-btn" data-variant="primary" href="/coaching/batches/new">Create your first batch</Link> : undefined}
-        >
-          {q ? "Search clear kore abar dekho." : "Create a batch to start enrolling students and billing monthly fees."}
-        </Empty>
-      )}
-
-      {rows.length > 0 && (
-        <>
-          <p className="okas-hint">{rows.length} {rows.length === 1 ? "batch" : "batches"}{q ? ` matching "${q}"` : ""}</p>
-          <div className="okas-batchgrid">
-            {rows.map((b) => (
-              <BatchCard
-                key={b.id}
-                b={b}
-                selected={selected.includes(b.id)}
-                onToggle={() => toggle(b.id)}
-                menuOpen={menuOpen === b.id}
-                onMenu={() => setMenuOpen((cur) => (cur === b.id ? null : b.id))}
-                onMenuClose={() => setMenuOpen(null)}
-                canSelect={canMerge || canManage}
-                canManage={canManage}
-              />
-            ))}
-          </div>
-        </>
-      )}
-    </>
-  );
-}
-
-function Kpi({ icon, label, value, hint, tone }: { icon: React.ReactNode; label: string; value: string; hint: string; tone?: "good" | "warn" }) {
-  return (
-    <div className="okas-kpi" data-tone={tone}>
-      <div className="okas-kpi-k">{icon}{label}</div>
-      <div className="okas-kpi-v">{value}</div>
-      <div className="okas-kpi-h">{hint}</div>
-    </div>
-  );
-}
-
-function BatchCard({
-  b, selected, onToggle, menuOpen, onMenu, onMenuClose, canSelect, canManage,
-}: {
-  b: BatchCardRow; selected: boolean; onToggle: () => void; menuOpen: boolean;
-  onMenu: () => void; onMenuClose: () => void; canSelect: boolean; canManage: boolean;
-}) {
-  const setArchived = useSetBatchArchived();
-  const archived = b.status === "archived";
-
-  function toggleArchive() {
-    onMenuClose();
-    const msg = archived ? `Unarchive "${b.name}"?` : `Archive "${b.name}"? Data is kept and you can unarchive later.`;
-    if (window.confirm(msg)) setArchived.mutate({ id: b.id, archive: !archived });
-  }
-
-  return (
-    <article className="okas-batchcard" data-selected={selected} data-archived={archived}>
-      <div className="okas-batchcard-top">
-        {canSelect && (
-          <button type="button" className="okas-batchcard-check" onClick={onToggle} aria-pressed={selected} aria-label={selected ? `Deselect ${b.name}` : `Select ${b.name}`}>
-            {selected ? <CheckSquare size={16} /> : <Square size={16} />}
-          </button>
-        )}
-        <Link href={`/coaching/batches/view/${b.id}`} className="okas-batchcard-link">
-          <div className="okas-batchcard-name">{b.name}</div>
-          <div className="okas-batchcard-sub">{b.subject} · {b.classLevel}</div>
-        </Link>
         <div className="okas-menu-wrap">
-          <button type="button" className="okas-icon-btn" aria-haspopup="menu" aria-expanded={menuOpen} aria-label={`Actions for ${b.name}`} onClick={onMenu}>
-            <MoreVertical size={16} />
+          <button type="button" className="okas-icon-btn okas-bd-dots" data-has={sel.length > 0} aria-haspopup="menu" aria-expanded={menu} aria-label="Batch actions" onClick={() => setMenu((v) => !v)}>
+            <MoreVertical size={18} />
+            {sel.length > 0 && <i className="okas-bd-badge">{sel.length}</i>}
           </button>
-          {menuOpen && (
+          {menu && (
             <>
-              <button type="button" className="okas-menu-scrim" aria-label="Close menu" onClick={onMenuClose} />
-              <div className="okas-menu" role="menu">
-                <Link role="menuitem" href={`/coaching/batches/view/${b.id}`} onClick={onMenuClose}><Users size={14} /> Open students</Link>
-                {!archived && <Link role="menuitem" href={`/coaching/presence/batch/${b.id}`} onClick={onMenuClose}><CalendarDays size={14} /> Take attendance</Link>}
-                <Link role="menuitem" href={`/coaching/batches/syllabus/${b.id}`} onClick={onMenuClose}><BookOpen size={14} /> Syllabus</Link>
-                <Link role="menuitem" href={`/coaching/batches/progress/${b.id}`} onClick={onMenuClose}><ArrowRight size={14} /> Progress</Link>
-                <Link role="menuitem" href={`/coaching/batches/merge?target=${b.id}`} onClick={onMenuClose}><Users size={14} /> Merge into this</Link>
-                {canManage && !archived && <Link role="menuitem" href={`/coaching/batches/edit/${b.id}`} onClick={onMenuClose}><Pencil size={14} /> Edit batch</Link>}
-                {canManage && (
-                  <button role="menuitem" type="button" onClick={toggleArchive} disabled={setArchived.isPending}>
-                    {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />} {archived ? "Unarchive" : "Archive"}
+              <button type="button" className="okas-menu-scrim" aria-label="Close menu" onClick={close} />
+              <div className="okas-menu okas-bd-menu" role="menu">
+                {sel.length === 0 && <div className="okas-menu-hint">Tick a batch to see its actions</div>}
+
+                {one && (
+                  <>
+                    <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/view/${one.id}`)}><Users size={14} /> Open students</button>
+                    {status === "active" && <button role="menuitem" type="button" onClick={() => go(`/coaching/presence/batch/${one.id}`)}><CalendarDays size={14} /> Take attendance</button>}
+                    <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/syllabus/${one.id}`)}><BookOpen size={14} /> Syllabus</button>
+                    {canManage && status === "active" && <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/edit/${one.id}`)}><Pencil size={14} /> Edit batch</button>}
+                    {canMerge && status === "active" && <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/merge?target=${one.id}`)}><Users size={14} /> Merge other batches into this</button>}
+                    {canMigrate && status === "active" && <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/merge?mode=migrate&from=${one.id}`)}><Repeat size={14} /> Migrate students out of this</button>}
+                  </>
+                )}
+                {sel.length >= 2 && canMerge && status === "active" && (
+                  <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/merge?target=${sel[0].id}&sources=${sel.slice(1).map((b) => b.id).join(",")}`)}>
+                    <Users size={14} /> Merge {sel.length} batches
                   </button>
                 )}
+                {sel.length > 0 && canManage && (
+                  <button role="menuitem" type="button" onClick={() => void bulkArchive(status === "active")}>
+                    {status === "active" ? <Archive size={14} /> : <ArchiveRestore size={14} />} {status === "active" ? "Archive" : "Unarchive"}{sel.length > 1 ? ` ${sel.length}` : ""}
+                  </button>
+                )}
+
+                {(sel.length > 0 || canManage) && <hr />}
+                {canManage && <button role="menuitem" type="button" onClick={() => go("/coaching/batches/new")}><Plus size={14} /> Create batch</button>}
+                {rows.length > 0 && (
+                  <button role="menuitem" type="button" onClick={() => { setSelected(selected.length === rows.length ? [] : rows.map((r) => r.id)); close(); }}>
+                    <CheckSquare size={14} /> {selected.length === rows.length ? "Clear selection" : "Select all"}
+                  </button>
+                )}
+                {sel.length > 0 && <button role="menuitem" type="button" onClick={() => { setSelected([]); close(); }}><X size={14} /> Clear selection</button>}
               </div>
             </>
           )}
         </div>
       </div>
 
-      <Link href={`/coaching/batches/view/${b.id}`} className="okas-batchcard-body">
-        <div className="okas-batchcard-metrics">
-          <span className="okas-batchcard-metric"><b>{b.enrolled}</b>/{b.capacity}</span>
-          <span className="okas-batchcard-metric"><b>{taka(b.monthlyFee)}</b>/mo</span>
+      <div className="okas-bd-meta">
+        <span>{rows.length} {rows.length === 1 ? "batch" : "batches"}{sel.length > 0 ? ` · ${sel.length} selected` : ""}</span>
+        <Seg
+          options={[{ key: "active" as const, label: "Active" }, { key: "archived" as const, label: "Archived" }]}
+          value={status}
+          onChange={(v) => { setStatus(v as "active" | "archived"); setSelected([]); }}
+        />
+      </div>
+
+      {isLoading && <Loading rows={4} />}
+      {isError && <ErrorNote onRetry={() => refetch()}>Could not load batches.</ErrorNote>}
+      {data && rows.length === 0 && (
+        <Empty
+          title={q ? `No batch matches “${q}”` : status === "active" ? "No active batches yet" : "No archived batches"}
+          action={!q && status === "active" && canManage ? <Link className="okas-btn" data-variant="primary" href="/coaching/batches/new">Create your first batch</Link> : undefined}
+        >
+          {q ? "Try a different search." : "Create a batch to start enrolling students and billing monthly fees."}
+        </Empty>
+      )}
+
+      <div className="okas-bd-list">
+        {rows.map((b, i) => (
+          <BatchCard key={b.id} b={b} i={i} selected={selected.includes(b.id)} onToggle={() => toggle(b.id)} selectable={canManage || canMerge || canMigrate} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BatchCard({ b, i, selected, onToggle, selectable }: { b: BatchCardRow; i: number; selected: boolean; onToggle: () => void; selectable: boolean }) {
+  const left = Math.max(0, b.capacity - b.studentCount);
+  const full = b.capacity > 0 && left === 0;
+  const archived = b.status === "archived";
+  const ref = useRef<HTMLElement | null>(null);
+  return (
+    <article ref={ref} className="okas-bc" data-selected={selected} data-archived={archived} style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}>
+      {selectable && (
+        <button type="button" className="okas-bc-check" onClick={onToggle} aria-pressed={selected} aria-label={`${selected ? "Deselect" : "Select"} ${b.name}`}>
+          {selected ? <CheckSquare size={19} /> : <Square size={19} />}
+        </button>
+      )}
+      <Link href={`/coaching/batches/view/${b.id}`} className="okas-bc-main">
+        <div className="okas-bc-r1">
+          <b className="okas-bc-name">{b.name}</b>
+          <Pill tone={archived ? "muted" : full ? "warn" : "good"}>{archived ? "Archived" : full ? "Full" : `${left} seats`}</Pill>
         </div>
-        <div className="okas-batchcard-line">{scheduleOf(b)}</div>
-        <div className="okas-batchcard-line">{b.location ?? "Location not set"}</div>
-        <div className="okas-batchcard-foot">
-          <Pill tone={archived ? "muted" : b.seatsLeft === 0 ? "warn" : "good"}>
-            {archived ? "Archived" : b.seatsLeft === 0 ? "Full" : `${b.seatsLeft} seats`}
-          </Pill>
-          {b.thisMonthDueBdt > 0
-            ? <Pill tone="danger">{taka(b.thisMonthDueBdt)} due</Pill>
-            : <Pill tone="good">fees clear</Pill>}
-          <ChevronRight size={14} className="okas-batchcard-chev" />
+        <div className="okas-bc-sub">{[b.subject, b.classLevel].filter(Boolean).join(" · ") || "No subject"} · {scheduleOf(b)}</div>
+        <div className="okas-bc-r3">
+          <span><Users size={12} /> <b>{b.studentCount}</b>/{b.capacity}</span>
+          <span>{taka(b.monthlyFee)}/mo</span>
+          {b.dueBdt > 0 ? <span className="okas-bc-due">{taka(b.dueBdt)} due</span> : <span className="okas-bc-ok">fees clear</span>}
         </div>
       </Link>
-      {setArchived.isError && <p role="alert" className="okas-err" style={{ padding: "0 12px 10px" }}>{(setArchived.error as Error).message}</p>}
+      <ChevronRight size={16} className="okas-bc-chev" aria-hidden />
     </article>
   );
 }

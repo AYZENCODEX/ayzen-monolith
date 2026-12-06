@@ -4,51 +4,65 @@ import { coachingFetch } from "@/lib/coaching-api";
 /* ---------- shared shapes (mirror artifacts/api-server/src/routes/coaching-ops.ts) ---------- */
 
 export interface BatchCardRow {
-  id: number; name: string; subject: string; classLevel: string;
+  id: number; name: string; subject: string | null; classLevel: string | null; status: string;
   classDays: string[]; startTime: string; endTime: string; location: string | null;
-  monthlyFee: number; capacity: number; enrolled: number; studentCount: number; seatsLeft: number;
-  nextSessionDate: string | null; canMerge: boolean;
-  status: string; fillRate: number; collectionRate: number | null;
-  thisMonthDueBdt: number; archivedAt: string | null;
+  monthlyFee: number; archivedAt: string | null; capacity: number;
+  studentCount: number; dueBdt: number; nextSessionDate: string | null; canMerge: boolean;
 }
 
-export interface DashboardHead {
-  batches: BatchCardRow[];
-  totals: {
-    batches: number; students: number; seats: number; fillRate: number;
-    dueBdt: number; thisMonthDueBdt: number; pendingClaims: number;
-    pendingAbsences: number; pendingBackups: number;
-  };
-  byStatus: { active: number; archived: number };
-  pending: { absences: number; backups: number };
+export interface Guardian { id: number; name: string; phone: string; relation: string | null; whatsappOptIn: boolean }
+
+export interface RosterRow {
+  enrollmentId: number; studentId: number; fullName: string; nickname: string | null;
+  joinedAt: string | null; status: string; feeOverride: number | null;
+  absenceRatePct: number; dueBdt: number; testPct: number | null; guardians: Guardian[];
 }
+export interface Roster {
+  batch: { id: number; name: string; subject: string | null; classLevel: string | null; capacity: number; status: string };
+  students: RosterRow[];
+}
+
+export interface StudentCore {
+  id: number; fullName: string; nickname: string | null; schoolCollege: string | null; curriculum: string | null;
+  fatherName: string | null; motherName: string | null; address: string | null; residentialAddress: string | null;
+}
+export interface Metrics {
+  absenceRatePct: number | null; testPerformancePct: number | null; testsCounted?: number;
+  sessions: number; present: number; absent: number;
+}
+export interface PaymentSummary { dueBdt: number; paidBdt: number; state: "due" | "paid" | "none" }
 
 export interface QuickView {
-  student: {
-    id: number; name: string; phone: string | null; studentCode: string | null;
-    classLevel: string | null; institution: string | null; status: string;
-  };
-  batches: { id: number; name: string }[];
-  guardian: { name: string; relation: string | null; phone: string; } | null;
-  attendance: { present: number; absent: number; late: number; expected: number; absenceRate: number; records: number };
-  payments: { dueBdt: number; status: string; nextDueDate: string | null };
-  tests: { count: number; averagePct: number };
+  student: StudentCore;
+  batches: { batchId: number; batchName: string; status: string; joinedAt: string | null }[];
+  metrics: Metrics; payment: PaymentSummary; guardians: Guardian[];
 }
 
+export interface HeatCell { date: string; present: number; absent: number; late: number; total: number; status: "present" | "absent" | "late" | "none" }
 export interface Student360 {
-  student: QuickView["student"] & { email: string | null; address: string | null; joinedAt: string | null };
-  batches: { id: number; name: string }[];
-  guardians: { id: number; name: string; relation: string | null; phone: string; }[];
-  attendance: QuickView["attendance"];
-  heatmap: { weeks: { date: string; status: string }[][]; from: string; to: string; legend: { present: number; late: number; absent: number } };
-  payments: {
-    outstandingBdt: number; status: string;
-    invoices: { id: number; month: string; amount: number; status: string; dueAt: string | null; paidAt: string | null }[];
-  };
-  tests: {
-    averagePct: number;
-    results: { id: number; title: string; testDate: string | null; marks: number | null; total: number | null; pct: number | null }[];
-  };
+  student: StudentCore;
+  batches: QuickView["batches"];
+  guardians: Guardian[];
+  metrics: Metrics; payment: PaymentSummary;
+  invoices: { id: number; batchId: number; period: string; amount: number; status: string; dueAt: string | null; paidAt: string | null }[];
+  payments: { id: number; invoiceId: number; method: string; amount: number; status: string; verifiedAt: string | null; createdAt: string; period: string }[];
+  progress: { batchId: number; batchName: string; topicsTotal: number; topicsDone: number; topics: { id: number; title: string; status: string; masteryPct: number | null }[] }[];
+  tests: { id: number; testId: number; marks: string | number | null; recordedAt: string; title: string | null; maxMarks: number | null; testDate: string | null }[];
+  attendance: { startIso: string | null; endIso: string | null; cells: HeatCell[]; max: number };
+}
+
+export interface MergePlan {
+  ok: boolean; moves: { studentId: number }[]; alreadyEnrolled: { studentId: number }[];
+  seatsNeeded: number; seatsLeft: number | null; overflow: number;
+}
+export interface MergePreview {
+  preview: true; target: { id: number; name: string; capacity: number; active: number };
+  sources: { id: number; name: string }[]; plan: MergePlan; nameByStudentId: Record<string, string>;
+}
+export interface MigrateVerdict { ok: boolean; reason: "already_enrolled" | "full" | null }
+export interface MigratePreview {
+  preview: true; target: { id: number; name: string; active: number; capacity: number };
+  current: { id: number; batchId: number; batchName: string }[]; verdict: MigrateVerdict;
 }
 
 export interface PlanTier {
@@ -132,6 +146,33 @@ export function useStudent360(id: number | null) {
   });
 }
 
+export function useRoster(batchId: number) {
+  return useQuery({
+    queryKey: okasKeys.roster(batchId),
+    queryFn: () => coachingFetch<Roster>(`/batches/${batchId}/roster`),
+  });
+}
+
+/** Students of the workspace (including not-yet-enrolled ones) for the "enroll existing student" picker. */
+export function useStudentSearch(search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["coaching", "okas", "student-search", search],
+    enabled,
+    queryFn: () => coachingFetch<{ students: { id: number; fullName: string; nickname: string | null; schoolCollege: string | null; guardianPhone: string | null; batches: { batchId: number; batchName: string }[] }[] }>(
+      `/students?enrolled=any&limit=20&search=${encodeURIComponent(search)}`,
+    ),
+  });
+}
+
+export function useEnrollExisting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ studentId, batchId }: { studentId: number; batchId: number }) =>
+      coachingFetch<{ enrollmentId: number }>(`/students/${studentId}/enrollments`, { method: "POST", body: JSON.stringify({ batchId }) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["coaching"] }),
+  });
+}
+
 export function usePlanTiers() {
   return useQuery({
     queryKey: okasKeys.tiers,
@@ -154,57 +195,57 @@ export function useUpdatePlanTier() {
   });
 }
 
-/* merge + migrate: plan first (no rows touched), then an explicit confirm. */
+/* merge + migrate: preview first (no rows touched), then an explicit confirm. */
 
-export function useMergePlan() {
+export function useMergePreview() {
   return useMutation({
     mutationFn: (v: { targetBatchId: number; sourceBatchIds: number[] }) =>
-      coachingFetch<{ plan: OpsPlan; target: { id: number; name: string; capacity: number; active: number } }>(
-        "/batches/merge/preview",
-        { method: "POST", body: JSON.stringify(v) },
-      ),
+      coachingFetch<MergePreview>("/batches/merge/preview", { method: "POST", body: JSON.stringify(v) }),
   });
 }
 
-export function useMergeExecute() {
+export function useMergeApply() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { targetBatchId: number; sourceBatchIds: number[]; archiveSources: boolean; allowCapacityOverflow: boolean }) =>
-      coachingFetch<{ moved: number }>("/batches/merge", { method: "POST", body: JSON.stringify({ ...v, confirm: true }) }),
+    mutationFn: (v: { targetBatchId: number; sourceBatchIds: number[]; archiveSources: boolean }) =>
+      coachingFetch<{ merged: true; moved: number; duplicatesRetired: number; archived: number[] }>(
+        "/batches/merge", { method: "POST", body: JSON.stringify({ ...v, confirm: true }) },
+      ),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["coaching"] }),
   });
 }
 
-export function useMigratePlan() {
+export function useMigratePreview() {
   return useMutation({
-    mutationFn: async (v: { studentIds: number[]; targetBatchId: number }) => {
-      const results = await Promise.all(
-        v.studentIds.map((id) =>
-          coachingFetch<{ verdict: OpsPlan; target: { id: number; name: string } }>(`/students/${id}/migrate?preview=true`, {
-            method: "POST",
-            body: JSON.stringify({ targetBatchId: v.targetBatchId }),
-          }),
-        ),
-      );
-      const blocked = results.filter((r) => !r.verdict.ok);
-      const plan: OpsPlan = {
-        ok: blocked.length === 0,
-        blockers: blocked.map((r) => r.verdict.reason ?? "blocked"),
-        warnings: results.flatMap((r) => r.verdict.warnings ?? []),
-        students: v.studentIds,
-      };
-      return { plan, target: results[0]?.target ?? null };
+    mutationFn: async (v: { studentIds: number[]; targetBatchId: number; fromBatchId?: number | null }) => {
+      const results = await Promise.all(v.studentIds.map(async (studentId) => ({
+        studentId,
+        res: await coachingFetch<MigratePreview>(`/students/${studentId}/migrate`, {
+          method: "POST",
+          body: JSON.stringify({ targetBatchId: v.targetBatchId, fromBatchId: v.fromBatchId ?? undefined, preview: true }),
+        }),
+      })));
+      const target = results[0]?.res.target ?? null;
+      const blocked = results.filter((r) => !r.res.verdict.ok);
+      // Capacity is checked per student against the same count, so re-check the batch total here.
+      const free = target ? target.capacity - target.active : null;
+      const movable = results.length - blocked.filter((b) => b.res.verdict.reason === "already_enrolled").length;
+      const overflow = free != null && target && target.capacity > 0 ? Math.max(0, movable - free) : 0;
+      return { results, target, blocked, overflow, ok: blocked.length === 0 && overflow === 0 };
     },
   });
 }
 
-export function useMigrateExecute() {
+export function useMigrateApply() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { studentIds: number[]; targetBatchId: number; allowCapacityOverflow: boolean }) => {
+    mutationFn: async (v: { studentIds: number[]; targetBatchId: number; fromBatchId?: number | null }) => {
       let moved = 0;
       for (const id of v.studentIds) {
-        await coachingFetch(`/students/${id}/migrate`, { method: "POST", body: JSON.stringify({ targetBatchId: v.targetBatchId }) });
+        await coachingFetch(`/students/${id}/migrate`, {
+          method: "POST",
+          body: JSON.stringify({ targetBatchId: v.targetBatchId, fromBatchId: v.fromBatchId ?? undefined }),
+        });
         moved += 1;
       }
       return { moved };

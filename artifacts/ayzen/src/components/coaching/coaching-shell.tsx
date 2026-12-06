@@ -395,14 +395,14 @@ export function CoachingShell({ title, children }: { title: string; children?: R
           </header>
 
           <div className="okas-mobile-head">
+            <button type="button" className="okas-icon-btn" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>
+              <Menu />
+            </button>
             <OkassMark size={28} />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pageLabel}</div>
               <div style={{ fontSize: 10, color: "var(--ok-muted)" }}>{data.workspace.name}</div>
             </div>
-            <button type="button" className="okas-icon-btn" style={{ marginLeft: "auto" }} aria-label="Menu" onClick={() => setDrawer(true)}>
-              <Menu />
-            </button>
           </div>
 
           <main className="okas-content">{children}</main>
@@ -425,7 +425,7 @@ export function CoachingShell({ title, children }: { title: string; children?: R
       {drawer && (
         <>
           <button type="button" className="okas-drawer-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />
-          <aside className="okas-drawer" style={{ width: 300 }}>
+          <aside className="okas-drawer" style={{ width: "min(86vw, 320px)" }}>
             <div className="okas-drawer-head">
               <Brand />
               <button type="button" className="okas-icon-btn" style={{ marginLeft: "auto" }} aria-label="Close" onClick={() => setDrawer(false)}>

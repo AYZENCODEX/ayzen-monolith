@@ -1,149 +1,99 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { AlertTriangle, CalendarClock, GraduationCap, Phone, TrendingUp, UserRound, Wallet, X } from "lucide-react";
+import { CalendarClock, GraduationCap, Phone, Repeat, ShieldCheck, TrendingUp, UserRound, Wallet } from "lucide-react";
+import { can } from "@ayzen/coaching-core";
+import { useCoachingMe } from "@/components/coaching/coaching-shell";
 import { Av, Loading, Pill } from "@/components/coaching/okas/ui";
+import { MigrateSheet, Sheet } from "@/components/coaching/okas/sheets";
 import { useQuickView } from "@/lib/okas-api";
 
 const taka = (n: number) => `৳${Math.round(n).toLocaleString("en-US")}`;
+type Tone = "good" | "warn" | "danger" | "muted";
 
 /**
- * Compact quick-view for one student, opened from a roster row.
- *
- * Three tabs, one screen each: profile (identity + batch), pulse (absence,
- * money, marks) and guardian. It is deliberately read-only; "Full details"
- * hands over to the 360 page which owns the heatmap and histories.
+ * Minimised student quick view. Everything is a tile on one screen:
+ * student info, absence rate, payment (due / completed), test performance %, guardian info.
+ * "Full details" opens the 360 page.
  */
-export function StudentQuickView({ id, onClose }: { id: number; onClose: () => void }) {
-  const [tab, setTab] = useState<"profile" | "pulse" | "guardian">("profile");
+export function StudentQuickView({ id, onClose, fromBatchId = null }: { id: number; onClose: () => void; fromBatchId?: number | null }) {
   const { data, isLoading, isError, refetch } = useQuickView(id);
+  const me = useCoachingMe().data;
+  const role = me && "role" in me ? me.role : null;
+  const canMigrate = !!role && can(role, "students.migrate");
+  const [move, setMove] = useState(false);
+
+  if (move) return <MigrateSheet studentIds={[id]} fromBatchId={fromBatchId} onClose={() => setMove(false)} onDone={onClose} />;
+
+  const m = data?.metrics;
+  const abs = m?.absenceRatePct ?? 0;
+  const absTone: Tone = abs >= 25 ? "danger" : abs >= 12 ? "warn" : "good";
+  const test = m?.testPerformancePct ?? null;
+  const testTone: Tone = test == null ? "muted" : test >= 70 ? "good" : test >= 45 ? "warn" : "danger";
+  const pay = data?.payment;
 
   return (
-    <div className="okas-qv" role="dialog" aria-modal="true" aria-label="Student quick view">
-      <button type="button" className="okas-qv-scrim" aria-label="Close" onClick={onClose} />
-      <aside className="okas-qv-panel">
-        <div className="okas-qv-head">
-          <span className="okas-qv-grab" aria-hidden />
-          <span className="okas-qv-eyebrow">Quick view</span>
-          <button type="button" className="okas-icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
-        </div>
+    <Sheet title="Quick view" onClose={onClose}>
+      {isLoading && <Loading rows={3} />}
+      {isError && <p role="alert" className="okas-err">Could not load. <button type="button" className="okas-btn" data-size="sm" onClick={() => refetch()}>Retry</button></p>}
 
-        {isLoading && <Loading rows={3} />}
-        {isError && (
-          <p role="alert" className="okas-err">
-            Load hoyni. <button className="okas-btn" data-size="sm" onClick={() => refetch()}>Retry</button>
-          </p>
-        )}
-
-        {data && (
-          <>
-            <div className="okas-qv-id">
-              <Av name={data.student.name} id={data.student.id} size="lg" />
+      {data && m && pay && (
+        <div className="okas-qt-grid">
+          <section className="okas-qt" data-wide="true">
+            <div className="okas-qt-k"><UserRound size={12} /> Student</div>
+            <div className="okas-qt-who">
+              <Av name={data.student.fullName} id={data.student.id} size="lg" />
               <div style={{ minWidth: 0 }}>
-                <div className="okas-qv-name">{data.student.name}</div>
-                <div className="okas-qv-meta">
-                  {[data.student.studentCode, data.student.classLevel, data.student.institution].filter(Boolean).join(" · ") || "No code on file"}
-                </div>
+                <div className="okas-qt-name">{data.student.fullName}</div>
+                <div className="okas-qt-h">{[data.student.nickname && `“${data.student.nickname}”`, data.student.schoolCollege, data.student.curriculum].filter(Boolean).join(" · ") || "No school on file"}</div>
               </div>
-              <Pill tone={data.student.status === "active" ? "good" : "muted"}>{data.student.status}</Pill>
             </div>
-
-            <div className="okas-qv-tabs" role="tablist">
-              {([["profile", "Profile"], ["pulse", "Pulse"], ["guardian", "Guardian"]] as const).map(([key, label]) => (
-                <button key={key} type="button" role="tab" aria-selected={tab === key} data-active={tab === key} onClick={() => setTab(key)}>
-                  {label}
-                </button>
-              ))}
+            <div className="okas-qt-pills">
+              {data.batches.filter((b) => b.status === "active").map((b) => <Pill key={b.batchId} tone="info">{b.batchName}</Pill>)}
+              {data.batches.every((b) => b.status !== "active") && <Pill tone="muted">Not enrolled</Pill>}
             </div>
+          </section>
 
-            <div className="okas-qv-body">
-              {tab === "profile" && (
-                <>
-                  <Row icon={<Phone size={13} />} k="Phone" v={data.student.phone ?? "not set"} />
-                  <Row icon={<UserRound size={13} />} k="Status" v={data.student.status} />
-                  <Row
-                    icon={<GraduationCap size={13} />}
-                    k="Batches"
-                    v={data.batches.length ? data.batches.map((b) => b.name).join(", ") : "not enrolled"}
-                  />
-                  <div className="okas-qv-note">
-                    Guardian ar payment details "Pulse" tab-e. Full history 360 page-e.
-                  </div>
-                </>
-              )}
+          <section className="okas-qt" data-tone={absTone}>
+            <div className="okas-qt-k"><CalendarClock size={12} /> Absence</div>
+            <div className="okas-qt-v">{m.sessions ? `${abs}%` : "—"}</div>
+            <div className="okas-qt-h">{m.sessions ? `${m.absent} absent of ${m.sessions} classes` : "No classes recorded"}</div>
+          </section>
 
-              {tab === "pulse" && (
-                <>
-                  <div className="okas-qv-stats">
-                    <Stat
-                      label="Absence"
-                      value={`${data.attendance.absenceRate}%`}
-                      hint={`${data.attendance.absent} of ${data.attendance.expected} classes`}
-                      tone={data.attendance.absenceRate >= 25 ? "danger" : data.attendance.absenceRate >= 12 ? "warn" : "good"}
-                      icon={<CalendarClock size={13} />}
-                    />
-                    <Stat
-                      label={data.payments.dueBdt > 0 ? "Due" : "Payments"}
-                      value={data.payments.dueBdt > 0 ? taka(data.payments.dueBdt) : "Clear"}
-                      hint={data.payments.nextDueDate ? `next ${data.payments.nextDueDate}` : data.payments.status}
-                      tone={data.payments.dueBdt > 0 ? "danger" : "good"}
-                      icon={<Wallet size={13} />}
-                    />
-                    <Stat
-                      label="Test avg"
-                      value={data.tests.count ? `${data.tests.averagePct}%` : "no tests"}
-                      hint={`${data.tests.count} recorded`}
-                      tone={data.tests.averagePct >= 70 ? "good" : data.tests.averagePct >= 45 ? "warn" : "danger"}
-                      icon={<TrendingUp size={13} />}
-                    />
-                  </div>
-                  {data.attendance.records === 0 && (
-                    <div className="okas-qv-note">Ekhono kono attendance record nei. Default present dhora hoy, tai absence rate 0%.</div>
-                  )}
-                </>
-              )}
+          <section className="okas-qt" data-tone={pay.state === "due" ? "danger" : pay.state === "paid" ? "good" : "muted"}>
+            <div className="okas-qt-k"><Wallet size={12} /> Payment</div>
+            <div className="okas-qt-v">{pay.state === "due" ? taka(pay.dueBdt) : pay.state === "paid" ? "Completed" : "No invoice"}</div>
+            <div className="okas-qt-h">{pay.state === "due" ? "still due" : pay.state === "paid" ? `${taka(pay.paidBdt)} paid` : "nothing billed yet"}</div>
+          </section>
 
-              {tab === "guardian" && (
-                data.guardian ? (
-                  <>
-                    <Row icon={<UserRound size={13} />} k="Name" v={data.guardian.name} />
-                    <Row icon={<UserRound size={13} />} k="Relation" v={data.guardian.relation ?? "not set"} />
-                    <Row icon={<Phone size={13} />} k="Phone" v={data.guardian.phone} />
-                    <a className="okas-btn" data-size="sm" href={`tel:${data.guardian.phone}`} style={{ marginTop: 10 }}>Call guardian</a>
-                  </>
-                ) : (
-                  <div className="okas-qv-note"><AlertTriangle size={13} /> Guardian add kora hoyni.</div>
-                )
-              )}
-            </div>
+          <section className="okas-qt" data-tone={testTone} data-wide="true">
+            <div className="okas-qt-k"><TrendingUp size={12} /> Test performance</div>
+            <div className="okas-qt-v">{test == null ? "—" : `${test}%`}</div>
+            <div className="okas-qt-h">{m.testsCounted ? `average over ${m.testsCounted} test${m.testsCounted === 1 ? "" : "s"}` : "No test marks yet"}</div>
+            {test != null && <div className="okas-qt-bar"><i style={{ width: `${Math.min(100, test)}%` }} /></div>}
+          </section>
 
-            <div className="okas-qv-foot">
-              <Link href={`/coaching/students/360/${data.student.id}`} className="okas-btn" data-variant="primary" data-block="true">
-                Full details
-              </Link>
-              <Link href={`/coaching/students/edit/${data.student.id}`} className="okas-btn" data-block="true">Edit student</Link>
-            </div>
-          </>
-        )}
-      </aside>
-    </div>
-  );
-}
+          <section className="okas-qt" data-wide="true">
+            <div className="okas-qt-k"><ShieldCheck size={12} /> Guardian</div>
+            {data.guardians.length === 0 && <div className="okas-qt-h">No guardian added.</div>}
+            {data.guardians.map((g) => (
+              <div key={g.id} className="okas-qt-g">
+                <div style={{ minWidth: 0 }}>
+                  <b>{g.name}</b>
+                  <em>{[g.relation, g.phone].filter(Boolean).join(" · ")}</em>
+                </div>
+                <a className="okas-btn" data-size="sm" href={`tel:${g.phone}`} aria-label={`Call ${g.name}`}><Phone size={13} /> Call</a>
+              </div>
+            ))}
+          </section>
+        </div>
+      )}
 
-function Row({ icon, k, v }: { icon: React.ReactNode; k: string; v: string }) {
-  return (
-    <div className="okas-rowline">
-      <span className="okas-rowline-k" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{icon}{k}</span>
-      <span className="okas-rowline-v" style={{ textAlign: "right" }}>{v}</span>
-    </div>
-  );
-}
-
-function Stat({ label, value, hint, tone, icon }: { label: string; value: string; hint: string; tone: "good" | "warn" | "danger"; icon: React.ReactNode }) {
-  return (
-    <div className="okas-qv-stat" data-tone={tone}>
-      <div className="okas-qv-stat-k">{icon}{label}</div>
-      <div className="okas-qv-stat-v">{value}</div>
-      <div className="okas-qv-stat-h">{hint}</div>
-    </div>
+      {data && (
+        <div className="okas-qv-foot">
+          <Link href={`/coaching/students/360/${id}`} className="okas-btn" data-variant="primary" data-block="true"><GraduationCap size={14} /> Full details</Link>
+          {canMigrate && <button type="button" className="okas-btn" data-block="true" onClick={() => setMove(true)}><Repeat size={14} /> Move batch</button>}
+        </div>
+      )}
+    </Sheet>
   );
 }
