@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { CalendarClock, Check, Plus, RefreshCcw, X } from "lucide-react";
+import { ABSENCE_STEPS, BACKUP_STEPS } from "@ayzen/coaching-core";
+import { Steps, StepNav } from "@/components/coaching/okas/form";
 import { Empty, ErrorNote, Loading, PageHead, Pill, Seg } from "@/components/coaching/okas/ui";
 import {
   useAbsenceRequests, useBackupRequests, useCreateAbsenceRequest, useCreateBackupRequest,
@@ -56,34 +58,44 @@ export default function Requests() {
 
 function AbsenceForm({ onDone }: { onDone: () => void }) {
   const create = useCreateAbsenceRequest();
+  const [tab, setTab] = useState(0);
   const [studentId, setStudentId] = useState("");
   const [fromDate, setFrom] = useState("");
   const [toDate, setTo] = useState("");
   const [reason, setReason] = useState("");
+  const errors: Record<string, string> = {};
+  if (!Number(studentId)) errors.studentId = "Student id required";
+  if (!fromDate) errors.fromDate = "Pick a start date";
+  if (!toDate) errors.toDate = "Pick an end date";
+  else if (fromDate && toDate < fromDate) errors.toDate = "End is before start";
+  const bad = Object.keys(errors).length > 0;
 
   return (
     <section className="okas-card" style={{ marginBottom: 12 }}>
       <div className="okas-card-head"><div className="okas-card-title">New pre-absence request</div></div>
       <div className="okas-card-body">
+        <Steps steps={ABSENCE_STEPS} current={tab} onGo={setTab} errors={errors} />
         <div className="okas-form-grid">
-          <label><span>Student id</span><input className="okas-input" inputMode="numeric" value={studentId} onChange={(e) => setStudentId(e.target.value)} placeholder="e.g. 42" /></label>
-          <label><span>From</span><input className="okas-input" type="date" value={fromDate} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label><span>To</span><input className="okas-input" type="date" value={toDate} onChange={(e) => setTo(e.target.value)} /></label>
-          <label className="okas-span"><span>Reason</span><input className="okas-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Family trip, fever, exam leave…" /></label>
+          {tab === 0 && <label className="okas-span"><span>Student id</span><input className="okas-input" inputMode="numeric" value={studentId} onChange={(e) => setStudentId(e.target.value)} placeholder="e.g. 42" /></label>}
+          {tab === 1 && <>
+            <label><span>From</span><input className="okas-input" type="date" value={fromDate} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label><span>To</span><input className="okas-input" type="date" value={toDate} onChange={(e) => setTo(e.target.value)} /></label>
+          </>}
+          {tab === 2 && <label className="okas-span"><span>Reason</span><input className="okas-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Family trip, fever, exam leave…" /></label>}
         </div>
+        {bad && tab === ABSENCE_STEPS.length - 1 && <p role="alert" className="okas-err">{Object.values(errors)[0]}</p>}
         {create.isError && <p role="alert" className="okas-err">{(create.error as Error).message}</p>}
-        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <button
-            type="button"
-            className="okas-btn"
-            data-variant="primary"
-            disabled={create.isPending || !Number(studentId) || !fromDate || !toDate}
-            onClick={() => create.mutate({ studentId: Number(studentId), fromDate, toDate, reason }, { onSuccess: onDone })}
-          >
-            {create.isPending ? "Saving…" : "Submit request"}
-          </button>
-          <button type="button" className="okas-btn" data-variant="ghost" onClick={onDone}>Cancel</button>
-        </div>
+        <StepNav
+          current={tab} total={ABSENCE_STEPS.length}
+          onBack={() => setTab((t) => Math.max(0, t - 1))}
+          onNext={() => setTab((t) => t + 1)}
+          busy={create.isPending}
+          submitLabel="Submit request"
+          onFinish={() => {
+            if (bad) { setTab(0); return; }
+            create.mutate({ studentId: Number(studentId), fromDate, toDate, reason }, { onSuccess: onDone });
+          }}
+        />
       </div>
     </section>
   );
@@ -91,32 +103,37 @@ function AbsenceForm({ onDone }: { onDone: () => void }) {
 
 function BackupForm({ onDone }: { onDone: () => void }) {
   const create = useCreateBackupRequest();
+  const [tab, setTab] = useState(0);
   const [studentId, setStudentId] = useState("");
   const [requestedFor, setFor] = useState("");
   const [reason, setReason] = useState("");
+  const errors: Record<string, string> = {};
+  if (!Number(studentId)) errors.studentId = "Student id required";
 
   return (
     <section className="okas-card" style={{ marginBottom: 12 }}>
       <div className="okas-card-head"><div className="okas-card-title">New backup class request</div></div>
       <div className="okas-card-body">
+        <Steps steps={BACKUP_STEPS} current={tab} onGo={setTab} errors={errors} />
         <div className="okas-form-grid">
-          <label><span>Student id</span><input className="okas-input" inputMode="numeric" value={studentId} onChange={(e) => setStudentId(e.target.value)} placeholder="e.g. 42" /></label>
-          <label><span>Preferred date</span><input className="okas-input" type="date" value={requestedFor} onChange={(e) => setFor(e.target.value)} /></label>
-          <label className="okas-span"><span>Reason</span><input className="okas-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Missed Thursday class" /></label>
+          {tab === 0 && <label className="okas-span"><span>Student id</span><input className="okas-input" inputMode="numeric" value={studentId} onChange={(e) => setStudentId(e.target.value)} placeholder="e.g. 42" /></label>}
+          {tab === 1 && <>
+            <label><span>Preferred date</span><input className="okas-input" type="date" value={requestedFor} onChange={(e) => setFor(e.target.value)} /></label>
+            <label className="okas-span"><span>Reason</span><input className="okas-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Missed Thursday class" /></label>
+          </>}
         </div>
         {create.isError && <p role="alert" className="okas-err">{(create.error as Error).message}</p>}
-        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <button
-            type="button"
-            className="okas-btn"
-            data-variant="primary"
-            disabled={create.isPending || !Number(studentId)}
-            onClick={() => create.mutate({ studentId: Number(studentId), requestedFor: requestedFor || undefined, reason }, { onSuccess: onDone })}
-          >
-            {create.isPending ? "Saving…" : "Submit request"}
-          </button>
-          <button type="button" className="okas-btn" data-variant="ghost" onClick={onDone}>Cancel</button>
-        </div>
+        <StepNav
+          current={tab} total={BACKUP_STEPS.length}
+          onBack={() => setTab((t) => Math.max(0, t - 1))}
+          onNext={() => setTab((t) => t + 1)}
+          busy={create.isPending}
+          submitLabel="Submit request"
+          onFinish={() => {
+            if (errors.studentId) { setTab(0); return; }
+            create.mutate({ studentId: Number(studentId), requestedFor: requestedFor || undefined, reason }, { onSuccess: onDone });
+          }}
+        />
       </div>
     </section>
   );

@@ -51,3 +51,21 @@ export async function runInvoiceSweep(now: Date = new Date()): Promise<{ period:
   const { created } = await generateInvoices({ period });
   return { period, created };
 }
+
+/**
+ * Why "Create invoices" can come back with nothing: tells the owner how many active students were left out
+ * because their batch (or their own fee) is 0, so the silence is explainable. Workspace-scoped, read-only.
+ */
+export async function invoiceGaps(workspaceId: number, period: string): Promise<{ noFee: number; billable: number; invoiced: number }> {
+  const r: any = await db.execute(sql`
+    SELECT
+      count(*) FILTER (WHERE COALESCE(e.fee_override, b.monthly_fee) <= 0)::int AS "noFee",
+      count(*) FILTER (WHERE COALESCE(e.fee_override, b.monthly_fee) > 0)::int AS "billable",
+      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM coaching_invoices i WHERE i.batch_id = e.batch_id AND i.student_id = e.student_id AND i.period = ${period}))::int AS "invoiced"
+    FROM coaching_enrollments e
+    JOIN coaching_batches b ON b.id = e.batch_id
+    WHERE e.workspace_id = ${workspaceId}::int AND e.status = 'active' AND b.status = 'active'
+      AND e.joined_at <= ${periodEnd(period)}::date`);
+  const row = (r?.rows ?? [])[0] ?? {};
+  return { noFee: Number(row.noFee ?? 0), billable: Number(row.billable ?? 0), invoiced: Number(row.invoiced ?? 0) };
+}

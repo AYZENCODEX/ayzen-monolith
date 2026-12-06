@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
-import { stepProgressPct, stepStatus, type FormStep } from "@ayzen/coaching-core";
+import { stepStatus, type FormStep } from "@ayzen/coaching-core";
 
 /** Okas form kit — the single set of inputs every coaching form uses. */
 
@@ -160,36 +160,29 @@ export function Steps({ steps, current, onGo, errors, locked }: {
   steps: readonly FormStep[]; current: number; onGo: (i: number) => void;
   errors?: Record<string, string>; locked?: boolean;
 }) {
-  const pct = stepProgressPct(steps, current);
   return (
-    <div className="okas-steps">
-      <div className="okas-steps-track" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
-      <ol className="okas-steps-list">
-        {steps.map((step, i) => {
-          const state = stepStatus(steps, i, current, errors);
-          const reachable = !locked && (i <= current || state === "error");
-          return (
-            <li key={step.key}>
-              <button
-                type="button"
-                className="okas-step"
-                data-state={state}
-                aria-current={i === current ? "step" : undefined}
-                disabled={!reachable}
-                onClick={() => reachable && onGo(i)}
-              >
-                <span className="okas-step-dot" aria-hidden="true">
-                  {state === "done" ? <Check size={11} strokeWidth={3} /> : i + 1}
-                </span>
-                <span className="okas-step-text">
-                  <span className="okas-step-label">{step.label}</span>
-                  <span className="okas-step-hint">{step.hint}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+    <div className="okas-steps" role="tablist" aria-label="Form sections">
+      {steps.map((step, i) => {
+        const state = stepStatus(steps, i, current, errors);
+        const on = i === current;
+        return (
+          <button
+            key={step.key}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            className="okas-step"
+            data-state={state}
+            disabled={!!locked}
+            title={step.hint}
+            onClick={() => onGo(i)}
+          >
+            <span className="okas-step-label">{step.label}</span>
+            {state === "error" && <span className="okas-step-flag" aria-label="Needs attention" />}
+            {state === "done" && !on && <Check size={11} strokeWidth={3} aria-hidden="true" />}
+          </button>
+        );
+      })}
     </div>
   );
 }

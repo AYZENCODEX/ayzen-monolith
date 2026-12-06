@@ -90,10 +90,49 @@ export function useClaims() {
   });
 }
 
+export interface GenerateResult { period: string; created: number; noFee: number; billable: number; invoiced: number }
+
+export function useCreateInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { studentId: number; batchId: number; period: string; amount: number; dueAt?: string }) =>
+      coachingFetch<{ id: number }>("/invoices", { method: "POST", body: JSON.stringify(v) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export interface PaymentRow {
+  id: number; method: "cash" | "gateway"; amount: number; status: "claimed" | "verified" | "rejected"; source: string;
+  note: string | null; rejectReason: string | null; claimedAt: string; verifiedAt: string | null;
+  invoiceId: number; period: string; studentId: number; fullName: string; batchName: string;
+}
+
+export function usePaymentHistory(f: { status: string; method: string; q: string; offset: number; limit: number }) {
+  const p = new URLSearchParams({ status: f.status, method: f.method, limit: String(f.limit), offset: String(f.offset) });
+  if (f.q) p.set("q", f.q);
+  return useQuery({
+    queryKey: [...KEY, "history", f],
+    queryFn: () => coachingFetch<{ total: number; limit: number; offset: number; payments: PaymentRow[] }>(`/payments/history?${p}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export interface Revenue {
+  months: number;
+  monthly: { period: string; billed: number; collected: number }[];
+  methods: { method: string; n: number; amount: number }[];
+  batches: { id: number; name: string; billed: number; collected: number }[];
+}
+
+export function useRevenue(months: number) {
+  return useQuery({ queryKey: [...KEY, "revenue", months], queryFn: () => coachingFetch<Revenue>(`/payments/revenue?months=${months}`) });
+}
+
 export function useGenerateInvoices() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => coachingFetch<{ period: string; created: number }>("/payments/generate", { method: "POST" }),
+    mutationFn: (period?: string) =>
+      coachingFetch<GenerateResult>("/payments/generate", { method: "POST", body: JSON.stringify(period ? { period } : {}) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   });
 }

@@ -113,10 +113,19 @@ router.get("/coaching/dashboard/batches", requireAuth, async (req, res): Promise
   const nextBy = new Map<number, string>();
   for (const s of nextSessions) if (!nextBy.has(s.batchId)) nextBy.set(s.batchId, s.sessionDate);
 
+  // Teacher names are best-effort: a workspace that has not run the teacher migration yet still gets its batches.
+  const teacherBy = new Map<number, string>();
+  try {
+    const tr: any = await db.execute(sql`SELECT b.id, t.full_name AS name FROM coaching_batches b
+      JOIN coaching_teachers t ON t.id = b.teacher_id WHERE b.workspace_id = ${m.workspaceId}`);
+    for (const x of tr?.rows ?? []) teacherBy.set(Number(x.id), String(x.name));
+  } catch { /* teachers table not there yet */ }
+
   res.json({
     today,
     batches: batches.map((b) => ({
       id: b.id, name: b.name, subject: b.subject, classLevel: b.classLevel,
+      teacherName: teacherBy.get(b.id) ?? null,
       status: b.status,
       classDays: b.classDays, startTime: b.startTime, endTime: b.endTime, location: b.location,
       monthlyFee: b.monthlyFee, archivedAt: b.archivedAt,
@@ -845,6 +854,140 @@ router.delete("/coaching/admin/costs/:id", requireAuth, async (req, res): Promis
   if (!id) { bad(res, "Invalid cost id"); return; }
   const r = await db.execute(sql`DELETE FROM coaching_costs WHERE id = ${id} AND workspace_id = ${m.workspaceId} RETURNING id`);
   if (!(r.rows as any[]).length) { res.status(404).json({ error: "Cost not found" }); return; }
+  res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Teachers: their own record (profile, pay, status) and the batches they take.
+// ---------------------------------------------------------------------------
+const TEACHER_STATUS = ["active", "inactive"] as const;
+const ORDER_STATUS = ["pending", "paid", "cancelled"] as const;
+
+function teacherInput(body: any): { ok: true; v: { fullName: string; phone: string | null; email: string | null; subjects: string | null; monthlyPay: number; joinedOn: string | null; status: string; note: string | null } } | { ok: false; error: string } {
+  const str = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : null);
+  const fullName = str(body?.fullName, 120);
+  if (!fullName) return { ok: false, error: "Name is required" };
+  const email = str(body?.email, 160);
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Email looks wrong" };
+  const monthlyPay = body?.monthlyPay === undefined || body?.monthlyPay === "" ? 0 : Number(body.monthlyPay);
+  if (!Number.isInteger(monthlyPay) || monthlyPay < 0 || monthlyPay > 10_000_000) return { ok: false, error: "Pay must be a whole number of taka" };
+  const joinedOn = str(body?.joinedOn, 10);
+  if (joinedOn && !isIsoDate(joinedOn)) return { ok: false, error: "Joined date must be YYYY-MM-DD" };
+  const status = String(body?.status ?? "active");
+  if (!(TEACHER_STATUS as readonly string[]).includes(status)) return { ok: false, error: "Unknown status" };
+  return { ok: true, v: { fullName, phone: str(body?.phone, 40), email, subjects: str(body?.subjects, 200), monthlyPay, joinedOn, status, note: str(body?.note, 500) } };
+}
+
+// GET /api/coaching/teachers
+router.get("/coaching/teachers", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view");
+  if (!m) return;
+  const rows = await db.execute(sql`SELECT t.id, t.full_name AS "fullName", t.phone, t.email, t.subjects, t.monthly_pay AS "monthlyPay",
+      to_char(t.joined_on,'YYYY-MM-DD') AS "joinedOn", t.status, t.note,
+      COALESCE((SELECT json_agg(json_build_object('id', b.id, 'name', b.name) ORDER BY b.name)
+        FROM coaching_batches b WHERE b.teacher_id = t.id AND b.workspace_id = t.workspace_id), '[]'::json) AS batches
+    FROM coaching_teachers t WHERE t.workspace_id = ${m.workspaceId} ORDER BY t.status, t.full_name`);
+  const list = rows.rows as any[];
+  res.json({ teachers: list, payroll: list.filter((t) => t.status === "active").reduce((a, t) => a + Number(t.monthlyPay), 0) });
+});
+
+// POST /api/coaching/teachers
+router.post("/coaching/teachers", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  if (!m) return;
+  const p = teacherInput(req.body);
+  if (!p.ok) { res.status(422).json({ error: p.error }); return; }
+  const v = p.v;
+  const r = await db.execute(sql`INSERT INTO coaching_teachers (workspace_id, full_name, phone, email, subjects, monthly_pay, joined_on, status, note)
+    VALUES (${m.workspaceId}, ${v.fullName}, ${v.phone}, ${v.email}, ${v.subjects}, ${v.monthlyPay}, ${v.joinedOn}::date, ${v.status}, ${v.note}) RETURNING id`);
+  res.status(201).json({ id: (r.rows as any[])[0]?.id });
+});
+
+// PUT /api/coaching/teachers/:id
+router.put("/coaching/teachers/:id", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  if (!m) return;
+  const id = parseId(req.params.id);
+  if (!id) { bad(res, "Invalid teacher id"); return; }
+  const p = teacherInput(req.body);
+  if (!p.ok) { res.status(422).json({ error: p.error }); return; }
+  const v = p.v;
+  const r = await db.execute(sql`UPDATE coaching_teachers SET full_name = ${v.fullName}, phone = ${v.phone}, email = ${v.email}, subjects = ${v.subjects},
+      monthly_pay = ${v.monthlyPay}, joined_on = ${v.joinedOn}::date, status = ${v.status}, note = ${v.note}
+    WHERE id = ${id} AND workspace_id = ${m.workspaceId} RETURNING id`);
+  if (!(r.rows as any[]).length) { res.status(404).json({ error: "Teacher not found" }); return; }
+  res.json({ ok: true });
+});
+
+// DELETE /api/coaching/teachers/:id  (batches keep running, they just lose the teacher link)
+router.delete("/coaching/teachers/:id", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  if (!m) return;
+  const id = parseId(req.params.id);
+  if (!id) { bad(res, "Invalid teacher id"); return; }
+  const r = await db.execute(sql`DELETE FROM coaching_teachers WHERE id = ${id} AND workspace_id = ${m.workspaceId} RETURNING id`);
+  if (!(r.rows as any[]).length) { res.status(404).json({ error: "Teacher not found" }); return; }
+  res.json({ ok: true });
+});
+
+// PUT /api/coaching/teachers/:id/batches  { batchIds: number[] }  (replaces this teacher's batch set)
+router.put("/coaching/teachers/:id/batches", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  if (!m) return;
+  const id = parseId(req.params.id);
+  const ids = Array.isArray(req.body?.batchIds) ? (req.body.batchIds as unknown[]).map(Number) : null;
+  if (!id || !ids || ids.some((n) => !Number.isInteger(n) || n <= 0) || ids.length > 100) { bad(res, "batchIds must be a list of batch ids"); return; }
+  const t = await db.execute(sql`SELECT id FROM coaching_teachers WHERE id = ${id} AND workspace_id = ${m.workspaceId}`);
+  if (!(t.rows as any[]).length) { res.status(404).json({ error: "Teacher not found" }); return; }
+  await db.execute(sql`UPDATE coaching_batches SET teacher_id = NULL WHERE teacher_id = ${id} AND workspace_id = ${m.workspaceId}`);
+  if (ids.length) {
+    await db.execute(sql`UPDATE coaching_batches SET teacher_id = ${id} WHERE workspace_id = ${m.workspaceId} AND id IN (${sql.join(ids.map((n) => sql`${n}`), sql`, `)})`);
+  }
+  res.json({ ok: true });
+});
+
+// GET /api/coaching/admin/orders
+router.get("/coaching/admin/orders", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view");
+  if (!m) return;
+  const rows = await db.execute(sql`SELECT o.id, o.plan_key AS "planKey", o.amount, o.status, to_char(o.ordered_on,'YYYY-MM-DD') AS "orderedOn",
+      to_char(o.paid_on,'YYYY-MM-DD') AS "paidOn", o.note, o.teacher_id AS "teacherId", t.full_name AS "teacherName"
+    FROM coaching_subscription_orders o LEFT JOIN coaching_teachers t ON t.id = o.teacher_id
+    WHERE o.workspace_id = ${m.workspaceId} ORDER BY o.ordered_on DESC, o.id DESC LIMIT 200`);
+  res.json({ orders: rows.rows });
+});
+
+// POST /api/coaching/admin/orders  { planKey, amount, teacherId?, note? }
+router.post("/coaching/admin/orders", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  if (!m) return;
+  const planKey = typeof req.body?.planKey === "string" ? req.body.planKey.trim().slice(0, 40) : "";
+  const amount = Number(req.body?.amount);
+  const teacherId = req.body?.teacherId ? Number(req.body.teacherId) : null;
+  const note = typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim().slice(0, 300) : null;
+  if (!planKey) { res.status(422).json({ error: "Plan is required" }); return; }
+  if (!Number.isInteger(amount) || amount < 0 || amount > 100_000_000) { res.status(422).json({ error: "Amount must be a whole number of taka" }); return; }
+  if (teacherId !== null) {
+    const t = await db.execute(sql`SELECT id FROM coaching_teachers WHERE id = ${teacherId} AND workspace_id = ${m.workspaceId}`);
+    if (!(t.rows as any[]).length) { res.status(422).json({ error: "Teacher not found" }); return; }
+  }
+  const r = await db.execute(sql`INSERT INTO coaching_subscription_orders (workspace_id, teacher_id, plan_key, amount, note)
+    VALUES (${m.workspaceId}, ${teacherId}, ${planKey}, ${amount}, ${note}) RETURNING id`);
+  res.status(201).json({ id: (r.rows as any[])[0]?.id });
+});
+
+// PATCH /api/coaching/admin/orders/:id  { status }
+router.patch("/coaching/admin/orders/:id", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  if (!m) return;
+  const id = parseId(req.params.id);
+  const status = String(req.body?.status ?? "");
+  if (!id) { bad(res, "Invalid order id"); return; }
+  if (!(ORDER_STATUS as readonly string[]).includes(status)) { res.status(422).json({ error: "Unknown status" }); return; }
+  const r = await db.execute(sql`UPDATE coaching_subscription_orders
+    SET status = ${status}, paid_on = CASE WHEN ${status} = 'paid' THEN CURRENT_DATE ELSE NULL END
+    WHERE id = ${id} AND workspace_id = ${m.workspaceId} RETURNING id`);
+  if (!(r.rows as any[]).length) { res.status(404).json({ error: "Order not found" }); return; }
   res.json({ ok: true });
 });
 

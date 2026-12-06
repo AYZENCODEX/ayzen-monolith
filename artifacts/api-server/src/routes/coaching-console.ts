@@ -50,11 +50,11 @@ router.get("/console/summary", async (req, res) => {
       FROM coaching_messages WHERE workspace_id = ${ws}::int
     `),
     db.execute(sql`
-      SELECT count(*)::int AS tests_month,
+      SELECT count(DISTINCT t.id)::int AS tests_month,
              round(avg((r.marks / t.max_marks) * 100))::int AS avg_pct
       FROM coaching_tests t
       LEFT JOIN coaching_test_results r ON r.test_id = t.id AND r.marks IS NOT NULL
-      WHERE t.workspace_id = ${ws}::int AND t.test_date >= date_trunc('month', current_date)::date
+      WHERE t.workspace_id = ${ws}::int AND t.test_date >= to_char(date_trunc('month', current_date), 'YYYY-MM-DD')
     `),
     db.execute(sql`
       SELECT
