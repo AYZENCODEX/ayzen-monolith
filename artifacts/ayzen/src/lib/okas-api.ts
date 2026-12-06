@@ -100,8 +100,12 @@ export interface AdminOverview {
   requests: { absence: { status: string; n: number }[]; backup: { status: string; n: number }[] };
   support: { status: string; n: number }[];
   plan: { key: string; name: string; priceBdt: number | null; studentLimit: number | null } | null;
+  costs: { totalBdt: number; byCategory: { category: string; amount: number; n: number }[]; collectedInWindowBdt: number; netBdt: number; categories: string[] };
+  owner: { workspace: string; username: string | null; email: string | null } | null;
   revenueNote: string;
 }
+
+export interface CostRow { id: number; incurredOn: string; category: string; amount: number; note: string | null }
 
 export interface SupportTicket {
   id: number; subject: string; body: string; category: string; priority: string; status: string;
@@ -314,10 +318,36 @@ export function useDecideBackupRequest() {
 
 /* admin portal */
 
-export function useAdminOverview() {
+const isoDay = (offset: number) => new Date(Date.now() + 6 * 3600e3 - offset * 864e5).toISOString().slice(0, 10);
+
+export function useAdminOverview(days = 30) {
   return useQuery({
-    queryKey: okasKeys.admin,
-    queryFn: () => coachingFetch<AdminOverview>("/admin/overview"),
+    queryKey: [...okasKeys.admin, days] as const,
+    queryFn: () => coachingFetch<AdminOverview>(`/admin/overview?from=${isoDay(days - 1)}&to=${isoDay(0)}`),
+  });
+}
+
+export function useCosts(days = 30) {
+  return useQuery({
+    queryKey: ["coaching", "okas", "costs", days] as const,
+    queryFn: () => coachingFetch<{ costs: CostRow[] }>(`/admin/costs?from=${isoDay(days - 1)}&to=${isoDay(0)}`),
+  });
+}
+
+export function useAddCost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { incurredOn: string; category: string; amount: number; note?: string }) =>
+      coachingFetch<{ id: number }>("/admin/costs", { method: "POST", body: JSON.stringify(v) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["coaching", "okas", "costs"] }); void qc.invalidateQueries({ queryKey: okasKeys.admin }); },
+  });
+}
+
+export function useDeleteCost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => coachingFetch<{ ok: boolean }>(`/admin/costs/${id}`, { method: "DELETE" }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["coaching", "okas", "costs"] }); void qc.invalidateQueries({ queryKey: okasKeys.admin }); },
   });
 }
 

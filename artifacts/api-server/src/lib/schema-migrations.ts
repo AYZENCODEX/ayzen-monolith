@@ -4104,4 +4104,18 @@ ON CONFLICT (service_key, table_name) DO NOTHING;`,
     ('coaching', 'coaching_plan_overrides'),
     ('coaching', 'coaching_support_tickets')
   ON CONFLICT (service_key, table_name) DO NOTHING;`,
+  // Okas admin portal: workspace running costs (rent, tools, staff...) so net revenue can be shown.
+  `CREATE TABLE IF NOT EXISTS coaching_costs (
+    id            SERIAL PRIMARY KEY,
+    workspace_id  INTEGER NOT NULL,
+    incurred_on   DATE NOT NULL,
+    category      TEXT NOT NULL DEFAULT 'other',
+    amount        INTEGER NOT NULL CHECK (amount >= 0),
+    note          TEXT,
+    created_by    INTEGER,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_costs_ws_idx ON coaching_costs (workspace_id, incurred_on)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES ('coaching', 'coaching_costs')
+   ON CONFLICT (service_key, table_name) DO NOTHING`,
 ];
