@@ -8,6 +8,7 @@ export interface BatchCardRow {
   classDays: string[]; startTime: string; endTime: string; location: string | null;
   monthlyFee: number; archivedAt: string | null; capacity: number;
   studentCount: number; dueBdt: number; nextSessionDate: string | null; canMerge: boolean;
+  teacherName?: string | null;
 }
 
 export interface Guardian { id: number; name: string; phone: string; relation: string | null; whatsappOptIn: boolean }

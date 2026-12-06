@@ -1097,3 +1097,7 @@ a.okas-step .okas-badge { margin-left: 2px; }
   .okas-slist-row > :first-child { grid-column: 1 / -1; }
   .okas-slist-row > [data-label="Guardian"] { grid-column: 1 / -1; }
 }
+
+.okas-bc-cap { height: 4px; border-radius: 999px; background: var(--ok-line); overflow: hidden; margin: 2px 0; }
+.okas-bc-cap > span { display: block; height: 100%; border-radius: 999px; background: var(--okas-accent, #1b6b4a); }
+.okas-bc-cap > span[data-full="true"] { background: var(--okas-warn, #b7791f); }

@@ -12,6 +12,7 @@ import { useOkasDashboard, type BatchCardRow } from "@/lib/okas-api";
 
 const taka = (n: number) => `৳${Math.round(n).toLocaleString("en-US")}`;
 const DAY: Record<string, string> = { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" };
+const nextLabel = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const scheduleOf = (b: BatchCardRow) => `${(b.classDays ?? []).map((d) => DAY[d] ?? d).join("/")} ${b.startTime}–${b.endTime}`;
 
 /**
@@ -161,6 +162,14 @@ function BatchCard({ b, i, selected, onToggle, selectable }: { b: BatchCardRow; 
           <Pill tone={archived ? "muted" : full ? "warn" : "good"}>{archived ? "Archived" : full ? "Full" : `${left} seats`}</Pill>
         </div>
         <div className="okas-bc-sub">{[b.subject, b.classLevel].filter(Boolean).join(" · ") || "No subject"} · {scheduleOf(b)}</div>
+        {(b.teacherName || b.nextSessionDate) && (
+          <div className="okas-bc-sub">{[b.teacherName, b.nextSessionDate ? `next class ${nextLabel(b.nextSessionDate)}` : null].filter(Boolean).join(" · ")}</div>
+        )}
+        {b.capacity > 0 && !archived && (
+          <div className="okas-bc-cap" role="img" aria-label={`${b.studentCount} of ${b.capacity} seats filled`}>
+            <span style={{ width: `${Math.min(100, Math.round((b.studentCount / b.capacity) * 100))}%` }} data-full={full} />
+          </div>
+        )}
         <div className="okas-bc-r3">
           <span><Users size={12} /> <b>{b.studentCount}</b>/{b.capacity}</span>
           <span>{taka(b.monthlyFee)}/mo</span>

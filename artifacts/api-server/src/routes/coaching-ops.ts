@@ -113,10 +113,19 @@ router.get("/coaching/dashboard/batches", requireAuth, async (req, res): Promise
   const nextBy = new Map<number, string>();
   for (const s of nextSessions) if (!nextBy.has(s.batchId)) nextBy.set(s.batchId, s.sessionDate);
 
+  // Teacher names are best-effort: a workspace that has not run the teacher migration yet still gets its batches.
+  const teacherBy = new Map<number, string>();
+  try {
+    const tr: any = await db.execute(sql`SELECT b.id, t.full_name AS name FROM coaching_batches b
+      JOIN coaching_teachers t ON t.id = b.teacher_id WHERE b.workspace_id = ${m.workspaceId}`);
+    for (const x of tr?.rows ?? []) teacherBy.set(Number(x.id), String(x.name));
+  } catch { /* teachers table not there yet */ }
+
   res.json({
     today,
     batches: batches.map((b) => ({
       id: b.id, name: b.name, subject: b.subject, classLevel: b.classLevel,
+      teacherName: teacherBy.get(b.id) ?? null,
       status: b.status,
       classDays: b.classDays, startTime: b.startTime, endTime: b.endTime, location: b.location,
       monthlyFee: b.monthlyFee, archivedAt: b.archivedAt,
