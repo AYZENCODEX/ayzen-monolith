@@ -329,6 +329,7 @@ export function studentSteps(mode: "create" | "edit" | string): readonly FormSte
 export const TEST_STEPS: readonly FormStep[];
 export const PAYMENT_STEPS: readonly FormStep[];
 export const TEACHER_STEPS: readonly FormStep[];
+export const INVOICE_STEPS: readonly FormStep[];
 export const ABSENCE_STEPS: readonly FormStep[];
 export const BACKUP_STEPS: readonly FormStep[];
 export function stepIndexForError(steps: readonly FormStep[], field: string): number;

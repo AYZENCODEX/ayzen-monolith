@@ -91,9 +91,20 @@ router.get("/coaching/students", requireAuth, async (req, res): Promise<void> =>
         .orderBy(asc(B.name))
     : [];
 
+  // What each listed student still owes (not paid, not void) and how much of it is past due.
+  const dues = new Map<number, { due: number; overdue: number }>();
+  if (ids.length) {
+    const r: any = await db.execute(sql`SELECT student_id AS id, COALESCE(sum(amount), 0)::int AS due,
+        COALESCE(sum(amount) FILTER (WHERE due_at < current_date), 0)::int AS overdue
+      FROM coaching_invoices WHERE workspace_id = ${ws} AND status IN ('pending','rejected','claimed')
+        AND student_id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)}) GROUP BY student_id`);
+    for (const x of r?.rows ?? []) dues.set(Number(x.id), { due: Number(x.due), overdue: Number(x.overdue) });
+  }
+
   res.json({
     total: Number(total), limit, offset,
     students: rows.map((s) => ({
+      dueBdt: dues.get(s.id)?.due ?? 0, overdueBdt: dues.get(s.id)?.overdue ?? 0,
       id: s.id, fullName: s.fullName, nickname: s.nickname, schoolCollege: s.schoolCollege,
       guardianPhone: guardians.find((g) => g.studentId === s.id)?.phone ?? null,
       batches: enrollments.filter((e) => e.studentId === s.id).map((e) => ({ enrollmentId: e.id, batchId: e.batchId, batchName: e.batchName })),

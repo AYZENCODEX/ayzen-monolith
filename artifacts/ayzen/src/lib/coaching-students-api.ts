@@ -8,6 +8,8 @@ export interface StudentListItem {
   nickname: string | null;
   schoolCollege: string | null;
   guardianPhone: string | null;
+  dueBdt: number;
+  overdueBdt: number;
   batches: { enrollmentId: number; batchId: number; batchName: string }[];
 }
 export interface StudentList { total: number; limit: number; offset: number; students: StudentListItem[] }

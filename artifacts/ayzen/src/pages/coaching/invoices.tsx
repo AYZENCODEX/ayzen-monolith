@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { StatusBadge, InvoiceActions, SummaryStrip, dueText, lateText, monthLabel, taka } from "@/components/coaching/payment-parts";
-import { useBatches } from "@/lib/coaching-api";
-import { useInvoices, usePaymentsOverview, type InvoiceItem } from "@/lib/coaching-payments-api";
+import { INVOICE_STEPS } from "@ayzen/coaching-core";
+import { Plus } from "lucide-react";
+import { CoachingApiError, useBatches } from "@/lib/coaching-api";
+import { useRoster } from "@/lib/okas-api";
+import { useCreateInvoice, useInvoices, usePaymentsOverview, type InvoiceItem } from "@/lib/coaching-payments-api";
 import { Av, Empty, ErrorNote, Loading, PageHead, Pill } from "@/components/coaching/okas/ui";
-import { Select, Text } from "@/components/coaching/okas/form";
+import { Field, Select, StepNav, Steps, Text } from "@/components/coaching/okas/form";
 
 const PAGE = 25;
 const paidOn = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
@@ -45,6 +48,74 @@ function Row({ inv }: { inv: InvoiceItem }) {
   );
 }
 
+function NewInvoice({ periods, onDone }: { periods: string[]; onDone: () => void }) {
+  const create = useCreateInvoice();
+  const batches = useBatches("active");
+  const [tab, setTab] = useState(0);
+  const [batchId, setBatchId] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [period, setPeriod] = useState(periods[0] ?? "");
+  const [amount, setAmount] = useState("");
+  const [dueAt, setDueAt] = useState("");
+  const roster = useRoster(Number(batchId) || 0);
+  const errors: Record<string, string> = {};
+  if (!batchId) errors.batchId = "Pick a batch";
+  else if (!studentId) errors.studentId = "Pick a student";
+  if (!/^\d+$/.test(amount) || Number(amount) <= 0) errors.amount = "Enter the amount in taka";
+
+  function pickBatch(v: string) {
+    setBatchId(v); setStudentId("");
+    const b = (batches.data ?? []).find((x) => String(x.id) === v);
+    if (b && !amount && b.monthlyFee > 0) setAmount(String(b.monthlyFee));
+  }
+  function finish() {
+    if (errors.batchId || errors.studentId) { setTab(0); return; }
+    if (errors.amount) return;
+    create.mutate({ studentId: Number(studentId), batchId: Number(batchId), period, amount: Number(amount), dueAt: dueAt || undefined }, { onSuccess: onDone });
+  }
+
+  return (
+    <section className="okas-card">
+      <div className="okas-card-head"><div className="okas-card-title">New invoice</div></div>
+      <div className="okas-card-body">
+        <Steps steps={INVOICE_STEPS} current={tab} onGo={setTab} errors={errors} />
+        <div className="okas-form-grid">
+          {tab === 0 && <>
+            <Field id="ni-batch" label="Batch" error={errors.batchId}>
+              <Select id="ni-batch" value={batchId} onChange={pickBatch}>
+                <option value="">Select batch</option>
+                {(batches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </Select>
+            </Field>
+            <Field id="ni-student" label="Student" error={batchId ? errors.studentId : undefined}>
+              <Select id="ni-student" value={studentId} onChange={setStudentId}>
+                <option value="">{roster.isLoading && batchId ? "Loading…" : "Select student"}</option>
+                {(roster.data?.students ?? []).filter((s) => s.status === "active").map((s) => <option key={s.studentId} value={s.studentId}>{s.fullName}</option>)}
+              </Select>
+            </Field>
+          </>}
+          {tab === 1 && <>
+            <Field id="ni-period" label="Month">
+              <Select id="ni-period" value={period} onChange={setPeriod}>
+                {periods.map((p) => <option key={p} value={p}>{monthLabel(p)}</option>)}
+              </Select>
+            </Field>
+            <Field id="ni-amount" label="Amount (৳)" error={tab === 1 ? errors.amount : undefined}><Text id="ni-amount" inputMode="numeric" value={amount} onChange={(v) => setAmount(v.replace(/\D/g, ""))} /></Field>
+            <Field id="ni-due" label="Due date" hint="Leave empty to use your usual due day"><Text id="ni-due" type="date" value={dueAt} onChange={setDueAt} /></Field>
+          </>}
+        </div>
+        {create.isError && <p role="alert" className="okas-err">{(create.error as CoachingApiError).message}</p>}
+        <StepNav
+          current={tab} total={INVOICE_STEPS.length}
+          onBack={() => setTab((t) => Math.max(0, t - 1))}
+          onNext={() => (errors.batchId || errors.studentId ? undefined : setTab(1))}
+          busy={create.isPending} submitLabel="Create invoice" onFinish={finish}
+        />
+      </div>
+    </section>
+  );
+}
+
 export default function Invoices() {
   // ?batchId= comes from the "Invoices" button on a Payment Batch card
   const initialBatch = Number(new URLSearchParams(window.location.search).get("batchId")) || null;
@@ -54,6 +125,7 @@ export default function Invoices() {
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
+  const [creating, setCreating] = useState(false);
   const batches = useBatches("all");
   const overview = usePaymentsOverview(null); // only for the month list
   const { data, isLoading, isError, refetch, isPlaceholderData } = useInvoices({
@@ -69,7 +141,9 @@ export default function Invoices() {
 
   return (
     <>
-      <PageHead eyebrow="Payments" title="Invoices" sub="Every month of fee, per student, with its own status and reminders." />
+      <PageHead eyebrow="Payments" title="Invoices" sub="Every month of fee, per student, with its own status and reminders."
+        actions={<button type="button" className="okas-btn" data-variant="primary" onClick={() => setCreating((v) => !v)}><Plus size={14} /> New invoice</button>} />
+      {creating && <div style={{ marginBottom: 12 }}><NewInvoice periods={overview.data?.periods ?? []} onDone={() => setCreating(false)} /></div>}
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div className="okas-toolbar">
           <div className="okas-search" style={{ flex: 1, minWidth: 180 }}>
@@ -101,8 +175,8 @@ export default function Invoices() {
           <div style={{ display: "flex", flexDirection: "column", gap: 12, opacity: isPlaceholderData ? 0.6 : 1 }}>
             <SummaryStrip s={data.summary} />
             {total === 0 ? (
-              <Empty title="No invoices here" action={<Link href="/coaching/payments" className="okas-btn">Create invoices now</Link>}>
-                {q || batchId || status !== "all" ? "No invoices match these filters." : "Invoices are created automatically each night, or you can create them now."}
+              <Empty title="No invoices here" action={<button type="button" className="okas-btn" onClick={() => setCreating(true)}>New invoice</button>}>
+                {q || batchId || status !== "all" ? "No invoices match these filters." : "Invoices are created automatically each night. Use New invoice, or Create this month's invoices on Overview."}
               </Empty>
             ) : (
               <>

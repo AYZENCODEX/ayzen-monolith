@@ -12,7 +12,7 @@ import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission, type CoachingMembership } from "../lib/coaching-access";
 import { enrolledCounts, HttpError, type Tx } from "../lib/coaching-enroll";
 import { parseId } from "../lib/coaching-syllabus";
-import { generateInvoices } from "../lib/coaching-invoices";
+import { generateInvoices, invoiceGaps } from "../lib/coaching-invoices";
 
 const router = Router();
 const B = coachingBatchesTable;
@@ -209,6 +209,56 @@ router.get("/coaching/invoices", requireAuth, async (req, res): Promise<void> =>
   });
 });
 
+// GET /api/coaching/payments/history?status=&method=&q=&limit=&offset= — every payment attempt, newest first.
+router.get("/coaching/payments/history", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "payments.view");
+  if (!m) return;
+  const status = String(req.query.status ?? "all");
+  const method = String(req.query.method ?? "all");
+  if (!["all", "claimed", "verified", "rejected"].includes(status)) { res.status(400).json({ error: "Invalid status" }); return; }
+  if (!["all", "cash", "gateway"].includes(method)) { res.status(400).json({ error: "Invalid method" }); return; }
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "25"), 10) || 25));
+  const offset = Math.max(0, parseInt(String(req.query.offset ?? "0"), 10) || 0);
+  const where = sql`p.workspace_id = ${m.workspaceId}
+    ${status === "all" ? sql`` : sql`AND p.status = ${status}`}
+    ${method === "all" ? sql`` : sql`AND p.method = ${method}`}
+    ${q ? sql`AND (s.full_name ILIKE ${"%" + q.replace(/[%_]/g, "") + "%"} OR s.nickname ILIKE ${"%" + q.replace(/[%_]/g, "") + "%"})` : sql``}`;
+  const [rows, tot] = await Promise.all([
+    db.execute(sql`SELECT p.id, p.method, p.amount, p.status, p.claim_source AS "source", p.note, p.reject_reason AS "rejectReason",
+        p.claimed_at AS "claimedAt", p.verified_at AS "verifiedAt", i.id AS "invoiceId", i.period, s.id AS "studentId",
+        s.full_name AS "fullName", b.name AS "batchName"
+      FROM coaching_payments p JOIN coaching_invoices i ON i.id = p.invoice_id
+      JOIN coaching_students s ON s.id = i.student_id JOIN coaching_batches b ON b.id = i.batch_id
+      WHERE ${where} ORDER BY p.claimed_at DESC, p.id DESC LIMIT ${limit} OFFSET ${offset}`),
+    db.execute(sql`SELECT count(*)::int AS n FROM coaching_payments p JOIN coaching_invoices i ON i.id = p.invoice_id
+      JOIN coaching_students s ON s.id = i.student_id WHERE ${where}`),
+  ]);
+  res.json({ total: Number(((tot as any).rows ?? [])[0]?.n ?? 0), limit, offset, payments: (rows as any).rows ?? [] });
+});
+
+// GET /api/coaching/payments/revenue?months=6 — billed vs collected per month, by method, by batch.
+router.get("/coaching/payments/revenue", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "payments.view");
+  if (!m) return;
+  const months = Math.min(24, Math.max(1, parseInt(String(req.query.months ?? "6"), 10) || 6));
+  const from = sql`to_char(date_trunc('month', current_date) - ((${months}::int - 1) * interval '1 month'), 'YYYY-MM')`;
+  const [monthly, methods, batches] = await Promise.all([
+    db.execute(sql`SELECT period,
+        COALESCE(sum(amount) FILTER (WHERE status <> 'void'), 0)::int AS billed,
+        COALESCE(sum(amount) FILTER (WHERE status = 'paid'), 0)::int AS collected
+      FROM coaching_invoices WHERE workspace_id = ${m.workspaceId} AND period >= ${from} GROUP BY period ORDER BY period`),
+    db.execute(sql`SELECT p.method, count(*)::int AS n, COALESCE(sum(p.amount), 0)::int AS amount
+      FROM coaching_payments p JOIN coaching_invoices i ON i.id = p.invoice_id
+      WHERE p.workspace_id = ${m.workspaceId} AND p.status = 'verified' AND i.period >= ${from} GROUP BY p.method ORDER BY amount DESC`),
+    db.execute(sql`SELECT b.id, b.name, COALESCE(sum(i.amount) FILTER (WHERE i.status = 'paid'), 0)::int AS collected,
+        COALESCE(sum(i.amount) FILTER (WHERE i.status <> 'void'), 0)::int AS billed
+      FROM coaching_invoices i JOIN coaching_batches b ON b.id = i.batch_id
+      WHERE i.workspace_id = ${m.workspaceId} AND i.period >= ${from} GROUP BY b.id, b.name ORDER BY collected DESC LIMIT 12`),
+  ]);
+  res.json({ months, monthly: (monthly as any).rows ?? [], methods: (methods as any).rows ?? [], batches: (batches as any).rows ?? [] });
+});
+
 // GET /api/coaching/payments/claims — "Verify Requests": cash claims waiting for the teacher, oldest first.
 router.get("/coaching/payments/claims", requireAuth, async (req, res): Promise<void> => {
   const m = await requireCoachingPermission(req, res, "payments.verify");
@@ -233,14 +283,40 @@ router.get("/coaching/payments/claims", requireAuth, async (req, res): Promise<v
 // Writes (all need payments.verify and an active workspace)
 // ---------------------------------------------------------------------------------------------------------------------
 
-// POST /api/coaching/payments/generate — create this month's missing invoices for my workspace (the cron does it for everyone daily).
+// POST /api/coaching/payments/generate  { period? } — create the missing invoices of a month (default: this one) for my workspace.
+// Also says why some students got none (fee 0), so an empty result is never a mystery.
 router.post("/coaching/payments/generate", requireAuth, async (req, res): Promise<void> => {
   const m = await requireCoachingPermission(req, res, "payments.verify", { write: true });
   if (!m) return;
-  const period = periodOf(todayInDhaka());
+  const current = periodOf(todayInDhaka());
+  const asked = (req.body as { period?: unknown } | undefined)?.period;
+  const period = asked === undefined || asked === "" ? current : String(asked);
+  if (!isPeriod(period) || period > current) { res.status(400).json({ error: "Pick this month or an earlier one (YYYY-MM)" }); return; }
   const { created } = await generateInvoices({ period, workspaceId: m.workspaceId });
-  res.json({ period, created });
+  res.json({ period, created, ...(await invoiceGaps(m.workspaceId, period)) });
 });
+
+// POST /api/coaching/invoices  { studentId, batchId, period, amount, dueAt? } — one invoice by hand (fee 0 batches, extras, back-dating).
+router.post("/coaching/invoices", requireAuth, (req, res) => mutate(req, res, async (m) => {
+  const b = (req.body ?? {}) as { studentId?: unknown; batchId?: unknown; period?: unknown; amount?: unknown; dueAt?: unknown };
+  const studentId = Number(b.studentId), batchId = Number(b.batchId), amount = Number(b.amount);
+  const period = String(b.period ?? periodOf(todayInDhaka()));
+  if (!Number.isInteger(studentId) || studentId <= 0 || !Number.isInteger(batchId) || batchId <= 0) throw new HttpError(400, { error: "Pick a student and a batch" });
+  if (!isPeriod(period)) throw new HttpError(400, { error: "Invalid month (use YYYY-MM)" });
+  if (!Number.isInteger(amount) || amount <= 0 || amount > 10_000_000) throw new HttpError(400, { error: "Amount must be a whole number of taka above 0" });
+  const ok = await db.execute(sql`SELECT e.id FROM coaching_enrollments e
+    WHERE e.workspace_id = ${m.workspaceId} AND e.student_id = ${studentId} AND e.batch_id = ${batchId} AND e.status = 'active' LIMIT 1`);
+  const enrollmentId = ((ok as any).rows ?? [])[0]?.id;
+  if (!enrollmentId) throw new HttpError(404, { error: "That student is not actively enrolled in that batch" });
+  const day = await dueDayOf(m.workspaceId);
+  const dueAt = typeof b.dueAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.dueAt) ? b.dueAt : `${period}-${String(day).padStart(2, "0")}`;
+  const r: any = await db.execute(sql`INSERT INTO coaching_invoices (workspace_id, batch_id, student_id, enrollment_id, period, amount, due_at)
+    VALUES (${m.workspaceId}, ${batchId}, ${studentId}, ${enrollmentId}, ${period}, ${amount}, ${dueAt}::date)
+    ON CONFLICT (batch_id, student_id, period) DO NOTHING RETURNING id`);
+  const id = (r?.rows ?? [])[0]?.id;
+  if (!id) throw new HttpError(409, { error: "That student already has an invoice for this month in this batch" });
+  return { id };
+}));
 
 // PUT /api/coaching/payments/settings  { invoiceDueDay } — applies to invoices created from now on.
 router.put("/coaching/payments/settings", requireAuth, async (req, res): Promise<void> => {

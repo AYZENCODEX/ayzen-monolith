@@ -7,7 +7,6 @@ export const NAV = Object.freeze([
     { key: "batch-dashboard", label: "Batch Dashboard", path: "/coaching/batches", permission: "batches.view" },
     { key: "batch-create", label: "Create Batch", path: "/coaching/batches/new", permission: "batches.manage" },
     { key: "batch-progress", label: "Batch Progress", path: "/coaching/batches/progress", permission: "batches.view" },
-    { key: "batch-payment", label: "Batch Payment", path: "/coaching/batches/payment", permission: "payments.view" },
   ]},
   { key: "students", label: "Students", permission: "students.view", children: [
     { key: "student-enroll", label: "Enroll Student", path: "/coaching/students/new", permission: "students.enroll" },
@@ -20,10 +19,12 @@ export const NAV = Object.freeze([
     { key: "presence-report", label: "Absent / Late + Performance", path: "/coaching/presence/report", permission: "presence.view" },
   ]},
   { key: "payments", label: "Payments", permission: "payments.view", children: [
-    { key: "payment-batch", label: "Payment Batch", path: "/coaching/payments", permission: "payments.view" },
+    { key: "payment-batch", label: "Overview", path: "/coaching/payments", permission: "payments.view" },
     { key: "payment-due", label: "Due List", path: "/coaching/payments/due", permission: "payments.view" },
     { key: "payment-verify", label: "Verify Requests", path: "/coaching/payments/verify", permission: "payments.verify" },
     { key: "payment-invoices", label: "Invoices", path: "/coaching/payments/invoices", permission: "payments.view" },
+    { key: "payment-history", label: "History", path: "/coaching/payments/history", permission: "payments.view" },
+    { key: "payment-revenue", label: "Revenue", path: "/coaching/payments/revenue", permission: "payments.view" },
   ]},
   { key: "guardian", label: "Guardian", path: "/coaching/guardians", permission: "guardian.view" },
   { key: "notes", label: "Notes", path: "/coaching/notes", permission: "notes.manage" },

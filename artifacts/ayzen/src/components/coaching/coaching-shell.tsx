@@ -76,31 +76,34 @@ function SetupWorkspace() {
 
 interface FlatItem { key: string; label: string; path: string; permission: string }
 
-const GROUP_OF: Record<string, string> = {
-  "/coaching/console": "Workspace",
-  "/coaching/presence": "Workspace",
-  "/coaching/calendar": "Workspace",
-  "/coaching/batches": "Academics",
-  "/coaching/batches/progress": "Academics",
-  "/coaching/presence/report": "Academics",
-  "/coaching/students/tests": "Academics",
-  "/coaching/students": "People",
-  "/coaching/students/progress": "People",
-  "/coaching/guardians": "People",
-  "/coaching/notes": "People",
-  "/coaching/payments": "Finance",
-  "/coaching/payments/due": "Finance",
-  "/coaching/payments/verify": "Finance",
-  "/coaching/payments/invoices": "Finance",
-  "/coaching/batches/payment": "Finance",
-  "/coaching/subscription": "Finance",
-  "/coaching/messages": "Growth",
-  "/coaching/settings": "Growth",
-  "/coaching/requests": "Academics",
-  "/coaching/plans": "Finance",
-  "/coaching/payments/record": "Finance",
-  "/coaching/admin": "Workspace",
-  "/coaching/teachers": "People",
+/** Sidebar tree: group > section > page. Anything unlisted lands in Growth > More. */
+const TREE: Record<string, [string, string]> = {
+  "/coaching/console": ["Workspace", "Overview"],
+  "/coaching/calendar": ["Workspace", "Overview"],
+  "/coaching/admin": ["Workspace", "Overview"],
+  "/coaching/batches": ["Academics", "Batches"],
+  "/coaching/batches/progress": ["Academics", "Batches"],
+  "/coaching/requests": ["Academics", "Batches"],
+  "/coaching/presence": ["Academics", "Attendance"],
+  "/coaching/presence/report": ["Academics", "Attendance"],
+  "/coaching/students/tests": ["Academics", "Tests"],
+  "/coaching/students": ["People", "Students"],
+  "/coaching/students/progress": ["People", "Students"],
+  "/coaching/guardians": ["People", "Contacts"],
+  "/coaching/teachers": ["People", "Contacts"],
+  "/coaching/notes": ["People", "Contacts"],
+  "/coaching/payments": ["Finance", "Payments"],
+  "/coaching/payments/record": ["Finance", "Payments"],
+  "/coaching/payments/invoices": ["Finance", "Payments"],
+  "/coaching/payments/due": ["Finance", "Payments"],
+  "/coaching/payments/verify": ["Finance", "Payments"],
+  "/coaching/payments/history": ["Finance", "Payments"],
+  "/coaching/payments/revenue": ["Finance", "Payments"],
+  "/coaching/plans": ["Finance", "Plan"],
+  "/coaching/subscription": ["Finance", "Plan"],
+  "/coaching/messages": ["Growth", "Messages"],
+  "/coaching/settings": ["Growth", "Settings"],
+  "/coaching/privacy": ["Growth", "Settings"],
 };
 
 const ICON_OF: Record<string, ReactNode> = {
@@ -128,24 +131,29 @@ const ICON_OF: Record<string, ReactNode> = {
   "/coaching/payments/record": <CreditCard />,
   "/coaching/admin": <ShieldCheck />,
   "/coaching/teachers": <GraduationCap />,
+  "/coaching/payments/history": <FileText />,
+  "/coaching/payments/revenue": <TrendingUp />,
 };
 
 /** Human labels tuned for the console (server labels are long-form menu names). */
 const LABEL_OF: Record<string, string> = {
   "/coaching/presence": "Today",
   "/coaching/presence/report": "Absent & late",
-  "/coaching/payments": "Payment batch",
-  "/coaching/payments/due": "Due list",
-  "/coaching/payments/verify": "Verify requests",
+  "/coaching/payments": "Overview",
+  "/coaching/payments/due": "Alerts",
+  "/coaching/payments/verify": "Requests",
   "/coaching/students/tests": "Tests & marks",
   "/coaching/students/progress": "Progress",
   "/coaching/subscription": "Subscription",
   "/coaching/messages": "Message log",
-  "/coaching/requests": "Requests",
+  "/coaching/requests": "Absence & backup",
   "/coaching/plans": "Plans",
   "/coaching/admin": "Admin",
   "/coaching/teachers": "Teachers",
-  "/coaching/payments/record": "Take payment",
+  "/coaching/payments/record": "Receive",
+  "/coaching/payments/history": "History",
+  "/coaching/payments/revenue": "Revenue",
+  "/coaching/students": "Student list",
 };
 
 /** Pages that exist in the client but not in the server nav list (added this cycle). */
@@ -176,7 +184,10 @@ function flatten(nav: NavItem[]): FlatItem[] {
   return out;
 }
 
-function useGroupedNav(nav: NavItem[]) {
+type NavSection = { section: string; items: FlatItem[] };
+type NavGroup = { group: string; items: FlatItem[]; sections: NavSection[] };
+
+function useGroupedNav(nav: NavItem[]): NavGroup[] {
   return useMemo(() => {
     const flat = flatten(nav);
     const seen = new Set(flat.map((i) => i.path));
@@ -185,15 +196,20 @@ function useGroupedNav(nav: NavItem[]) {
       // Only surface the calendar to roles that can already see batches.
       if (flat.some((i) => i.path === "/coaching/batches")) flat.push(extra);
     }
-    const groups = new Map<string, FlatItem[]>();
+    const groups = new Map<string, Map<string, FlatItem[]>>();
     for (const item of flat) {
       if (HIDDEN.has(item.path)) continue;
-      const group = GROUP_OF[item.path] ?? "Growth";
-      const list = groups.get(group) ?? [];
+      const [group, section] = TREE[item.path] ?? ["Growth", "More"];
+      const sections = groups.get(group) ?? new Map<string, FlatItem[]>();
+      const list = sections.get(section) ?? [];
       list.push({ ...item, label: LABEL_OF[item.path] ?? item.label });
-      groups.set(group, list);
+      sections.set(section, list);
+      groups.set(group, sections);
     }
-    return GROUP_ORDER.filter((g) => groups.has(g)).map((g) => ({ group: g, items: groups.get(g)! }));
+    return GROUP_ORDER.filter((g) => groups.has(g)).map((g) => {
+      const sections = [...groups.get(g)!.entries()].map(([section, items]) => ({ section, items }));
+      return { group: g, sections, items: sections.flatMap((x) => x.items) };
+    });
   }, [nav]);
 }
 
@@ -208,15 +224,14 @@ function isActive(location: string, path: string): boolean {
   if (location === path) return true;
   // "/coaching/students" should stay lit on a student detail page, but not steal "/coaching/students/tests".
   if (path === "/coaching/students") return location.startsWith("/coaching/students/view") || location.startsWith("/coaching/students/new");
-  if (path === "/coaching/batches") return location.startsWith("/coaching/batches/") && !HIDDEN.has("/coaching/batches") && !location.startsWith("/coaching/batches/payment") && !location.startsWith("/coaching/batches/progress") && !location.startsWith("/coaching/batches/new");
+  if (path === "/coaching/batches") return location.startsWith("/coaching/batches/") && !HIDDEN.has("/coaching/batches") && !location.startsWith("/coaching/batches/progress") && !location.startsWith("/coaching/batches/new");
   return false;
 }
 
-function NavList({ groups, badges, onNavigate }: { groups: { group: string; items: FlatItem[] }[]; badges: Record<string, { count: number; tone?: "warn" | "danger" }>; onNavigate?: () => void }) {
+function NavList({ groups, badges, onNavigate }: { groups: NavGroup[]; badges: Record<string, { count: number; tone?: "warn" | "danger" }>; onNavigate?: () => void }) {
   const [location] = useLocation();
-  // Hierarchical sidebar: each group is a parent that opens and closes.
-  // The group holding the current page is always open; the rest remember
-  // what the teacher left them as.
+  // Three levels: group > section > page. Each of the first two opens and closes;
+  // whatever holds the current page is always open, the rest remember their state.
   const [closed, setClosed] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem("okas.nav.closed");
@@ -226,9 +241,9 @@ function NavList({ groups, badges, onNavigate }: { groups: { group: string; item
       return [];
     }
   });
-  function toggle(group: string) {
+  function toggle(key: string) {
     setClosed((prev) => {
-      const next = prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group];
+      const next = prev.includes(key) ? prev.filter((g) => g !== key) : [...prev, key];
       try {
         localStorage.setItem("okas.nav.closed", JSON.stringify(next));
       } catch {
@@ -237,33 +252,45 @@ function NavList({ groups, badges, onNavigate }: { groups: { group: string; item
       return next;
     });
   }
+  const count = (items: FlatItem[]) => items.reduce((n, i) => n + (badges[i.path]?.count ?? 0), 0);
+  const tone = (items: FlatItem[]) => items.map((i) => badges[i.path]).find((b) => b && b.count > 0)?.tone;
   return (
     <nav className="okas-nav">
-      {groups.map(({ group, items }) => {
-        const hasActive = items.some((i) => isActive(location, i.path));
-        const open = hasActive || !closed.includes(group);
-        const alert = items.reduce((n, i) => n + (badges[i.path]?.count ?? 0), 0);
-        const alertTone = items.map((i) => badges[i.path]).find((b) => b && b.count > 0)?.tone;
+      {groups.map(({ group, items, sections }) => {
+        const open = items.some((i) => isActive(location, i.path)) || !closed.includes(group);
+        const alert = count(items);
         return (
           <div className="okas-nav-group" key={group} data-open={open}>
-            <button
-              type="button"
-              className="okas-nav-label"
-              aria-expanded={open}
-              onClick={() => toggle(group)}
-            >
+            <button type="button" className="okas-nav-label" aria-expanded={open} onClick={() => toggle(group)}>
               <span>{group}</span>
-              {!open && alert > 0 && <span className="okas-badge" data-tone={alertTone}>{alert > 99 ? "99+" : alert}</span>}
+              {!open && alert > 0 && <span className="okas-badge" data-tone={tone(items)}>{alert > 99 ? "99+" : alert}</span>}
               <ChevronDown className="okas-nav-chev" size={13} data-open={open} />
             </button>
-            {open && items.map((item) => {
-              const badge = badges[item.path];
+            {open && sections.map(({ section, items: pages }) => {
+              const sKey = `${group}/${section}`;
+              const single = sections.length === 1 && pages.length === 1;
+              const sOpen = single || pages.some((i) => isActive(location, i.path)) || !closed.includes(sKey);
+              const sAlert = count(pages);
               return (
-                <Link key={item.key} href={item.path} onClick={onNavigate} className="okas-nav-item" data-active={isActive(location, item.path)}>
-                  {ICON_OF[item.path] ?? <LayoutDashboard />}
-                  <span>{item.label}</span>
-                  {badge && badge.count > 0 && <span className="okas-badge" data-tone={badge.tone}>{badge.count > 99 ? "99+" : badge.count}</span>}
-                </Link>
+                <div className="okas-nav-section" key={sKey}>
+                  {!single && (
+                    <button type="button" className="okas-nav-sub" aria-expanded={sOpen} onClick={() => toggle(sKey)}>
+                      <ChevronDown className="okas-nav-chev" size={11} data-open={sOpen} />
+                      <span>{section}</span>
+                      {!sOpen && sAlert > 0 && <span className="okas-badge" data-tone={tone(pages)}>{sAlert > 99 ? "99+" : sAlert}</span>}
+                    </button>
+                  )}
+                  {sOpen && pages.map((item) => {
+                    const badge = badges[item.path];
+                    return (
+                      <Link key={item.key} href={item.path} onClick={onNavigate} className="okas-nav-item" data-depth={single ? "1" : "2"} data-active={isActive(location, item.path)}>
+                        {ICON_OF[item.path] ?? <LayoutDashboard />}
+                        <span>{item.label}</span>
+                        {badge && badge.count > 0 && <span className="okas-badge" data-tone={badge.tone}>{badge.count > 99 ? "99+" : badge.count}</span>}
+                      </Link>
+                    );
+                  })}
+                </div>
               );
             })}
           </div>

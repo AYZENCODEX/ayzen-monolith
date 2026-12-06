@@ -73,18 +73,23 @@ function Body({ d }: { d: PaymentsOverview }) {
       )}
       <SummaryStrip s={d.totals} />
 
-      {d.canGenerate && (
+      {(d.canGenerate || d.period < d.currentPeriod) && (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-          <button className="okas-btn" disabled={generate.isPending} onClick={() => generate.mutate()}>
-            {generate.isPending ? "Creating..." : "Create this month's invoices now"}
+          <button className="okas-btn" disabled={generate.isPending} onClick={() => generate.mutate(d.period)}>
+            {generate.isPending ? "Creating..." : `Create ${monthLabel(d.period)} invoices`}
           </button>
           <p className="okas-hint" style={{ margin: 0 }}>Also created automatically every night, so this is only for a student you just enrolled.</p>
         </div>
       )}
       {generate.isSuccess && (
-        <p role="status" className="okas-hint" style={{ color: "#7ee0a8" }}>
-          {generate.data.created > 0 ? `Created ${generate.data.created} new ${generate.data.created === 1 ? "invoice" : "invoices"}.` : "Everything is already up to date."}
-        </p>
+        <div role="status" className="okas-note" data-tone={generate.data.created > 0 ? "good" : "warn"}>
+          {generate.data.created > 0
+            ? `Created ${generate.data.created} new ${generate.data.created === 1 ? "invoice" : "invoices"}.`
+            : generate.data.billable > 0 && generate.data.invoiced >= generate.data.billable
+              ? "Every billable student already has an invoice for this month."
+              : "No new invoices were created."}
+          {generate.data.noFee > 0 && ` ${generate.data.noFee} active ${generate.data.noFee === 1 ? "student has" : "students have"} no fee (batch fee is 0), so they are not billed. Set a monthly fee on the batch, or use New invoice on the Invoices tab.`}
+        </div>
       )}
       {generate.isError && <p role="alert" className="okas-err">{(generate.error as CoachingApiError).message}</p>}
 

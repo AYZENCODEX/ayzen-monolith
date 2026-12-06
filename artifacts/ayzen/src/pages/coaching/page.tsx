@@ -37,6 +37,9 @@ import Requests from "./requests";
 import PlanTiers from "./plan-tiers";
 import AdminPortal from "./admin-portal";
 import Teachers from "./teachers";
+import PaymentsHistory from "./payments-history";
+import PaymentsRevenue from "./payments-revenue";
+import { PaymentsFrame } from "@/components/coaching/payments-frame";
 
 function flatten(items: readonly NavItem[]): NavItem[] {
   return items.flatMap((i) => (i.children ? flatten(i.children) : [i]));
@@ -63,6 +66,7 @@ export default function CoachingPage() {
     const first = flatten(NAV).find((i) => i.path && can(meNow.role, i.permission));
     return <Redirect to={first?.path ?? "/coaching/console"} />;
   }
+  if (location === "/coaching/batches/payment") return <Redirect to="/coaching/payments" />;
   const batchEdit = /^\/coaching\/batches\/edit\/(\d+)$/.exec(location);
   const studentView = /^\/coaching\/students\/view\/(\d+)$/.exec(location);
   const studentEdit = /^\/coaching\/students\/edit\/(\d+)$/.exec(location);
@@ -79,11 +83,13 @@ export default function CoachingPage() {
   else if (location === "/coaching/batches/progress") body = <RequirePermission permission="batches.view"><BatchProgress /></RequirePermission>;
   else if (location === "/coaching/presence") body = <RequirePermission permission="presence.mark"><PresenceToday /></RequirePermission>;
   else if (location === "/coaching/presence/report") body = <RequirePermission permission="presence.view"><PresenceReport /></RequirePermission>;
-  else if (location === "/coaching/payments" || location === "/coaching/batches/payment") body = <RequirePermission permission="payments.view"><PaymentsBatch /></RequirePermission>;
-  else if (location === "/coaching/payments/record") body = <RequirePermission permission="payments.view"><PaymentsRecord /></RequirePermission>;
-  else if (location === "/coaching/payments/due") body = <RequirePermission permission="payments.view"><DueList /></RequirePermission>;
-  else if (location === "/coaching/payments/verify") body = <RequirePermission permission="payments.verify"><VerifyRequests /></RequirePermission>;
-  else if (location === "/coaching/payments/invoices") body = <RequirePermission permission="payments.view"><Invoices /></RequirePermission>;
+  else if (location === "/coaching/payments") body = <PaymentsFrame><RequirePermission permission="payments.view"><PaymentsBatch /></RequirePermission></PaymentsFrame>;
+  else if (location === "/coaching/payments/history") body = <PaymentsFrame><RequirePermission permission="payments.view"><PaymentsHistory /></RequirePermission></PaymentsFrame>;
+  else if (location === "/coaching/payments/revenue") body = <PaymentsFrame><RequirePermission permission="payments.view"><PaymentsRevenue /></RequirePermission></PaymentsFrame>;
+  else if (location === "/coaching/payments/record") body = <PaymentsFrame><RequirePermission permission="payments.view"><PaymentsRecord /></RequirePermission></PaymentsFrame>;
+  else if (location === "/coaching/payments/due") body = <PaymentsFrame><RequirePermission permission="payments.view"><DueList /></RequirePermission></PaymentsFrame>;
+  else if (location === "/coaching/payments/verify") body = <PaymentsFrame><RequirePermission permission="payments.verify"><VerifyRequests /></RequirePermission></PaymentsFrame>;
+  else if (location === "/coaching/payments/invoices") body = <PaymentsFrame><RequirePermission permission="payments.view"><Invoices /></RequirePermission></PaymentsFrame>;
   else if (location === "/coaching/students/tests") body = <RequirePermission permission="tests.enter"><TestEntry /></RequirePermission>;
   else if (location === "/coaching/students/progress") body = <RequirePermission permission="students.view"><ProgressReport /></RequirePermission>;
   else if (location === "/coaching/console") body = <RequirePermission permission="console.view"><ConsoleDashboard /></RequirePermission>;

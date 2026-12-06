@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  ABSENCE_STEPS, BACKUP_STEPS, BATCH_STEPS, PAYMENT_STEPS, TEST_STEPS,
+  ABSENCE_STEPS, INVOICE_STEPS, BACKUP_STEPS, BATCH_STEPS, PAYMENT_STEPS, TEST_STEPS,
   firstStepWithError, stepHasError, stepIndexForError, stepProgressPct, stepStatus, studentSteps,
 } from "./okas-steps.mjs";
 
@@ -66,4 +66,10 @@ test("request forms are tabbed and map errors to their tab", () => {
   assert.equal(BACKUP_STEPS.length, 2);
   assert.equal(firstStepWithError(ABSENCE_STEPS, { toDate: "Required" }), 1);
   assert.equal(firstStepWithError(BACKUP_STEPS, { studentId: "Required" }), 0);
+});
+
+test("invoice form maps errors to its tab", () => {
+  assert.equal(INVOICE_STEPS.length, 2);
+  assert.equal(firstStepWithError(INVOICE_STEPS, { batchId: "Pick" }), 0);
+  assert.equal(firstStepWithError(INVOICE_STEPS, { amount: "Pick" }), 1);
 });

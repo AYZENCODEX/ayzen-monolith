@@ -93,6 +93,11 @@ export const TEACHER_STEPS = Object.freeze([
   Object.freeze({ key: "pay", label: "Pay & status", hint: "Salary, join date, status", fields: Object.freeze(["monthlyPay", "joinedOn", "status", "note"]) }),
 ]);
 
+export const INVOICE_STEPS = Object.freeze([
+  Object.freeze({ key: "who", label: "Student", hint: "Batch and student", fields: Object.freeze(["batchId", "studentId"]) }),
+  Object.freeze({ key: "bill", label: "Amount & due", hint: "Month, taka, due date", fields: Object.freeze(["period", "amount", "dueAt"]) }),
+]);
+
 export const PAYMENT_STEPS = Object.freeze([
   Object.freeze({
     key: "batch",
