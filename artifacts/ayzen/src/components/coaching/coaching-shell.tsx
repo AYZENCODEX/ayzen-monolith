@@ -100,6 +100,7 @@ const GROUP_OF: Record<string, string> = {
   "/coaching/plans": "Finance",
   "/coaching/payments/record": "Finance",
   "/coaching/admin": "Workspace",
+  "/coaching/teachers": "People",
 };
 
 const ICON_OF: Record<string, ReactNode> = {
@@ -126,6 +127,7 @@ const ICON_OF: Record<string, ReactNode> = {
   "/coaching/plans": <BookOpen />,
   "/coaching/payments/record": <CreditCard />,
   "/coaching/admin": <ShieldCheck />,
+  "/coaching/teachers": <GraduationCap />,
 };
 
 /** Human labels tuned for the console (server labels are long-form menu names). */
@@ -142,6 +144,7 @@ const LABEL_OF: Record<string, string> = {
   "/coaching/requests": "Requests",
   "/coaching/plans": "Plans",
   "/coaching/admin": "Admin",
+  "/coaching/teachers": "Teachers",
   "/coaching/payments/record": "Take payment",
 };
 
@@ -151,6 +154,7 @@ const CLIENT_EXTRAS: FlatItem[] = [
   { key: "requests", label: "Requests", path: "/coaching/requests", permission: "requests.view" },
   { key: "plans", label: "Plans", path: "/coaching/plans", permission: "console.view" },
   { key: "admin", label: "Admin", path: "/coaching/admin", permission: "admin.view" },
+  { key: "teachers", label: "Teachers", path: "/coaching/teachers", permission: "admin.view" },
   { key: "payments-record", label: "Take payment", path: "/coaching/payments/record", permission: "payments.view" },
 ];
 

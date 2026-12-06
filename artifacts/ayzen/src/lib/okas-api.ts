@@ -366,3 +366,66 @@ export function useUpdateSupportTicket() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: okasKeys.support }),
   });
 }
+
+// --- teachers & subscription orders ----------------------------------------
+export type TeacherRow = {
+  id: number; fullName: string; phone: string | null; email: string | null; subjects: string | null;
+  monthlyPay: number; joinedOn: string | null; status: "active" | "inactive"; note: string | null;
+  batches: { id: number; name: string }[];
+};
+export type TeacherInput = Partial<Omit<TeacherRow, "id" | "batches" | "monthlyPay">> & { fullName: string; monthlyPay: number | string };
+export type OrderRow = {
+  id: number; planKey: string; amount: number; status: "pending" | "paid" | "cancelled";
+  orderedOn: string; paidOn: string | null; note: string | null; teacherId: number | null; teacherName: string | null;
+};
+
+const teacherKey = ["coaching", "okas", "teachers"] as const;
+const orderKey = ["coaching", "okas", "orders"] as const;
+
+export function useTeachers() {
+  return useQuery({ queryKey: teacherKey, queryFn: () => coachingFetch<{ teachers: TeacherRow[]; payroll: number }>("/teachers") });
+}
+export function useSaveTeacher() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id?: number; body: TeacherInput }) =>
+      v.id
+        ? coachingFetch<{ ok: boolean }>(`/teachers/${v.id}`, { method: "PUT", body: JSON.stringify(v.body) })
+        : coachingFetch<{ id: number }>("/teachers", { method: "POST", body: JSON.stringify(v.body) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: teacherKey }); },
+  });
+}
+export function useDeleteTeacher() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => coachingFetch<{ ok: boolean }>(`/teachers/${id}`, { method: "DELETE" }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: teacherKey }); },
+  });
+}
+export function useAssignTeacherBatches() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; batchIds: number[] }) =>
+      coachingFetch<{ ok: boolean }>(`/teachers/${v.id}/batches`, { method: "PUT", body: JSON.stringify({ batchIds: v.batchIds }) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: teacherKey }); },
+  });
+}
+export function useOrders() {
+  return useQuery({ queryKey: orderKey, queryFn: () => coachingFetch<{ orders: OrderRow[] }>("/admin/orders") });
+}
+export function useAddOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { planKey: string; amount: number; teacherId?: number | null; note?: string }) =>
+      coachingFetch<{ id: number }>("/admin/orders", { method: "POST", body: JSON.stringify(v) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: orderKey }); },
+  });
+}
+export function useSetOrderStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; status: OrderRow["status"] }) =>
+      coachingFetch<{ ok: boolean }>(`/admin/orders/${v.id}`, { method: "PATCH", body: JSON.stringify({ status: v.status }) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: orderKey }); },
+  });
+}

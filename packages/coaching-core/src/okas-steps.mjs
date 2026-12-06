@@ -77,6 +77,22 @@ export const TEST_STEPS = Object.freeze([
   }),
 ]);
 
+export const ABSENCE_STEPS = Object.freeze([
+  Object.freeze({ key: "who", label: "Student", hint: "Who will be away", fields: Object.freeze(["studentId"]) }),
+  Object.freeze({ key: "when", label: "Dates", hint: "From and to", fields: Object.freeze(["fromDate", "toDate"]) }),
+  Object.freeze({ key: "why", label: "Reason", hint: "Optional note", fields: Object.freeze(["reason"]) }),
+]);
+
+export const BACKUP_STEPS = Object.freeze([
+  Object.freeze({ key: "who", label: "Student", hint: "Who missed the class", fields: Object.freeze(["studentId"]) }),
+  Object.freeze({ key: "when", label: "Date & reason", hint: "Preferred date, note", fields: Object.freeze(["requestedFor", "reason"]) }),
+]);
+
+export const TEACHER_STEPS = Object.freeze([
+  Object.freeze({ key: "profile", label: "Profile", hint: "Name and contact", fields: Object.freeze(["fullName", "phone", "email", "subjects"]) }),
+  Object.freeze({ key: "pay", label: "Pay & status", hint: "Salary, join date, status", fields: Object.freeze(["monthlyPay", "joinedOn", "status", "note"]) }),
+]);
+
 export const PAYMENT_STEPS = Object.freeze([
   Object.freeze({
     key: "batch",

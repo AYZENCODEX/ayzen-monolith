@@ -833,6 +833,8 @@
 .okas-form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 650; letter-spacing: .03em; color: var(--ok-muted); }
 .okas-form-grid .okas-span { grid-column: 1 / -1; }
 .okas-table-head[data-cols="req"], .okas-table-row[data-cols="req"] { grid-template-columns: 1.3fr 1fr 1.3fr .7fr auto; }
+.okas-table-head[data-cols="teacher"], .okas-table-row[data-cols="teacher"] { grid-template-columns: 1.4fr 1fr 1.2fr .7fr auto; }
+.okas-table-head[data-cols="order"], .okas-table-row[data-cols="order"] { grid-template-columns: 1.2fr 1fr .7fr .7fr auto; }
 .okas-table-head[data-cols="pay"], .okas-table-row[data-cols="pay"] { grid-template-columns: .9fr .5fr .8fr .8fr; }
 .okas-table-head[data-cols="ticket"], .okas-table-row[data-cols="ticket"] { grid-template-columns: 2fr .6fr .5fr .6fr auto; }
 .okas-table-row em { font-style: normal; }
@@ -845,53 +847,24 @@
 .okas-tier-price { font-size: 22px; font-weight: 780; letter-spacing: -.03em; margin-top: 8px; }
 .okas-tier-limit { font-size: 11.5px; color: var(--ok-muted); }
 
-/* --- multi-step form rail ------------------------------------------------ */
-.okas-steps { position: relative; margin: 0 0 22px; }
-.okas-steps-track {
-  height: 3px; border-radius: 999px; background: var(--okas-line, #e6e3dc); overflow: hidden;
+/* --- tabbed form strip (same look as the Sylo entity create form) ------- */
+.okas-steps {
+  display: flex; gap: 4px; margin: 0 0 18px; padding: 4px; overflow-x: auto; scrollbar-width: none;
+  background: var(--okas-surface-2, #f3f1ec); border-radius: 12px;
 }
-.okas-steps-track > span {
-  display: block; height: 100%; border-radius: 999px;
-  background: linear-gradient(90deg, var(--okas-accent, #1b6b4a), var(--okas-accent-soft, #3f9a72));
-  transition: width .28s cubic-bezier(.4,0,.2,1);
-}
-.okas-steps-list {
-  list-style: none; margin: 12px 0 0; padding: 0;
-  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px;
-}
+.okas-steps::-webkit-scrollbar { display: none; }
 .okas-step {
-  width: 100%; display: flex; align-items: flex-start; gap: 8px; text-align: left;
-  background: none; border: 0; padding: 6px 4px; border-radius: 10px; cursor: pointer;
-  color: var(--okas-ink-3, #8b8880); transition: background .15s, color .15s;
+  flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 14px; border: 0; border-radius: 9px; background: none; cursor: pointer; white-space: nowrap;
+  font-size: 12.5px; font-weight: 600; color: var(--okas-ink-3, #8b8880);
+  transition: background .15s, color .15s;
 }
-.okas-step:hover:not(:disabled) { background: var(--okas-surface-2, #f5f3ee); }
-.okas-step:disabled { cursor: default; opacity: .62; }
-.okas-step[data-state="current"], .okas-step[data-state="error"] { opacity: 1; }
-.okas-step[data-state="current"] { color: var(--okas-ink, #1c1b18); }
+.okas-step:hover:not(:disabled) { color: var(--okas-ink, #1c1b18); }
+.okas-step:disabled { cursor: default; opacity: .6; }
+.okas-step[aria-selected="true"] { background: var(--okas-card, #fff); color: var(--okas-ink, #1c1b18); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.okas-step[data-state="done"] svg { color: var(--okas-accent, #1b6b4a); }
 .okas-step[data-state="error"] { color: var(--okas-danger, #b4362a); }
-.okas-step-dot {
-  flex: 0 0 auto; width: 20px; height: 20px; border-radius: 999px;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 10.5px; font-weight: 700; line-height: 1;
-  background: var(--okas-surface-2, #f0eee8); color: var(--okas-ink-3, #8b8880);
-  border: 1px solid var(--okas-line, #e2dfd7);
-}
-.okas-step[data-state="current"] .okas-step-dot {
-  background: var(--okas-ink, #1c1b18); color: #fff; border-color: transparent;
-}
-.okas-step[data-state="done"] .okas-step-dot {
-  background: var(--okas-accent, #1b6b4a); color: #fff; border-color: transparent;
-}
-.okas-step[data-state="error"] .okas-step-dot {
-  background: var(--okas-danger, #b4362a); color: #fff; border-color: transparent;
-}
-.okas-step-text { display: flex; flex-direction: column; min-width: 0; }
-.okas-step-label { font-size: 12.5px; font-weight: 650; letter-spacing: -.01em; }
-.okas-step-hint {
-  font-size: 10.5px; color: var(--okas-ink-3, #8b8880); margin-top: 1px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.okas-step[data-state="current"] .okas-step-hint { color: var(--okas-ink-2, #55524b); }
+.okas-step-flag { width: 7px; height: 7px; border-radius: 999px; background: var(--okas-danger, #b4362a); }
 .okas-stepnav {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--okas-line, #e8e5dd);
@@ -900,14 +873,10 @@
 .okas-step-pane { animation: okas-pane-in .22s ease both; }
 @keyframes okas-pane-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) {
-  .okas-steps-list { grid-auto-flow: row; grid-auto-columns: auto; gap: 2px; }
-  .okas-step { padding: 4px 2px; }
-  .okas-step-hint { display: none; }
   .okas-stepnav { position: sticky; bottom: 0; background: var(--okas-bg, #fbfaf7); padding-bottom: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .okas-step-pane { animation: none; }
-  .okas-steps-track > span { transition: none; }
 }
 
 .okas-eyebrow-sub { font-weight: 500; letter-spacing: .02em; opacity: .55; text-transform: none; }

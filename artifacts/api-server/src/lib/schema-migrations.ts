@@ -4118,4 +4118,37 @@ ON CONFLICT (service_key, table_name) DO NOTHING;`,
   `CREATE INDEX IF NOT EXISTS coaching_costs_ws_idx ON coaching_costs (workspace_id, incurred_on)`,
   `INSERT INTO service_table_ownership (service_key, table_name) VALUES ('coaching', 'coaching_costs')
    ON CONFLICT (service_key, table_name) DO NOTHING`,
+  // Okas teachers: their own record (profile, pay, status), separate from workspace members.
+  `CREATE TABLE IF NOT EXISTS coaching_teachers (
+    id            SERIAL PRIMARY KEY,
+    workspace_id  INTEGER NOT NULL,
+    full_name     TEXT NOT NULL,
+    phone         TEXT,
+    email         TEXT,
+    subjects      TEXT,
+    monthly_pay   INTEGER NOT NULL DEFAULT 0 CHECK (monthly_pay >= 0),
+    joined_on     DATE,
+    status        TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+    note          TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_teachers_ws_idx ON coaching_teachers (workspace_id, status)`,
+  `ALTER TABLE coaching_batches ADD COLUMN IF NOT EXISTS teacher_id INTEGER REFERENCES coaching_teachers(id) ON DELETE SET NULL`,
+  `CREATE TABLE IF NOT EXISTS coaching_subscription_orders (
+    id            SERIAL PRIMARY KEY,
+    workspace_id  INTEGER NOT NULL,
+    teacher_id    INTEGER REFERENCES coaching_teachers(id) ON DELETE SET NULL,
+    plan_key      TEXT NOT NULL,
+    amount        INTEGER NOT NULL CHECK (amount >= 0),
+    status        TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','cancelled')),
+    ordered_on    DATE NOT NULL DEFAULT CURRENT_DATE,
+    paid_on       DATE,
+    note          TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_sub_orders_ws_idx ON coaching_subscription_orders (workspace_id, ordered_on)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES ('coaching', 'coaching_teachers')
+   ON CONFLICT (service_key, table_name) DO NOTHING`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES ('coaching', 'coaching_subscription_orders')
+   ON CONFLICT (service_key, table_name) DO NOTHING`,
 ];

@@ -36,6 +36,7 @@ import BatchMerge from "./batch-merge";
 import Requests from "./requests";
 import PlanTiers from "./plan-tiers";
 import AdminPortal from "./admin-portal";
+import Teachers from "./teachers";
 
 function flatten(items: readonly NavItem[]): NavItem[] {
   return items.flatMap((i) => (i.children ? flatten(i.children) : [i]));
@@ -70,7 +71,7 @@ export default function CoachingPage() {
   const batchView = /^\/coaching\/batches\/view\/(\d+)$/.exec(location);
   const student360 = /^\/coaching\/students\/360\/(\d+)$/.exec(location);
   const item = flatten(NAV).find((i) => i.path === location);
-  const title = location === "/coaching/calendar" ? "Class calendar" : location === "/coaching/m/attendance" ? "Register" : sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView || student360 ? "Student" : batchView ? "Batch" : location === "/coaching/batches/merge" ? "Merge" : location === "/coaching/requests" ? "Requests" : location === "/coaching/plans" ? "Plans" : location === "/coaching/admin" ? "Admin" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
+  const title = location === "/coaching/calendar" ? "Class calendar" : location === "/coaching/m/attendance" ? "Register" : sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView || student360 ? "Student" : batchView ? "Batch" : location === "/coaching/batches/merge" ? "Merge" : location === "/coaching/requests" ? "Requests" : location === "/coaching/plans" ? "Plans" : location === "/coaching/admin" ? "Admin" : location === "/coaching/teachers" ? "Teachers" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
 
   let body: ReactNode;
   if (location === "/coaching/batches") body = <RequirePermission permission="batches.view"><BatchDashboard /></RequirePermission>;
@@ -100,6 +101,7 @@ export default function CoachingPage() {
   else if (location === "/coaching/batches/merge") body = <RequirePermission permission="batches.merge"><BatchMerge /></RequirePermission>;
   else if (location === "/coaching/requests") body = <RequirePermission permission="requests.view"><Requests /></RequirePermission>;
   else if (location === "/coaching/plans") body = <RequirePermission permission="console.view"><PlanTiers /></RequirePermission>;
+  else if (location === "/coaching/teachers") body = <RequirePermission permission="admin.view"><Teachers /></RequirePermission>;
   else if (location === "/coaching/admin") body = <RequirePermission permission="admin.view"><AdminPortal /></RequirePermission>;
   else if (syllabus) body = <RequirePermission permission="batches.view"><BatchSyllabus id={Number(syllabus[1])} /></RequirePermission>;
   else if (batchEdit) body = <RequirePermission permission="batches.manage"><BatchEdit id={Number(batchEdit[1])} /></RequirePermission>;
