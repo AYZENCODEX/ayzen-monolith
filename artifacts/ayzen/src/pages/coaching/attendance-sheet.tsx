@@ -20,9 +20,13 @@ const STATUS_BTN: Record<AttendanceStatus, { label: string; tone: "good" | "dang
 };
 const QUICK_MINUTES = [5, 10, 15, 30];
 
-function initialDraft(sheet: Sheet): Draft {
+/** Everyone starts Present; the teacher only flips the few who are absent or late. */
+function initialDraft(sheet: Sheet, editable: boolean): Draft {
   const d: Draft = {};
-  for (const s of sheet.students) if (s.status) d[s.studentId] = { status: s.status, minutes: s.minutesLate ? String(s.minutesLate) : "" };
+  for (const s of sheet.students) {
+    if (s.status) d[s.studentId] = { status: s.status, minutes: s.minutesLate ? String(s.minutesLate) : "" };
+    else if (editable) d[s.studentId] = { status: "present", minutes: "" };
+  }
   return d;
 }
 
@@ -31,10 +35,10 @@ function toRecord(studentId: number, m: Mark) {
 }
 
 function SheetBody({ sheet, canMark }: { sheet: Sheet; canMark: boolean }) {
-  const [draft, setDraft] = useState<Draft>(() => initialDraft(sheet));
+  const locked = !canMark || sheet.session?.status === "cancelled" || sheet.batch.status === "archived";
+  const [draft, setDraft] = useState<Draft>(() => initialDraft(sheet, !locked));
   const [saved, setSaved] = useState<string | null>(null);
   const save = useSaveAttendance(sheet.batch.id);
-  const locked = !canMark || sheet.session?.status === "cancelled" || sheet.batch.status === "archived";
 
   const server = useMemo(() => new Map(sheet.students.map((s) => [s.studentId, s])), [sheet.students]);
   const marked = sheet.students.filter((s) => draft[s.studentId]);
@@ -55,14 +59,6 @@ function SheetBody({ sheet, canMark }: { sheet: Sheet; canMark: boolean }) {
   function setMinutes(id: number, minutes: string) {
     setSaved(null);
     setDraft((d) => ({ ...d, [id]: { status: "late", minutes: minutes.replace(/\D/g, "").slice(0, 3) } }));
-  }
-  function markRestPresent() {
-    setSaved(null);
-    setDraft((d) => {
-      const n = { ...d };
-      for (const s of sheet.students) if (!n[s.studentId]) n[s.studentId] = { status: "present", minutes: "" };
-      return n;
-    });
   }
   function submit() {
     save.mutate({ date: sheet.date, records }, { onSuccess: (r) => setSaved(`Saved ${r.saved} ${r.saved === 1 ? "mark" : "marks"}.`) });
@@ -88,11 +84,9 @@ function SheetBody({ sheet, canMark }: { sheet: Sheet; canMark: boolean }) {
           <Pill tone="good">{summary.present} present</Pill>
           <Pill tone="danger">{summary.absent} absent</Pill>
           <Pill tone="warn">{summary.late} late</Pill>
-          <Pill tone="muted">{summary.unmarked} not marked</Pill>
+          {summary.unmarked > 0 && <Pill tone="muted">{summary.unmarked} not marked</Pill>}
         </div>
-        {!locked && summary.unmarked > 0 && (
-          <button type="button" className="okas-btn" data-size="sm" onClick={markRestPresent}>Mark everyone else present</button>
-        )}
+        {!locked && <span className="okas-hint">Everyone is Present. Tap Absent or Late for the few who are not, then save.</span>}
       </div>
 
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>

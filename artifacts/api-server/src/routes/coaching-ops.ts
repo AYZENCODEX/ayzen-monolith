@@ -796,6 +796,58 @@ router.patch("/coaching/backup-requests/:id", requireAuth, async (req, res): Pro
 
 // ── teacher admin portal ─────────────────────────────────────────────────────
 
+const COST_CATEGORIES = ["rent", "staff", "software", "marketing", "utilities", "materials", "other"] as const;
+
+async function costSummary(workspaceId: number, from: string, to: string) {
+  const r = await db.execute(sql`SELECT category, COALESCE(SUM(amount),0)::int AS amount, COUNT(*)::int AS n
+    FROM coaching_costs WHERE workspace_id = ${workspaceId} AND incurred_on BETWEEN ${from}::date AND ${to}::date GROUP BY category ORDER BY 2 DESC`);
+  const paid = await db.execute(sql`SELECT COALESCE(SUM(amount),0)::int AS amount FROM coaching_invoices
+    WHERE workspace_id = ${workspaceId} AND status = 'paid' AND paid_at::date BETWEEN ${from}::date AND ${to}::date`).catch(() => ({ rows: [{ amount: 0 }] } as any));
+  const byCategory = r.rows as { category: string; amount: number; n: number }[];
+  const totalBdt = byCategory.reduce((n, c) => n + c.amount, 0);
+  const collectedInWindow = Number((paid.rows as any[])[0]?.amount ?? 0);
+  return { totalBdt, byCategory, collectedInWindowBdt: collectedInWindow, netBdt: collectedInWindow - totalBdt, categories: COST_CATEGORIES };
+}
+
+// GET /api/coaching/admin/costs?from=&to=
+router.get("/coaching/admin/costs", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view");
+  if (!m) return;
+  const to = typeof req.query.to === "string" && isIsoDate(req.query.to) ? req.query.to : todayInDhaka();
+  const from = typeof req.query.from === "string" && isIsoDate(req.query.from)
+    ? req.query.from : new Date(new Date(`${to}T00:00:00Z`).getTime() - 29 * 864e5).toISOString().slice(0, 10);
+  const rows = await db.execute(sql`SELECT id, to_char(incurred_on,'YYYY-MM-DD') AS "incurredOn", category, amount, note
+    FROM coaching_costs WHERE workspace_id = ${m.workspaceId} AND incurred_on BETWEEN ${from}::date AND ${to}::date ORDER BY incurred_on DESC, id DESC LIMIT 300`);
+  res.json({ costs: rows.rows, window: { from, to } });
+});
+
+// POST /api/coaching/admin/costs  { incurredOn, category, amount, note }
+router.post("/coaching/admin/costs", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  if (!m) return;
+  const incurredOn = String(req.body?.incurredOn ?? todayInDhaka());
+  const amount = Number(req.body?.amount);
+  const category = String(req.body?.category ?? "other");
+  const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 300) : null;
+  if (!isIsoDate(incurredOn)) { res.status(422).json({ error: "Date must be YYYY-MM-DD" }); return; }
+  if (!Number.isInteger(amount) || amount < 0 || amount > 100_000_000) { res.status(422).json({ error: "Amount must be a whole number of taka" }); return; }
+  if (!(COST_CATEGORIES as readonly string[]).includes(category)) { res.status(422).json({ error: "Unknown category" }); return; }
+  const r = await db.execute(sql`INSERT INTO coaching_costs (workspace_id, incurred_on, category, amount, note, created_by)
+    VALUES (${m.workspaceId}, ${incurredOn}::date, ${category}, ${amount}, ${note}, ${m.userId}) RETURNING id`);
+  res.status(201).json({ id: (r.rows as any[])[0]?.id });
+});
+
+// DELETE /api/coaching/admin/costs/:id
+router.delete("/coaching/admin/costs/:id", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  if (!m) return;
+  const id = parseId(req.params.id);
+  if (!id) { bad(res, "Invalid cost id"); return; }
+  const r = await db.execute(sql`DELETE FROM coaching_costs WHERE id = ${id} AND workspace_id = ${m.workspaceId} RETURNING id`);
+  if (!(r.rows as any[]).length) { res.status(404).json({ error: "Cost not found" }); return; }
+  res.json({ ok: true });
+});
+
 // GET /api/coaching/admin/overview?from=&to=
 // Everything the owner needs on one screen: roster size, revenue in the window,
 // outstanding dues, request backlog, support queue, plan capacity, cost inputs.
@@ -855,7 +907,10 @@ router.get("/coaching/admin/overview", requireAuth, async (req, res): Promise<vo
     requests: { absence: requestCounts, backup: backupCounts },
     support: supportCounts,
     plan: effectiveTier,
-    revenueNote: "Invoice sums only. Costs and net revenue are not derived: no cost table is populated in this phase.",
+    costs: await costSummary(m.workspaceId, from, to),
+    owner: await db.execute(sql`SELECT w.name AS workspace, u.username, u.email FROM coaching_workspaces w LEFT JOIN users u ON u.id = w.owner_user_id WHERE w.id = ${m.workspaceId}`)
+      .then((r) => (r.rows as any[])[0] ?? null).catch(() => null),
+    revenueNote: "Collected = paid invoices (all time). Cost = what you log under Costs for the selected window. Net = collected in the window minus cost in the window.",
   });
 });
 
