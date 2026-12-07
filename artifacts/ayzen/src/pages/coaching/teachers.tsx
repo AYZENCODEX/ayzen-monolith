@@ -8,6 +8,9 @@ import {
   useSetOrderStatus, useTeachers, type TeacherRow,
 } from "@/lib/okas-api";
 
+/** Corpo is priced by agreement, so it can never be ordered from a fixed price list. */
+const ORDERABLE_PLANS = OKAS_PLAN_CATALOG.filter((p) => !p.contactOnly && p.priceBdt != null);
+
 const taka = (n: number) => `৳${Math.round(n).toLocaleString("en-US")}`;
 const BLANK = { fullName: "", phone: "", email: "", subjects: "", monthlyPay: "", joinedOn: "", status: "active", note: "" };
 type Draft = typeof BLANK;
@@ -144,8 +147,8 @@ function OrderList() {
   const teachers = useTeachers();
   const add = useAddOrder();
   const setStatus = useSetOrderStatus();
-  const [planKey, setPlanKey] = useState(OKAS_PLAN_CATALOG[0]?.key ?? "go");
-  const [amount, setAmount] = useState(String(OKAS_PLAN_CATALOG[0]?.priceBdt ?? ""));
+  const [planKey, setPlanKey] = useState(ORDERABLE_PLANS[0]?.key ?? "go");
+  const [amount, setAmount] = useState(String(ORDERABLE_PLANS[0]?.priceBdt ?? ""));
   const [teacherId, setTeacherId] = useState("");
 
   if (q.isLoading) return <Loading rows={3} />;
@@ -158,8 +161,8 @@ function OrderList() {
         <div className="okas-card-body">
           <div className="okas-form-grid" data-cols="3">
             <Field id="o-plan" label="Plan">
-              <Select id="o-plan" value={planKey} onChange={(v) => { setPlanKey(v); const p = OKAS_PLAN_CATALOG.find((x) => x.key === v); if (p) setAmount(String(p.priceBdt)); }}>
-                {OKAS_PLAN_CATALOG.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+              <Select id="o-plan" value={planKey} onChange={(v) => { setPlanKey(v); const p = ORDERABLE_PLANS.find((x) => x.key === v); if (p?.priceBdt != null) setAmount(String(p.priceBdt)); }}>
+                {ORDERABLE_PLANS.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
               </Select>
             </Field>
             <Field id="o-amt" label="Amount (৳)"><Text id="o-amt" inputMode="numeric" value={amount} onChange={setAmount} /></Field>

@@ -13,10 +13,23 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
-  MESSAGE_LIMITS, MESSAGE_TEMPLATES, isLapsed, monthlyMessageCap, renderMessage, retryDelaySeconds,
-  type MessageTemplate,
+  MESSAGE_LIMITS, MESSAGE_TEMPLATES, isLapsed, monthlyMessageCapForPlan, renderMessage, retryDelaySeconds,
+  type MessageTemplate, type OkasAlertKind,
 } from "@ayzen/coaching-core";
 import { sendWhatsapp, whatsappConfigured } from "./coaching-wa";
+import { loadWorkspacePlans, pickPlan } from "./coaching-plans";
+
+/** Which plan alert a template belongs to. `null` = always sent (onboarding), no plan gate. */
+const TEMPLATE_ALERT: Record<string, OkasAlertKind | null> = {
+  [MESSAGE_TEMPLATES.invoiceCreated]: "payment",
+  [MESSAGE_TEMPLATES.paymentDue]: "payment",
+  [MESSAGE_TEMPLATES.paymentReceived]: "payment",
+  [MESSAGE_TEMPLATES.paymentNotReceived]: "payment",
+  [MESSAGE_TEMPLATES.absent]: "absence",
+  [MESSAGE_TEMPLATES.late]: "absence",
+  [MESSAGE_TEMPLATES.testResult]: "test",
+  [MESSAGE_TEMPLATES.welcome]: null,
+};
 
 export type EnqueueInput = {
   workspaceId: number;
@@ -47,11 +60,8 @@ async function primaryGuardian(studentId: number, workspaceId: number): Promise<
   return { id: row.id, phone: row.phone, optIn: row.whatsapp_opt_in !== false };
 }
 
-/**
- * Phase 8 gate: how much of this month's plan allowance is used, and whether the subscription has lapsed.
- * A lapsed subscription pauses outgoing alerts; it never deletes a message or a student.
- */
-export async function messageAllowance(workspaceId: number): Promise<{ lapsed: boolean; cap: number; used: number }> {
+/** This month's usage and lapse state, independent of which plan the workspace is on. */
+export async function messageUsage(workspaceId: number): Promise<{ lapsed: boolean; used: number; students: number; planKey: string | null }> {
   const res = await db.execute(sql`
     SELECT
       (SELECT count(DISTINCT e.student_id)
@@ -62,15 +72,39 @@ export async function messageAllowance(workspaceId: number): Promise<{ lapsed: b
          FROM coaching_subscriptions
         WHERE workspace_id = ${workspaceId}::int AND status = 'active'
         ORDER BY id DESC LIMIT 1) AS period_end,
+      COALESCE(
+        (SELECT plan_key FROM coaching_subscriptions
+          WHERE workspace_id = ${workspaceId}::int AND status = 'active' ORDER BY id DESC LIMIT 1),
+        (SELECT plan_key FROM coaching_workspaces WHERE id = ${workspaceId}::int)) AS plan_key,
       (SELECT count(*)
          FROM coaching_messages
         WHERE workspace_id = ${workspaceId}::int
           AND created_at >= date_trunc('month', (now() AT TIME ZONE 'Asia/Dhaka'))
           AND status IN ('queued', 'sent', 'held'))::int AS used
   `);
-  const row = (res.rows ?? [{}])[0] as { students?: number; period_end?: string | null; used?: number };
-  const students = Number(row.students ?? 0);
-  return { lapsed: isLapsed(row.period_end ?? null), cap: monthlyMessageCap(students), used: Number(row.used ?? 0) };
+  const row = (res.rows ?? [{}])[0] as { students?: number; period_end?: string | null; used?: number; plan_key?: string | null };
+  return {
+    lapsed: isLapsed(row.period_end ?? null),
+    used: Number(row.used ?? 0),
+    students: Number(row.students ?? 0),
+    planKey: row.plan_key ?? null,
+  };
+}
+
+/**
+ * Phase 8 gate: the plan's alert allowance for this month. `cap` is null on unlimited plans
+ * (Go+/XP+/Hexa+, every Premium, Corpo). A lapsed subscription pauses outgoing alerts; it never deletes
+ * a message or a student.
+ */
+export async function messageAllowance(workspaceId: number): Promise<{ lapsed: boolean; cap: number | null; used: number; alerts: OkasAlertKind[] | null }> {
+  const usage = await messageUsage(workspaceId);
+  const plan = pickPlan(await loadWorkspacePlans(workspaceId), usage.planKey);
+  return {
+    lapsed: usage.lapsed,
+    cap: monthlyMessageCapForPlan(plan, usage.students),
+    used: usage.used,
+    alerts: plan ? [...plan.alerts] : null,
+  };
 }
 
 /**
@@ -102,10 +136,15 @@ export async function enqueueMessage(input: EnqueueInput): Promise<EnqueueResult
   } else {
     phone = guardian.phone;
     const allowance = await messageAllowance(workspaceId);
-    if (allowance.lapsed) {
+    const kind = TEMPLATE_ALERT[template] ?? null;
+    if (kind && allowance.alerts && !allowance.alerts.includes(kind)) {
+      // The plan does not include this alert (e.g. absence alerts on Okas Go). Recorded, never silently dropped.
+      status = "skipped";
+      reason = `plan_excludes_${kind}_alert`;
+    } else if (allowance.lapsed) {
       status = "held";
       reason = "subscription_lapsed";
-    } else if (allowance.used >= allowance.cap) {
+    } else if (allowance.cap !== null && allowance.used >= allowance.cap) {
       status = "held";
       reason = "monthly_message_cap";
     }

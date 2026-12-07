@@ -11,9 +11,9 @@ import {
 } from "@workspace/db";
 import {
   attendanceHeatmap, planBatchMerge, planStudentMigration, quickView,
-  OKAS_PLAN_CATALOG, resolveOkasPlan, todayInDhaka, validateAbsenceRequest, validateBackupRequest,
+  OKAS_PLAN_CATALOG, normalizePlanKey, resolveOkasPlan, todayInDhaka, validateAbsenceRequest, validateBackupRequest,
   validatePlanOverride, canTransitionAbsenceRequest, canTransitionBackupRequest,
-  isIsoDate,
+  isIsoDate, can,
 } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
@@ -592,8 +592,11 @@ router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void>
     return;
   }
   const byKey = new Map(overrides.map((o) => [o.planKey, o]));
+  // Teachers/assistants may look at the plans; only the owner is told they can adjust them.
+  const canAdjust = can(m.role, "plans.manage");
   res.json({
-    tiers: tiers.map((t) => {
+    canAdjust,
+    tiers: tiers.filter((t) => t.active === "true").map((t) => {
       const o = byKey.get(t.key);
       const resolved = resolveOkasPlan(t.key, o ?? null) ?? { ...t };
       return {
@@ -602,7 +605,7 @@ router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void>
         // Literal facts the owner wrote, shown next to whatever is effectively in force.
         stated: { priceBdt: t.priceBdt, priceLabel: t.priceLabel, studentLimit: t.studentLimit },
         override: o ? { priceBdt: o.priceBdt, studentLimit: o.studentLimit, updatedAt: o.updatedAt } : null,
-        overrideAllowed: true,
+        overrideAllowed: canAdjust && !resolved.contactOnly,
         note: t.note,
       };
     }),
@@ -616,6 +619,7 @@ router.put("/coaching/plans/tiers/:key", requireAuth, async (req, res): Promise<
   const key = String(req.params.key);
   const [tier] = await db.select().from(PT).where(eq(PT.key, key)).limit(1);
   if (!tier) { res.status(404).json({ error: "Unknown tier" }); return; }
+  if (tier.basis === "contact") { res.status(422).json({ error: "Okas Corpo is priced by agreement and cannot be adjusted here", code: "CONTACT_ONLY" }); return; }
 
   const check = validatePlanOverride({ priceBdt: req.body?.priceBdt ?? null, studentLimit: req.body?.studentLimit ?? null });
   if (!check.ok) { res.status(422).json({ error: "Invalid override", errors: check.errors }); return; }
@@ -959,26 +963,34 @@ router.get("/coaching/admin/orders", requireAuth, async (req, res): Promise<void
 
 // POST /api/coaching/admin/orders  { planKey, amount, teacherId?, note? }
 router.post("/coaching/admin/orders", requireAuth, async (req, res): Promise<void> => {
-  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  const m = await requireCoachingPermission(req, res, "subscription.manage", { write: true });
   if (!m) return;
-  const planKey = typeof req.body?.planKey === "string" ? req.body.planKey.trim().slice(0, 40) : "";
+  const planKey = normalizePlanKey(typeof req.body?.planKey === "string" ? req.body.planKey.trim().slice(0, 40) : "") ?? "";
   const amount = Number(req.body?.amount);
   const teacherId = req.body?.teacherId ? Number(req.body.teacherId) : null;
   const note = typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim().slice(0, 300) : null;
-  if (!planKey) { res.status(422).json({ error: "Plan is required" }); return; }
+  if (!planKey) { res.status(422).json({ error: "Choose one of the Okas plans", code: "BAD_PLAN" }); return; }
   if (!Number.isInteger(amount) || amount < 0 || amount > 100_000_000) { res.status(422).json({ error: "Amount must be a whole number of taka" }); return; }
   if (teacherId !== null) {
     const t = await db.execute(sql`SELECT id FROM coaching_teachers WHERE id = ${teacherId} AND workspace_id = ${m.workspaceId}`);
     if (!(t.rows as any[]).length) { res.status(422).json({ error: "Teacher not found" }); return; }
   }
+  // The pending-order unique index makes a double click (or a retry) a no-op instead of a second order.
   const r = await db.execute(sql`INSERT INTO coaching_subscription_orders (workspace_id, teacher_id, plan_key, amount, note)
-    VALUES (${m.workspaceId}, ${teacherId}, ${planKey}, ${amount}, ${note}) RETURNING id`);
-  res.status(201).json({ id: (r.rows as any[])[0]?.id });
+    VALUES (${m.workspaceId}, ${teacherId}, ${planKey}, ${amount}, ${note})
+    ON CONFLICT (workspace_id, COALESCE(teacher_id, 0), plan_key) WHERE status = 'pending' DO NOTHING
+    RETURNING id`);
+  const created = (r.rows as any[])[0]?.id;
+  if (created) { res.status(201).json({ id: created, duplicate: false }); return; }
+  const existing = await db.execute(sql`SELECT id FROM coaching_subscription_orders
+    WHERE workspace_id = ${m.workspaceId} AND COALESCE(teacher_id, 0) = ${teacherId ?? 0} AND plan_key = ${planKey} AND status = 'pending'
+    ORDER BY id DESC LIMIT 1`);
+  res.status(200).json({ id: (existing.rows as any[])[0]?.id ?? null, duplicate: true });
 });
 
 // PATCH /api/coaching/admin/orders/:id  { status }
 router.patch("/coaching/admin/orders/:id", requireAuth, async (req, res): Promise<void> => {
-  const m = await requireCoachingPermission(req, res, "admin.view", { write: true });
+  const m = await requireCoachingPermission(req, res, "billing.pay", { write: true });
   if (!m) return;
   const id = parseId(req.params.id);
   const status = String(req.body?.status ?? "");

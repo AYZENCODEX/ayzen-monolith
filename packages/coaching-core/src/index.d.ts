@@ -1,14 +1,10 @@
-export type PlanKey = "starter" | "standard" | "growth" | "pro";
-export interface Plan { readonly key: PlanKey; readonly studentLimit: number; readonly priceBdt: number }
-export const PLANS: readonly Plan[];
-export const EXTRA_STUDENT_PRICE_BDT: number;
 export const WARN_AT_RATIO: number;
-export function priceForStudents(studentCount: number): { plan: PlanKey; baseBdt: number; extraStudents: number; extraBdt: number; totalBdt: number };
-export function canEnroll(planKey: string, currentStudents: number): { allowed: boolean; billedAsExtra: boolean };
-export function nearLimit(planKey: string, currentStudents: number): boolean;
+export function monthlyMessageCapForPlan(plan: { unlimitedAlerts?: boolean } | null, studentCount: number): number | null;
 
 export type Role = "owner" | "assistant";
 export const ROLES: readonly Role[];
+export const OWNER_ONLY_PERMISSIONS: readonly string[];
+export function isOwnerOnly(permission: string): boolean;
 export function can(role: string, permission: string): boolean;
 
 export interface NavItem { key: string; label: string; path?: string; permission: string; children?: NavItem[] }
@@ -262,33 +258,64 @@ export function masteryOf(series: readonly number[]): number | null;
 export function isPass(pct: number, passPct?: number): boolean;
 
 /* ---- Okas subscription tiers (owner-stated, admin overridable) ---- */
-export type OkasPlanKey = "go" | "go_plus" | "go_premium" | "xp" | "hexa" | "lite";
-export type OkasPlanBasis = "flat" | "ratio" | "per_student";
+export type OkasPlanKey =
+  | "lite" | "lite_plus"
+  | "go" | "go_plus" | "go_premium"
+  | "xp" | "xp_plus" | "xp_premium"
+  | "hexa" | "hexa_plus" | "hexa_premium"
+  | "corpo";
+export type OkasPlanBasis = "flat" | "contact";
+export type OkasPlanFamily = "lite" | "go" | "xp" | "hexa" | "corpo";
+export type OkasPlanVariant = "base" | "plus" | "premium";
+export type OkasAlertKind = "payment" | "schedule" | "absence" | "test";
 export interface OkasPlan {
   readonly key: OkasPlanKey;
   readonly name: string;
+  readonly family: OkasPlanFamily;
+  readonly variant: OkasPlanVariant;
+  readonly sortOrder: number;
   readonly priceBdt: number | null;
   readonly priceLabel: string | null;
   readonly studentLimit: number | null;
+  readonly minStudents: number;
+  readonly overagePerStudentBdt: number;
+  readonly contactOnly: boolean;
   readonly basis: OkasPlanBasis;
-  readonly multiplierHint: number | null;
+  readonly multiplierHint: null;
+  readonly alerts: readonly OkasAlertKind[];
+  readonly unlimitedAlerts: boolean;
+  readonly personalAssistant: boolean;
+  readonly paymentCalls: boolean;
+  readonly tagline: string;
   readonly stated: readonly string[];
 }
 export const OKAS_PLAN_BASES: readonly OkasPlanBasis[];
+export const OKAS_PLAN_FAMILIES: readonly OkasPlanFamily[];
+export const OKAS_PLAN_VARIANTS: readonly OkasPlanVariant[];
+export const OKAS_ALERT_KINDS: readonly OkasAlertKind[];
+export const OVERAGE_PER_STUDENT_BDT: number;
 export const OKAS_PLAN_CATALOG: readonly OkasPlan[];
+export const LEGACY_PLAN_KEY_MAP: Readonly<Record<string, OkasPlanKey>>;
 export const PLAN_OVERRIDE_LIMITS: Readonly<{ priceMax: number; studentLimitMin: number; studentLimitMax: number }>;
+export function normalizePlanKey(key: unknown): OkasPlanKey | null;
 export function okasPlanKeys(): OkasPlanKey[];
 export function okasPlan(key: string): OkasPlan | null;
 export interface OkasPlanOverride { priceBdt?: number | null; studentLimit?: number | null }
-export interface ResolvedOkasPlan {
-  key: OkasPlanKey; name: string; priceBdt: number | null; priceLabel: string | null;
-  studentLimit: number | null; basis: OkasPlanBasis; multiplierHint: number | null;
-  stated: readonly string[]; priceSource: "catalog" | "override" | "unset"; limitSource: "catalog" | "override" | "unset";
+export interface ResolvedOkasPlan extends Omit<OkasPlan, "priceBdt" | "studentLimit"> {
+  priceBdt: number | null;
+  studentLimit: number | null;
+  priceSource: "catalog" | "override" | "unset";
+  limitSource: "catalog" | "override" | "unset";
 }
 export function resolveOkasPlan(key: string, override?: OkasPlanOverride | null): ResolvedOkasPlan | null;
 export function validatePlanOverride(input: unknown): { ok: true; value: { priceBdt: number | null; studentLimit: number | null } } | { ok: false; errors: { priceBdt?: string; studentLimit?: string } };
-export function okasPlanQuote(plan: ResolvedOkasPlan, students?: number | null): { totalBdt: number; sortable: boolean } | null;
+export interface OkasQuote { baseBdt: number; extraStudents: number; extraBdt: number; totalBdt: number; sortable: boolean }
+export function okasPlanQuote(plan: Pick<ResolvedOkasPlan, "priceBdt" | "studentLimit" | "overagePerStudentBdt" | "contactOnly"> | null, students?: number | null): OkasQuote | null;
 export function okasCapacity(plan: ResolvedOkasPlan | null, activeStudents: number): { known: boolean; allowed: boolean; left: number | null; full: boolean };
+export function canEnrollOnPlan(plan: Pick<ResolvedOkasPlan, "studentLimit"> | null, currentStudents: number): { allowed: boolean; billedAsExtra: boolean };
+export function nearPlanLimit(plan: Pick<ResolvedOkasPlan, "studentLimit"> | null, currentStudents: number): boolean;
+export function planAllowsAlert(plan: Pick<ResolvedOkasPlan, "alerts"> | null, kind: OkasAlertKind): boolean;
+export function suggestUpgrade(plan: ResolvedOkasPlan | null, students: number, overrides?: Record<string, OkasPlanOverride>): { planKey: OkasPlanKey; totalBdt: number | null; savesBdt: number | null; reason: "cheaper_than_overage" | "above_hexa" } | null;
 
 /* ---- Console operations: quick view, merge, migrate, requests, heatmap ---- */
 export interface QuickViewAttendance { present?: number; absent?: number; late?: number; expected?: number }

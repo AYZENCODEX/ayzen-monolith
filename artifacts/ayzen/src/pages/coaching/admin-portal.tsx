@@ -138,7 +138,7 @@ export default function AdminPortal() {
         </section>
 
         <section className="okas-card">
-          <div className="okas-card-head"><div className="okas-card-title">Plan &amp; capacity</div><Link href="/coaching/plans" className="okas-btn" data-size="sm">Manage</Link></div>
+          <div className="okas-card-head"><div className="okas-card-title">Plan &amp; capacity</div><Link href="/coaching/subscription" className="okas-btn" data-size="sm">Manage</Link></div>
           <div className="okas-card-body">
             {d.plan ? (
               <>

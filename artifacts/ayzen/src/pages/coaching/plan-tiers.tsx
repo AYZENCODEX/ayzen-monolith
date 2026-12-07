@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Info, Pencil, RotateCcw } from "lucide-react";
+import { Check, Pencil, RotateCcw } from "lucide-react";
 import { ErrorNote, Loading, PageHead, Pill } from "@/components/coaching/okas/ui";
 import { usePlanTiers, useUpdatePlanTier, type PlanTier } from "@/lib/okas-api";
 
@@ -16,33 +16,22 @@ export default function PlanTiers() {
       <PageHead
         eyebrow="Subscription"
         title="Okas plans"
-        sub="Every taka value here is exactly what the owner stated. A plan with no decided price shows 'price not set', never 0."
+        sub="The plans your workspace can be on. Only the workspace owner can change the plan or its price."
       />
-
-      <div className="okas-card" style={{ marginBottom: 12 }}>
-        <div className="okas-card-body" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-          <Info size={14} style={{ flex: "none", marginTop: 2 }} />
-          <p className="okas-hint" style={{ margin: 0 }}>
-            Go 1,250 · Go+ 1,750 · Go Premium 3,000 · XP 2,500 · XP+ 3,500 · Hexa 3,750 · Hexa+ 5,250 · Lite 625 BDT, all flat monthly rates as stated.
-            Capacity is only shown where the owner gave a number (Go 50, Premium 100, XP 200, Hexa 300, Lite 50). Go+, XP+ and Hexa+ show "student cap not set" until that is decided.
-            Edits here are workspace overrides, applied immediately and reversible with Reset to stated.
-          </p>
-        </div>
-      </div>
 
       {isLoading && <Loading rows={3} />}
       {isError && <ErrorNote onRetry={() => refetch()}>Plans load hoyni.</ErrorNote>}
 
       {data && (
         <div className="okas-tiers">
-          {data.tiers.map((t) => <TierCard key={t.key} t={t} />)}
+          {data.tiers.map((t) => <TierCard key={t.key} t={t} canAdjust={!!data.canAdjust} />)}
         </div>
       )}
     </>
   );
 }
 
-function TierCard({ t }: { t: PlanTier }) {
+function TierCard({ t, canAdjust }: { t: PlanTier; canAdjust: boolean }) {
   const update = useUpdatePlanTier();
   const [editing, setEditing] = useState(false);
   const [price, setPrice] = useState(t.priceBdt != null ? String(t.priceBdt) : "");
@@ -80,7 +69,7 @@ function TierCard({ t }: { t: PlanTier }) {
         </div>
       )}
 
-      {editing ? (
+      {!canAdjust ? null : editing ? (
         <div className="okas-form-grid" style={{ marginTop: 10 }}>
           <label><span>Price ৳</span><input className="okas-input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="leave empty = not set" /></label>
           <label><span>Student cap</span><input className="okas-input" inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="leave empty = not set" /></label>

@@ -8,6 +8,8 @@ import {
   validatePlanOverride,
   okasCapacity,
   okasPlanQuote,
+  planAllowsAlert,
+  suggestUpgrade,
 } from "../src/okas-plans.mjs";
 import {
   quickView,
@@ -21,42 +23,74 @@ import {
 } from "../src/okas-ops.mjs";
 
 test("catalog keeps every literal tier and price the owner gave", () => {
-  assert.deepEqual(okasPlanKeys(), ["go", "go_plus", "go_premium", "xp", "xp_plus", "hexa", "hexa_plus", "lite"]);
-  assert.equal(okasPlan("go").priceBdt, 1250);
-  assert.equal(okasPlan("go_plus").priceBdt, 1750);
-  assert.equal(okasPlan("go_premium").priceBdt, 3000);
-  assert.equal(okasPlan("xp").priceBdt, 2500);
-  assert.equal(okasPlan("xp_plus").priceBdt, 3500);
-  assert.equal(okasPlan("hexa").priceBdt, 3750);
-  assert.equal(okasPlan("hexa_plus").priceBdt, 5250);
-  // capacities the owner stated, and nothing invented
-  assert.equal(okasPlan("go").studentLimit, 50);
-  assert.equal(okasPlan("go_premium").studentLimit, 100);
-  assert.equal(okasPlan("xp").studentLimit, 200);
-  assert.equal(okasPlan("hexa").studentLimit, 300);
-  assert.equal(okasPlan("lite").studentLimit, 50);
-  assert.equal(okasPlan("go_plus").studentLimit, null);
-  assert.equal(okasPlan("xp_plus").studentLimit, null);
-  assert.equal(okasPlan("hexa_plus").studentLimit, null);
-  // lite: owner's final word is "lite = half of okas go"
-  assert.equal(okasPlan("lite").priceBdt, 625);
-  assert.equal(okasPlan("lite").priceBdt * 2, okasPlan("go").priceBdt);
-  assert.equal(OKAS_PLAN_CATALOG.length, 8);
+  assert.deepEqual(okasPlanKeys(), [
+    "lite", "lite_plus", "go", "go_plus", "go_premium",
+    "xp", "xp_plus", "xp_premium", "hexa", "hexa_plus", "hexa_premium", "corpo",
+  ]);
+  const prices = {
+    lite: 700, lite_plus: 1000, go: 1250, go_plus: 1750, go_premium: 3250,
+    xp: 2500, xp_plus: 3500, xp_premium: 5500, hexa: 3750, hexa_plus: 5250, hexa_premium: 8500, corpo: null,
+  };
+  for (const [key, price] of Object.entries(prices)) assert.equal(okasPlan(key).priceBdt, price, key);
+  const limits = {
+    lite: 50, lite_plus: 50, go: 100, go_plus: 100, go_premium: 100,
+    xp: 200, xp_plus: 200, xp_premium: 200, hexa: 300, hexa_plus: 300, hexa_premium: 300, corpo: null,
+  };
+  for (const [key, limit] of Object.entries(limits)) assert.equal(okasPlan(key).studentLimit, limit, key);
+  assert.equal(OKAS_PLAN_CATALOG.length, 12);
+  assert.equal(okasPlan("corpo").contactOnly, true);
+  assert.equal(okasPlan("corpo").minStudents, 301);
+  const keys = okasPlanKeys();
+  assert.equal(new Set(keys).size, keys.length, "plan keys are unique");
 });
 
-test("plus variants are priced flat, not derived from the base tier", () => {
-  // The owner gave Go+ 1.75K, XP+ 3.5K and Hexa+ 5.25K outright. Nothing here
-  // multiplies a base price by 1.4 or 2.
-  assert.equal(okasPlan("xp_plus").priceBdt, 3500);
-  assert.equal(okasPlan("xp_plus").priceBdt !== okasPlan("xp").priceBdt * 2, true);
-  assert.equal(okasPlan("hexa_plus").priceBdt, 5250);
-  assert.equal(okasPlan("hexa_plus").priceBdt !== okasPlan("hexa").priceBdt * 2, true);
+test("each tier carries the entitlements the owner described", () => {
+  assert.deepEqual([...okasPlan("go").alerts], ["payment"]);
+  assert.deepEqual([...okasPlan("lite").alerts], ["payment"]);
+  assert.deepEqual([...okasPlan("lite_plus").alerts].sort(), ["payment", "schedule", "test"]);
+  for (const k of ["go_plus", "xp_plus", "hexa_plus"]) {
+    assert.deepEqual([...okasPlan(k).alerts].sort(), ["absence", "payment", "schedule", "test"], k);
+    assert.equal(okasPlan(k).unlimitedAlerts, true, k);
+    assert.equal(okasPlan(k).personalAssistant, false, k);
+  }
+  for (const k of ["go_premium", "xp_premium", "hexa_premium"]) {
+    assert.equal(okasPlan(k).personalAssistant, true, k);
+    assert.equal(okasPlan(k).paymentCalls, true, k);
+    assert.equal(okasPlan(k).unlimitedAlerts, true, k);
+  }
+  for (const k of ["go", "xp", "hexa", "lite"]) {
+    assert.equal(okasPlan(k).unlimitedAlerts, false, k);
+    assert.equal(okasPlan(k).personalAssistant, false, k);
+  }
+  assert.equal(planAllowsAlert(okasPlan("go"), "absence"), false);
+  assert.equal(planAllowsAlert(okasPlan("go_plus"), "absence"), true);
+});
+
+test("prices are literal facts, never multiplied from another tier", () => {
   for (const key of okasPlanKeys()) {
     assert.equal(okasPlan(key).multiplierHint, null, `${key} must not carry a multiplier`);
   }
-  assert.equal(okasPlan("lite").basis, "flat");
-  const hexa = resolveOkasPlan("hexa");
-  assert.deepEqual(okasPlanQuote(hexa, 300), { totalBdt: 3750, sortable: true });
+  // XP happens to be exactly 2x Go, but Go+ -> XP+ (1750 -> 3500) and Go Premium -> XP Premium (3250 -> 5500) are not.
+  assert.notEqual(okasPlan("xp_premium").priceBdt, okasPlan("go_premium").priceBdt * 2);
+  assert.deepEqual(okasPlanQuote(resolveOkasPlan("hexa"), 300), {
+    baseBdt: 3750, extraStudents: 0, extraBdt: 0, totalBdt: 3750, sortable: true,
+  });
+});
+
+test("upgrade suggestion appears when overage costs more than the next tier", () => {
+  const go = resolveOkasPlan("go");
+  assert.equal(suggestUpgrade(go, 100), null);
+  // 125 students on Go: 1250 + 25*20 = 1750; XP is 2500, so staying is cheaper.
+  assert.equal(suggestUpgrade(go, 125), null);
+  // 160 students on Go: 1250 + 60*20 = 2450 < 2500, still cheaper to stay.
+  assert.equal(suggestUpgrade(go, 160), null);
+  // 170 students on Go: 1250 + 70*20 = 2650 > 2500, so XP saves 150.
+  const s = suggestUpgrade(go, 170);
+  assert.equal(s.planKey, "xp");
+  assert.equal(s.savesBdt, 150);
+  // Above 300 on Hexa there is no bigger priced tier: talk to us.
+  assert.equal(suggestUpgrade(resolveOkasPlan("hexa"), 400).planKey, "corpo");
+  assert.equal(suggestUpgrade(resolveOkasPlan("corpo"), 900), null);
 });
 
 test("admin override wins and is labelled as an override", () => {
@@ -65,7 +99,7 @@ test("admin override wins and is labelled as an override", () => {
   assert.equal(p.studentLimit, 60);
   assert.equal(p.priceSource, "override");
   assert.equal(p.limitSource, "override");
-  assert.deepEqual(okasPlanQuote(p, 60), { totalBdt: 300, sortable: true });
+  assert.equal(okasPlanQuote(p, 60).totalBdt, 300);
   assert.equal(resolveOkasPlan("nope"), null);
 });
 
@@ -79,11 +113,11 @@ test("override validation rejects fractional and negative numbers", () => {
 });
 
 test("capacity treats an unset limit as unknown, not full", () => {
-  const plus = resolveOkasPlan("go_plus");
-  assert.deepEqual(okasCapacity(plus, 500), { known: false, allowed: true, left: null, full: false });
+  const corpo = resolveOkasPlan("corpo");
+  assert.deepEqual(okasCapacity(corpo, 500), { known: false, allowed: true, left: null, full: false });
   const go = resolveOkasPlan("go");
-  assert.equal(okasCapacity(go, 49).left, 1);
-  assert.equal(okasCapacity(go, 50).full, true);
+  assert.equal(okasCapacity(go, 99).left, 1);
+  assert.equal(okasCapacity(go, 100).full, true);
 });
 
 test("quick view: absence rate and test percentage", () => {

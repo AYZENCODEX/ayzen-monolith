@@ -160,7 +160,6 @@ const LABEL_OF: Record<string, string> = {
 const CLIENT_EXTRAS: FlatItem[] = [
   { key: "calendar", label: "Class calendar", path: "/coaching/calendar", permission: "batches.view" },
   { key: "requests", label: "Requests", path: "/coaching/requests", permission: "requests.view" },
-  { key: "plans", label: "Plans", path: "/coaching/plans", permission: "console.view" },
   { key: "admin", label: "Admin", path: "/coaching/admin", permission: "admin.view" },
   { key: "teachers", label: "Teachers", path: "/coaching/teachers", permission: "admin.view" },
   { key: "payments-record", label: "Take payment", path: "/coaching/payments/record", permission: "payments.view" },

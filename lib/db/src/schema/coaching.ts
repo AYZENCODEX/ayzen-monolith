@@ -11,7 +11,7 @@ export const coachingWorkspacesTable = pgTable("coaching_workspaces", {
   id: serial("id").primaryKey(),
   ownerUserId: integer("owner_user_id").notNull(),
   name: text("name").notNull(),
-  planKey: text("plan_key").notNull().default("starter"),
+  planKey: text("plan_key").notNull().default("go"),
   status: text("status").notNull().default("active"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

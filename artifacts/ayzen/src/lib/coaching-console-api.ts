@@ -7,17 +7,37 @@ const KEY = ["coaching", "phase89"] as const;
 
 /* ---------------- subscription ---------------- */
 
-export interface Plan {
-  key: string;
-  studentLimit: number;
-  priceBdt: number;
-}
+export type AlertKind = "payment" | "schedule" | "absence" | "test";
 
 export interface Quote {
   baseBdt: number;
   extraBdt: number;
   totalBdt: number;
   extraStudents: number;
+  sortable?: boolean;
+}
+
+/** One Okas plan as the subscription screen receives it (catalog + tier row + workspace override, resolved). */
+export interface Plan {
+  key: string;
+  name: string;
+  family: "lite" | "go" | "xp" | "hexa" | "corpo";
+  variant: "base" | "plus" | "premium";
+  sortOrder: number;
+  priceBdt: number | null;
+  priceLabel: string | null;
+  studentLimit: number | null;
+  minStudents: number;
+  overagePerStudentBdt: number;
+  contactOnly: boolean;
+  alerts: AlertKind[];
+  unlimitedAlerts: boolean;
+  personalAssistant: boolean;
+  paymentCalls: boolean;
+  tagline: string;
+  priceSource: "catalog" | "override" | "unset";
+  limitSource: "catalog" | "override" | "unset";
+  quote: Quote | null;
 }
 
 export interface Bill {
@@ -44,18 +64,27 @@ export interface SubscriptionRow {
   amountBdt: number;
 }
 
+export interface UpgradeHint {
+  planKey: string;
+  totalBdt: number | null;
+  savesBdt: number | null;
+  reason: "cheaper_than_overage" | "above_hexa";
+}
+
 export interface SubscriptionView {
   plans: Plan[];
-  extraStudentPriceBdt: number;
+  overagePerStudentBdt: number;
   planKey: string;
+  plan: Plan | null;
   subscription: SubscriptionRow | null;
   studentCount: number;
-  quote: Quote;
+  quote: Quote | null;
+  upgrade: UpgradeHint | null;
   nearLimit: boolean;
   canEnrollMore: boolean;
   lapsed: boolean;
   periodEnd: string | null;
-  messages: { lapsed: boolean; cap: number; used: number };
+  messages: { lapsed: boolean; cap: number | null; used: number; unlimited: boolean };
   bills: Bill[];
 }
 
@@ -70,7 +99,7 @@ export function useChangePlan() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (planKey: string) =>
-      coachingFetch<{ subscription: SubscriptionRow }>("/subscription", {
+      coachingFetch<{ subscription: SubscriptionRow; changed: boolean }>("/subscription", {
         method: "POST",
         body: JSON.stringify({ planKey }),
       }),
