@@ -1,15 +1,19 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db, coachingWorkspacesTable, coachingMembersTable } from "@workspace/db";
-import { navForRole, PLANS } from "@ayzen/coaching-core";
+import { navForRole, okasPlanQuote } from "@ayzen/coaching-core";
 import { requireAuth, getRequestUser } from "../middlewares/auth";
 import { loadMembership } from "../lib/coaching-access";
+import { loadWorkspacePlans } from "../lib/coaching-plans";
 
 const router = Router();
 
-// GET /api/coaching/plans — public price list (from the shared package, single source of truth)
-router.get("/coaching/plans", requireAuth, (_req, res): void => {
-  res.json({ plans: PLANS, extraStudentPriceBdt: 20 });
+// GET /api/coaching/plans — the price list. Same loader as the subscription screen, so they can never disagree.
+router.get("/coaching/plans", requireAuth, async (req, res): Promise<void> => {
+  const auth = getRequestUser(req);
+  const m = auth ? await loadMembership(auth.userId) : null;
+  const plans = await loadWorkspacePlans(m?.workspaceId ?? 0);
+  res.json({ plans: plans.map((p) => ({ ...p, quote: okasPlanQuote(p, 0) })), overagePerStudentBdt: 20 });
 });
 
 // GET /api/coaching/me — my workspace, role and the sidebar I am allowed to see

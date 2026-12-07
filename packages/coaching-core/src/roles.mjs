@@ -11,8 +11,25 @@ export const PERMISSIONS = Object.freeze({
   ]),
 });
 
+/**
+ * Permissions only the workspace owner may hold. Billing and plan changes move money and
+ * capacity, so a teacher / assistant can never get them, even if a future role grants "*" or
+ * lists one of these by mistake.
+ */
+export const OWNER_ONLY_PERMISSIONS = Object.freeze([
+  "subscription.manage",
+  "plans.manage",
+  "plans.override",
+  "billing.pay",
+]);
+
+export function isOwnerOnly(permission) {
+  return OWNER_ONLY_PERMISSIONS.includes(permission);
+}
+
 export function can(role, permission) {
   const p = PERMISSIONS[role];
   if (!p) return false;
+  if (isOwnerOnly(permission)) return role === "owner";
   return p === ALL || p.includes(permission);
 }

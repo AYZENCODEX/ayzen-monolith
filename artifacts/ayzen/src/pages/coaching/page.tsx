@@ -106,7 +106,9 @@ export default function CoachingPage() {
   else if (student360) body = <RequirePermission permission="students.view"><Student360 id={Number(student360[1])} /></RequirePermission>;
   else if (location === "/coaching/batches/merge") body = <RequirePermission permission="batches.merge"><BatchMerge /></RequirePermission>;
   else if (location === "/coaching/requests") body = <RequirePermission permission="requests.view"><Requests /></RequirePermission>;
-  else if (location === "/coaching/plans") body = <RequirePermission permission="console.view"><PlanTiers /></RequirePermission>;
+  else if (location === "/coaching/plans") body = meNow && "role" in meNow && can(meNow.role, "subscription.manage")
+    ? <Redirect to="/coaching/subscription" />
+    : <RequirePermission permission="console.view"><PlanTiers /></RequirePermission>;
   else if (location === "/coaching/teachers") body = <RequirePermission permission="admin.view"><Teachers /></RequirePermission>;
   else if (location === "/coaching/admin") body = <RequirePermission permission="admin.view"><AdminPortal /></RequirePermission>;
   else if (syllabus) body = <RequirePermission permission="batches.view"><BatchSyllabus id={Number(syllabus[1])} /></RequirePermission>;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { okasPlan } from "@ayzen/coaching-core";
 import { useCoachingMe } from "@/components/coaching/coaching-shell";
 import { Card, PageHead, Pill } from "@/components/coaching/okas/ui";
 import { Field, Text } from "@/components/coaching/okas/form";
@@ -31,7 +32,7 @@ export default function CoachingSettings() {
           {ws ? (
             <div style={{ marginTop: 6 }}>
               {row("Name", ws.name)}
-              {row("Plan", <span style={{ textTransform: "capitalize" }}>{ws.planKey}</span>)}
+              {row("Plan", <span>{okasPlan(ws.planKey)?.name ?? ws.planKey}</span>)}
               {row("Status", <Pill tone={ws.status === "active" ? "good" : "warn"} dot>{ws.status}</Pill>)}
               {row("Your role", <span style={{ textTransform: "capitalize" }}>{me && "role" in me ? me.role : "-"}</span>)}
             </div>

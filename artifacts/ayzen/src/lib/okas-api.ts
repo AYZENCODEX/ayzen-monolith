@@ -68,7 +68,9 @@ export interface MigratePreview {
 
 export interface PlanTier {
   key: string; name: string; priceBdt: number | null; priceLabel: string | null; studentLimit: number | null;
-  basis: string | null; note: string | null;
+  basis: string | null; note: string | null; overrideAllowed?: boolean; contactOnly?: boolean;
+  tagline?: string; family?: string; variant?: string; alerts?: string[]; unlimitedAlerts?: boolean;
+  personalAssistant?: boolean; paymentCalls?: boolean; overagePerStudentBdt?: number;
   stated: { priceBdt: number | null; priceLabel: string | null; studentLimit: number | null };
   override: { priceBdt: number | null; studentLimit: number | null; updatedAt: string } | null;
 }
@@ -181,7 +183,7 @@ export function useEnrollExisting() {
 export function usePlanTiers() {
   return useQuery({
     queryKey: okasKeys.tiers,
-    queryFn: () => coachingFetch<{ tiers: PlanTier[] }>("/plans/tiers"),
+    queryFn: () => coachingFetch<{ tiers: PlanTier[]; canAdjust?: boolean }>("/plans/tiers"),
   });
 }
 
