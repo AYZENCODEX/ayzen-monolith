@@ -4,7 +4,7 @@ import {
   db, coachingBatchesTable, coachingEnrollmentsTable, coachingGuardiansTable, coachingStudentsTable,
   coachingSubscriptionsTable,
 } from "@workspace/db";
-import { can, canEnroll, effectiveFee, isLapsed, parseFeeOverride, validateStudentInput } from "@ayzen/coaching-core";
+import { can, canEnrollOnPlan, effectiveFee, isLapsed, parseFeeOverride, resolveOkasPlan, validateStudentInput } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { enrollInBatch, HttpError } from "../lib/coaching-enroll";
@@ -184,7 +184,8 @@ router.post("/coaching/students", requireAuth, async (req, res): Promise<void> =
     return;
   }
 
-  const gate = canEnroll(m.planKey, enrolled);
+  // Going past the plan's student limit is never blocked (it is billed as extra); only an unknown plan stops enrollment.
+  const gate = canEnrollOnPlan(resolveOkasPlan(m.planKey), enrolled);
   if (!gate.allowed) {
     res.status(409).json({
       error: "Student limit reached for this plan",
