@@ -1139,3 +1139,11 @@ a.okas-step .okas-badge { margin-left: 2px; }
 .okas-compare tbody th { font-weight: 600; }
 .okas-compare tr[data-current="true"] { background: rgba(47, 227, 196, .06); }
 @media (prefers-reduced-motion: no-preference) { .okas-bar > i { transition: width .35s ease; } }
+
+/* Sidebar group headers: icon + readable label, like the Sylo rail. */
+.okas-nav { gap: 4px; }
+.okas-nav-label { font-size: 12px; letter-spacing: 0; text-transform: none; padding: 8px 10px; color: var(--ok-text-2); font-weight: 600; }
+.okas-nav-label svg:not(.okas-nav-chev) { width: 15px; height: 15px; color: var(--ok-muted); flex: 0 0 auto; }
+.okas-nav-group[data-open="true"] > .okas-nav-label { color: var(--ok-text); }
+.okas-nav-group[data-open="true"] > .okas-nav-label svg:not(.okas-nav-chev) { color: var(--ok-accent); }
+.okas-nav-group > .okas-nav-section, .okas-nav-group > .okas-nav-item { margin-left: 14px; padding-left: 6px; border-left: 1px solid var(--ok-line, rgba(255,255,255,.08)); }
