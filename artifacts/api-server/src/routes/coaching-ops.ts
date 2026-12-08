@@ -572,6 +572,74 @@ router.post("/coaching/students/:id/migrate", requireAuth, async (req, res): Pro
 
 // ── subscription tiers ───────────────────────────────────────────────────────
 
+// ── guardians ────────────────────────────────────────────────────────────────
+
+// GET /api/coaching/guardians — one row per guardian phone, with the children it is attached to,
+// what is still owed, and the students who have no guardian on file yet.
+router.get("/coaching/guardians", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "guardian.view");
+  if (!m) return;
+
+  const rows = await db
+    .select({ id: G.id, studentId: G.studentId, name: G.name, phone: G.phone, relation: G.relation, whatsappOptIn: G.whatsappOptIn, studentName: S.fullName })
+    .from(G)
+    .innerJoin(S, eq(S.id, G.studentId))
+    .where(eq(G.workspaceId, m.workspaceId))
+    .orderBy(asc(S.fullName));
+  const studentIds = [...new Set(rows.map((r) => r.studentId))];
+
+  const batches = studentIds.length
+    ? await db.select({ studentId: E.studentId, batchId: B.id, batchName: B.name })
+        .from(E).innerJoin(B, eq(B.id, E.batchId))
+        .where(and(eq(E.workspaceId, m.workspaceId), eq(E.status, "active"), inArray(E.studentId, studentIds)))
+    : [];
+  const dues = studentIds.length
+    ? await db.select({ studentId: I.studentId, n: sql<number>`coalesce(sum(${I.amount}), 0)::int` })
+        .from(I)
+        .where(and(eq(I.workspaceId, m.workspaceId), inArray(I.studentId, studentIds), sql`${I.status} NOT IN ('paid', 'void')`))
+        .groupBy(I.studentId)
+    : [];
+  const dueBy = new Map(dues.map((d) => [d.studentId, d.n]));
+
+  const byPhone = new Map<string, {
+    phone: string; name: string | null; relation: string; whatsappOptIn: boolean; dueBdt: number;
+    students: { id: number; fullName: string; dueBdt: number; batches: { id: number; name: string }[] }[];
+  }>();
+  for (const r of rows) {
+    const g = byPhone.get(r.phone) ?? { phone: r.phone, name: r.name, relation: r.relation, whatsappOptIn: r.whatsappOptIn, dueBdt: 0, students: [] };
+    if (!g.name && r.name) g.name = r.name;
+    g.whatsappOptIn = g.whatsappOptIn || r.whatsappOptIn;
+    if (!g.students.some((s) => s.id === r.studentId)) {
+      const due = dueBy.get(r.studentId) ?? 0;
+      g.students.push({
+        id: r.studentId, fullName: r.studentName, dueBdt: due,
+        batches: batches.filter((b) => b.studentId === r.studentId).map((b) => ({ id: b.batchId, name: b.batchName })),
+      });
+      g.dueBdt += due;
+    }
+    byPhone.set(r.phone, g);
+  }
+  const guardians = [...byPhone.values()].sort((a, b) => (a.name ?? a.phone).localeCompare(b.name ?? b.phone));
+
+  const missing = await db
+    .select({ id: S.id, fullName: S.fullName })
+    .from(S)
+    .where(and(eq(S.workspaceId, m.workspaceId), sql`NOT EXISTS (SELECT 1 FROM coaching_guardians g WHERE g.student_id = ${S.id})`))
+    .orderBy(asc(S.fullName))
+    .limit(50);
+
+  res.json({
+    guardians,
+    withoutGuardian: missing,
+    totals: {
+      guardians: guardians.length,
+      withDue: guardians.filter((g) => g.dueBdt > 0).length,
+      whatsappOff: guardians.filter((g) => !g.whatsappOptIn).length,
+      withoutGuardian: missing.length,
+    },
+  });
+});
+
 // GET /api/coaching/plans/tiers
 router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void> => {
   const m = await requireCoachingPermission(req, res, "console.view");

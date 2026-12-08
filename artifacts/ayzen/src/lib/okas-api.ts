@@ -432,3 +432,19 @@ export function useSetOrderStatus() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: orderKey }); },
   });
 }
+
+export interface GuardianRow {
+  phone: string; name: string | null; relation: string; whatsappOptIn: boolean; dueBdt: number;
+  students: { id: number; fullName: string; dueBdt: number; batches: { id: number; name: string }[] }[];
+}
+export interface GuardianDirectory {
+  guardians: GuardianRow[];
+  withoutGuardian: { id: number; fullName: string }[];
+  totals: { guardians: number; withDue: number; whatsappOff: number; withoutGuardian: number };
+}
+export function useGuardianDirectory() {
+  return useQuery({
+    queryKey: ["coaching", "okas", "guardians"],
+    queryFn: () => coachingFetch<GuardianDirectory>("/guardians"),
+  });
+}
