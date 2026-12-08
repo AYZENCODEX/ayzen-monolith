@@ -98,6 +98,8 @@ const TREE: Record<string, [string, string]> = {
   "/coaching/payments/invoices": ["Finance", "Records"],
   "/coaching/payments/history": ["Finance", "Records"],
   "/coaching/payments/revenue": ["Finance", "Reports"],
+  "/coaching/payments/expenses": ["Finance", "Reports"],
+  "/coaching/payments/discounts": ["Finance", "Records"],
   "/coaching/subscription": ["Workspace", "Plan"],
   "/coaching/plans": ["Workspace", "Plan"],
   "/coaching/settings": ["Workspace", "Settings"],
@@ -142,6 +144,8 @@ const ICON_OF: Record<string, ReactNode> = {
   "/coaching/teachers": <GraduationCap />,
   "/coaching/payments/history": <FileText />,
   "/coaching/payments/revenue": <TrendingUp />,
+  "/coaching/payments/discounts": <ReceiptText />,
+  "/coaching/payments/expenses": <Wallet />,
 };
 
 /** Human labels tuned for the console (server labels are long-form menu names). */
@@ -172,6 +176,8 @@ const CLIENT_EXTRAS: FlatItem[] = [
   { key: "inbox", label: "Inbox", path: "/coaching/inbox", permission: "requests.view" },
   { key: "admin", label: "Admin", path: "/coaching/admin", permission: "admin.view" },
   { key: "teachers", label: "Teachers", path: "/coaching/teachers", permission: "admin.view" },
+  { key: "pay-discounts", label: "Discounts", path: "/coaching/payments/discounts", permission: "payments.view" },
+  { key: "pay-expenses", label: "Expenses", path: "/coaching/payments/expenses", permission: "payments.view" },
   { key: "payments-record", label: "Take payment", path: "/coaching/payments/record", permission: "payments.view" },
 ];
 
@@ -232,6 +238,8 @@ const MOBILE_TABS = [
 function isActive(location: string, path: string): boolean {
   if (location === path) return true;
   // "/coaching/students" should stay lit on a student detail page, but not steal "/coaching/students/tests".
+  if (path === "/coaching/messages") return location.startsWith("/coaching/messages");
+  if (path === "/coaching/students/tests") return location === path || location.startsWith("/coaching/tests");
   if (path === "/coaching/teachers") return location.startsWith("/coaching/teachers/");
   if (path === "/coaching/inbox") return location.startsWith("/coaching/inbox");
   if (path === "/coaching/students") return location.startsWith("/coaching/students/view") || location.startsWith("/coaching/students/new");

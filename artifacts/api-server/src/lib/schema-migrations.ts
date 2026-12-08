@@ -4151,6 +4151,38 @@ ON CONFLICT (service_key, table_name) DO NOTHING;`,
    ON CONFLICT (service_key, table_name) DO NOTHING`,
   `INSERT INTO service_table_ownership (service_key, table_name) VALUES ('coaching', 'coaching_subscription_orders')
    ON CONFLICT (service_key, table_name) DO NOTHING`,
+  `CREATE TABLE IF NOT EXISTS coaching_discounts (
+    id            SERIAL PRIMARY KEY,
+    workspace_id  INTEGER NOT NULL,
+    student_id    INTEGER NOT NULL REFERENCES coaching_students(id) ON DELETE CASCADE,
+    batch_id      INTEGER REFERENCES coaching_batches(id) ON DELETE CASCADE,
+    kind          TEXT NOT NULL CHECK (kind IN ('percent','amount')),
+    value         INTEGER NOT NULL CHECK (value > 0),
+    reason        TEXT,
+    active        BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_discounts_ws_idx ON coaching_discounts (workspace_id, student_id, active)`,
+  `CREATE TABLE IF NOT EXISTS coaching_expenses (
+    id            SERIAL PRIMARY KEY,
+    workspace_id  INTEGER NOT NULL,
+    category      TEXT NOT NULL,
+    amount        INTEGER NOT NULL CHECK (amount > 0),
+    spent_on      DATE NOT NULL DEFAULT CURRENT_DATE,
+    note          TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_expenses_ws_idx ON coaching_expenses (workspace_id, spent_on)`,
+  `CREATE TABLE IF NOT EXISTS coaching_message_templates (
+    id            SERIAL PRIMARY KEY,
+    workspace_id  INTEGER NOT NULL,
+    name          TEXT NOT NULL,
+    body          TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS coaching_msg_templates_ws_idx ON coaching_message_templates (workspace_id)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES ('coaching', 'coaching_discounts'), ('coaching', 'coaching_expenses'), ('coaching', 'coaching_message_templates')
+   ON CONFLICT (service_key, table_name) DO NOTHING`,
   // 147_okas_plan_catalog_unify: one plan table (coaching_plan_tiers), retired keys remapped, duplicate pending orders blocked.
   `INSERT INTO coaching_plan_tiers (key, name, price_bdt, price_label, student_limit, basis, multiplier_hint, sort_order, active, note) VALUES
   ('lite',         'Okas Lite',          700,  '0.7K',  50,   'flat',    NULL, 1,  'true', 'Payment alert. 50 students.'),

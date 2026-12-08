@@ -22,7 +22,7 @@ export async function generateInvoices(opts: { period: string; workspaceId?: num
   const result: any = await db.execute(sql`
     INSERT INTO coaching_invoices (workspace_id, batch_id, student_id, enrollment_id, period, amount, due_at)
     SELECT e.workspace_id, e.batch_id, e.student_id, e.id, ${period}::text,
-           COALESCE(e.fee_override, b.monthly_fee),
+           COALESCE(e.fee_override, b.monthly_fee) - disc.off,
            CASE WHEN e.joined_at > ${periodStart(period)}::date
                 THEN GREATEST(
                        make_date(${year}::int, ${month}::int, COALESCE(ps.invoice_due_day, ${PAYMENT_LIMITS.defaultDueDay}::int)),
@@ -33,11 +33,17 @@ export async function generateInvoices(opts: { period: string; workspaceId?: num
     JOIN coaching_batches b ON b.id = e.batch_id
     JOIN coaching_workspaces w ON w.id = e.workspace_id
     LEFT JOIN coaching_payment_settings ps ON ps.workspace_id = e.workspace_id
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(SUM(CASE d.kind WHEN 'percent' THEN round(COALESCE(e.fee_override, b.monthly_fee) * LEAST(d.value, 100) / 100.0) ELSE d.value END), 0)::int AS off
+      FROM coaching_discounts d
+      WHERE d.workspace_id = e.workspace_id AND d.student_id = e.student_id AND d.active
+        AND (d.batch_id IS NULL OR d.batch_id = e.batch_id)
+    ) disc
     WHERE e.status = 'active'
       AND b.status = 'active'
       AND w.status = 'active'
       AND e.joined_at <= ${periodEnd(period)}::date
-      AND COALESCE(e.fee_override, b.monthly_fee) > 0
+      AND COALESCE(e.fee_override, b.monthly_fee) - disc.off > 0
       ${only}
     ON CONFLICT (batch_id, student_id, period) DO NOTHING
     RETURNING id

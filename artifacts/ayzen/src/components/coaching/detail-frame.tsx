@@ -55,3 +55,23 @@ export function TeacherFrame({ id, children }: { id: number; children: ReactNode
     ]}>{children}</TabFrame>
   );
 }
+
+export function MessagesFrame({ children }: { children: ReactNode }) {
+  return (
+    <TabFrame label="Message sections" tabs={[
+      { path: "/coaching/messages", label: "Log" },
+      { path: "/coaching/messages/templates", label: "Templates" },
+      { path: "/coaching/messages/broadcast", label: "Broadcast" },
+    ]}>{children}</TabFrame>
+  );
+}
+
+export function TestsFrame({ children }: { children: ReactNode }) {
+  return (
+    <TabFrame label="Test sections" tabs={[
+      { path: "/coaching/students/tests", label: "Enter marks" },
+      { path: "/coaching/tests", label: "Schedule" },
+      { path: "/coaching/tests/results", label: "Results" },
+    ]}>{children}</TabFrame>
+  );
+}

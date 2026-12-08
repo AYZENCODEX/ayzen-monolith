@@ -21,6 +21,7 @@ export const MESSAGE_TEMPLATES = Object.freeze({
   late: "late",
   testResult: "test_result",
   welcome: "welcome",
+  announcement: "announcement",
 });
 
 export const MESSAGE_LIMITS = Object.freeze({
@@ -48,6 +49,8 @@ const TEMPLATE_BODY = Object.freeze({
     "{student} আজ ({date}) {minutes} মিনিট দেরিতে এসেছে। — AYZEN Coaching",
   [MESSAGE_TEMPLATES.testResult]:
     "{student}-এর {test} টেস্টে স্কোর {marks}/{max} ({pct}%)। — AYZEN Coaching",
+  // Owner-written broadcast text. The route passes the rendered body as an override (renderMessage caps vars at 120 chars).
+  [MESSAGE_TEMPLATES.announcement]: "{text}",
   [MESSAGE_TEMPLATES.welcome]:
     "AYZEN Coaching-এ {student}-কে স্বাগতম। ফি ও ক্লাসের আপডেট এই নাম্বারে পাবেন। বিস্তারিত জানতে HELP লিখুন।",
 });

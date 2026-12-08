@@ -209,13 +209,13 @@ export type MessageChannel = "whatsapp" | "sms" | "log";
 export type MessageStatus = "queued" | "sending" | "sent" | "failed" | "skipped";
 export type MessageTemplate =
   | "invoice_created" | "payment_due" | "payment_received" | "payment_not_received"
-  | "absent" | "late" | "test_result" | "welcome";
+  | "absent" | "late" | "test_result" | "welcome" | "announcement";
 export type InboundIntent = "paid" | "stop" | "help" | "balance" | "unknown";
 export const MESSAGE_CHANNELS: readonly MessageChannel[];
 export const MESSAGE_STATUSES: readonly MessageStatus[];
 export const MESSAGE_TEMPLATES: Readonly<{
   invoiceCreated: "invoice_created"; paymentDue: "payment_due"; paymentReceived: "payment_received";
-  paymentNotReceived: "payment_not_received"; absent: "absent"; late: "late"; testResult: "test_result"; welcome: "welcome";
+  paymentNotReceived: "payment_not_received"; absent: "absent"; late: "late"; testResult: "test_result"; welcome: "welcome"; announcement: "announcement";
 }>;
 export const MESSAGE_TEMPLATE_IDS: readonly MessageTemplate[];
 export const MESSAGE_CAP_PER_STUDENT: number;
