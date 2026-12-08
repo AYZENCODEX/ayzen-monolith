@@ -173,7 +173,7 @@ export function useStudentProgress(studentId: number | null) {
   return useQuery({
     queryKey: [...KEY, "progress", studentId],
     enabled: !!studentId,
-    queryFn: async () => (await coachingFetch<{ progress: StudentProgress }>(`/students/${studentId}/progress`)).progress,
+    queryFn: () => coachingFetch<StudentProgress>(`/students/${studentId}/progress`),
   });
 }
 
