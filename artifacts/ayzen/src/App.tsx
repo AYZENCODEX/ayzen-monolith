@@ -28,6 +28,7 @@ import { VaultUnlockGate } from "@/components/vault/vault-unlock-gate";
 import { useRealtime } from "@/hooks/use-realtime";
 import { ScrollToTop } from "@/components/scroll-to-top";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { OkasErrorBoundary, OkasLoadingScreen } from "@/components/coaching/okas/screens";
 import { ErrorByCode, FullScreenLoader, PageSkeleton } from "@/components/console";
 import { ADMIN_ROUTES, USER_ROUTES } from "@/lib/route-config";
 import type { RouteConfig } from "@/lib/route-config";
@@ -169,7 +170,8 @@ function ProtectedRoute({
 
   // Full-screen loader while a role-host redirect is in flight (the client-side central -> module redirect was retired in W2-P2).
   if (roleRedirecting) return <FullScreenLoader label="Redirecting" />;
-  if (isLoading) return <FullScreenLoader label="Loading" />;
+  const isOkasPath = location === "/coaching" || location.startsWith("/coaching/");
+  if (isLoading) return isOkasPath ? <OkasLoadingScreen /> : <FullScreenLoader label="Loading" />;
   if (!user) {
     // 5c-c: only take the "OIDC redirect in flight" branch once the flag
     // check has resolved to `true` — `null` (still checking) renders the
@@ -200,7 +202,14 @@ function ProtectedRoute({
     return <Redirect to={subdomainApp.homePath} />;
   }
 
-  const page = (
+  // OKAS pages get okass-branded loading and error screens; everything else keeps the generic AYZEN ones.
+  const page = isOkasPath ? (
+    <OkasErrorBoundary embedded resetKey={location}>
+      <Suspense fallback={<OkasLoadingScreen embedded label="Loading" />}>
+        <Component {...rest} />
+      </Suspense>
+    </OkasErrorBoundary>
+  ) : (
     <ErrorBoundary embedded resetKey={location}>
       <Suspense fallback={<PageSkeleton />}>
         <Component {...rest} />

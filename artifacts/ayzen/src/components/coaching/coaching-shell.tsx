@@ -11,6 +11,7 @@ import { getApiBase } from "@/lib/api-base";
 import { useConsoleSummary } from "@/lib/coaching-extras-api";
 import { Av } from "@/components/coaching/okas/ui";
 import { OkassMark } from "@/components/coaching/okas/logo";
+import { OkasErrorScreen, OkasLoadingScreen } from "@/components/coaching/okas/screens";
 import "@/styles/okas.css";
 
 interface MeResponse {
@@ -36,7 +37,7 @@ export function useCoachingMe() {
     queryFn: async () => {
       const r = await api("/me");
       if (r.status === 404) return { needsSetup: true as const };
-      if (!r.ok) throw new Error("Failed to load workspace");
+      if (!r.ok) throw Object.assign(new Error("Failed to load workspace"), { status: r.status });
       return r.json();
     },
   });
@@ -315,34 +316,15 @@ export function CoachingShell({ title, children }: { title: string; children?: R
   const [drawer, setDrawer] = useState(false);
   const [q, setQ] = useState("");
   const [location, navigate] = useLocation();
-  const { data, isLoading, isError } = useCoachingMe();
+  const { data, isLoading, isError, error, refetch } = useCoachingMe();
 
   const canConsole = !isLoading && !!data && !("needsSetup" in data);
   const { data: summary } = useConsoleSummary(14, canConsole);
 
   const groups = useGroupedNav(data && !("needsSetup" in data) ? data.nav : []);
 
-  if (isLoading) {
-    return (
-      <div className="okas" style={{ display: "grid", placeItems: "center", minHeight: "100vh" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--ok-muted)", fontSize: 13 }}>
-          <span className="okas-skel" style={{ width: 26, height: 26, borderRadius: 9 }} />
-          Loading workspace…
-        </div>
-      </div>
-    );
-  }
-  if (isError || !data) {
-    return (
-      <div className="okas" style={{ display: "grid", placeItems: "center", minHeight: "100vh", padding: 20 }}>
-        <div className="okas-card" style={{ maxWidth: 360 }}>
-          <div className="okas-card-title">Workspace load kora jai nai</div>
-          <div className="okas-sub" style={{ marginBottom: 12 }}>Abar try koro — session expire hote pare.</div>
-          <button className="okas-btn" data-variant="primary" onClick={() => window.location.reload()}>Reload</button>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <OkasLoadingScreen />;
+  if (isError || !data) return <OkasErrorScreen error={error} kind={error ? undefined : "server"} onRetry={() => void refetch()} />;
   if ("needsSetup" in data) return <SetupWorkspace />;
 
   const activeItem = groups.flatMap((g) => g.items).find((i) => i.path === location);

@@ -76,3 +76,12 @@ export const coachingDataRequestsTable = pgTable("coaching_data_requests", {
   requestedAt: timestamp("requested_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),
 }, (t) => [index("coaching_data_requests_ws_idx").on(t.workspaceId, t.status)]);
+
+/** Okas platform admin — internal notes the Okas team keeps about a customer workspace. */
+export const coachingPlatformNotesTable = pgTable("coaching_platform_notes", {
+  id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull(),
+  authorUserId: integer("author_user_id"),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("coaching_platform_notes_ws_idx").on(t.workspaceId, t.createdAt)]);

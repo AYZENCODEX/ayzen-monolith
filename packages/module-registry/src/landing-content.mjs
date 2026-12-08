@@ -256,7 +256,7 @@ export const CONTENT = Object.freeze({
     category: "Coaching management",
     tagline: "Run the whole batch: students, attendance, syllabus and fees.",
     summary: "OKAS is the coaching-centre module of AYZEN: batches, students, daily attendance, syllabus progress, presence reports and monthly fees.",
-    hero: { eyebrow: "OKAS — coaching", title: "Run the whole batch", lead: "OKAS brings your coaching centre into one place: batches, students, attendance, syllabus progress and monthly fees." },
+    hero: { eyebrow: "OKAS — coaching", title: "Run the whole batch", lead: "OKAS brings your classes into one place: batches, students, attendance, syllabus progress and monthly fees." },
     features: [
       { title: "Batches", text: "Create batches with schedule and capacity, and enrol students with a capacity check." },
       { title: "Students", text: "Student list with search and filters, and a detail page per student." },
@@ -276,7 +276,7 @@ export const CONTENT = Object.freeze({
       { title: "Run the day", text: "Take attendance and follow the syllabus." },
       { title: "Collect fees", text: "Review invoices and the due list." },
     ],
-    useCases: ["A coaching centre with several batches", "Tracking attendance and alerting guardians", "Monthly fee collection and dues"],
+    useCases: ["A teacher running several batches", "Tracking attendance and alerting guardians", "Monthly fee collection and dues"],
     limits: ["Values and labels on the landing page are illustrative, not a real centre's data."],
     pricing: CREDIT_NOTE,
     faq: [

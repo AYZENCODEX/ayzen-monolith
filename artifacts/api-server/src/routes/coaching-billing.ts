@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db, coachingBillsTable, coachingSubscriptionsTable, coachingWorkspacesTable } from "@workspace/db";
+import { db, coachingBillsTable, coachingSubscriptionsTable } from "@workspace/db";
 import {
   canEnrollOnPlan, isLapsed, monthlyMessageCapForPlan, nearPlanLimit, normalizePlanKey, okasPlanQuote, suggestUpgrade,
 } from "@ayzen/coaching-core";
 import { messageUsage } from "../lib/coaching-messaging";
-import { loadWorkspacePlans, pickPlan } from "../lib/coaching-plans";
+import { activeStudentCount, currentPeriod, loadWorkspacePlans, pickPlan, switchWorkspacePlan } from "../lib/coaching-plans";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { writeAudit, clientIp } from "../lib/coaching-audit";
 
@@ -20,27 +20,6 @@ import { writeAudit, clientIp } from "../lib/coaching-audit";
  * cannot read, switch or pay for a subscription.
  */
 const router = Router();
-
-/** Current month window in Asia/Dhaka — the trading day the teacher actually lives in. */
-async function currentPeriod(): Promise<{ start: string; end: string }> {
-  const r = await db.execute(sql`
-    SELECT to_char(date_trunc('month', (now() AT TIME ZONE 'Asia/Dhaka'))::date, 'YYYY-MM-DD') AS start,
-           to_char((date_trunc('month', (now() AT TIME ZONE 'Asia/Dhaka')) + interval '1 month - 1 day')::date, 'YYYY-MM-DD') AS end
-  `);
-  const row = (r.rows ?? [])[0] as { start: string; end: string };
-  return { start: row.start, end: row.end };
-}
-
-/** Distinct students holding at least one active enrollment. */
-async function activeStudentCount(workspaceId: number): Promise<number> {
-  const r = await db.execute(sql`
-    SELECT count(DISTINCT e.student_id)::int AS n
-    FROM coaching_enrollments e
-    JOIN coaching_batches b ON b.id = e.batch_id
-    WHERE e.workspace_id = ${workspaceId}::int AND e.status = 'active' AND b.archived_at IS NULL
-  `);
-  return Number((r.rows ?? [{ n: 0 }])[0]?.n ?? 0);
-}
 
 async function currentSubscription(workspaceId: number) {
   const [row] = await db
@@ -122,27 +101,7 @@ router.post("/coaching/subscription", async (req, res) => {
     return;
   }
 
-  const result = await db.transaction(async (tx) => {
-    // Serialise concurrent switches for this workspace so two clicks can never leave two active rows.
-    await tx.execute(sql`SELECT id FROM coaching_workspaces WHERE id = ${m.workspaceId}::int FOR UPDATE`);
-    const [live] = await tx.select().from(coachingSubscriptionsTable)
-      .where(and(eq(coachingSubscriptionsTable.workspaceId, m.workspaceId), eq(coachingSubscriptionsTable.status, "active")))
-      .orderBy(desc(coachingSubscriptionsTable.id)).limit(1);
-    if (live && live.planKey === plan.key && live.periodStart === start) {
-      return { subscription: live, changed: false };
-    }
-    const now = new Date();
-    await tx.update(coachingSubscriptionsTable)
-      .set({ status: "superseded", updatedAt: now })
-      .where(and(eq(coachingSubscriptionsTable.workspaceId, m.workspaceId), eq(coachingSubscriptionsTable.status, "active")));
-    const [created] = await tx.insert(coachingSubscriptionsTable).values({
-      workspaceId: m.workspaceId, planKey: plan.key, status: "active",
-      periodStart: start, periodEnd: end, studentsBilled: students, amountBdt: quote.totalBdt,
-    }).returning();
-    await tx.update(coachingWorkspacesTable).set({ planKey: plan.key, updatedAt: now })
-      .where(eq(coachingWorkspacesTable.id, m.workspaceId));
-    return { subscription: created, changed: true, from: live?.planKey ?? m.planKey };
-  });
+  const result = await switchWorkspacePlan({ workspaceId: m.workspaceId, plan, students, quote, period: { start, end }, fallbackFrom: m.planKey });
 
   if (result.changed) {
     await writeAudit({
