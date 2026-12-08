@@ -80,7 +80,7 @@ interface FlatItem { key: string; label: string; path: string; permission: strin
 const TREE: Record<string, [string, string]> = {
   "/coaching/console": ["Home", "Overview"],
   "/coaching/calendar": ["Home", "Overview"],
-  "/coaching/requests": ["Home", "Inbox"],
+  "/coaching/inbox": ["Home", "Overview"],
   "/coaching/batches": ["Academics", "Batches"],
   "/coaching/batches/progress": ["Academics", "Batches"],
   "/coaching/presence": ["Academics", "Attendance"],
@@ -135,6 +135,7 @@ const ICON_OF: Record<string, ReactNode> = {
   "/coaching/messages": <MessageSquare />,
   "/coaching/settings": <Settings />,
   "/coaching/requests": <ClipboardCheck />,
+  "/coaching/inbox": <ClipboardCheck />,
   "/coaching/plans": <BookOpen />,
   "/coaching/payments/record": <CreditCard />,
   "/coaching/admin": <ShieldCheck />,
@@ -155,6 +156,7 @@ const LABEL_OF: Record<string, string> = {
   "/coaching/subscription": "Subscription",
   "/coaching/messages": "Message log",
   "/coaching/requests": "Absence & backup",
+  "/coaching/inbox": "Inbox",
   "/coaching/plans": "Plans",
   "/coaching/admin": "Admin",
   "/coaching/teachers": "Teachers",
@@ -167,7 +169,7 @@ const LABEL_OF: Record<string, string> = {
 /** Pages that exist in the client but not in the server nav list (added this cycle). */
 const CLIENT_EXTRAS: FlatItem[] = [
   { key: "calendar", label: "Class calendar", path: "/coaching/calendar", permission: "batches.view" },
-  { key: "requests", label: "Requests", path: "/coaching/requests", permission: "requests.view" },
+  { key: "inbox", label: "Inbox", path: "/coaching/inbox", permission: "requests.view" },
   { key: "admin", label: "Admin", path: "/coaching/admin", permission: "admin.view" },
   { key: "teachers", label: "Teachers", path: "/coaching/teachers", permission: "admin.view" },
   { key: "payments-record", label: "Take payment", path: "/coaching/payments/record", permission: "payments.view" },
@@ -230,6 +232,8 @@ const MOBILE_TABS = [
 function isActive(location: string, path: string): boolean {
   if (location === path) return true;
   // "/coaching/students" should stay lit on a student detail page, but not steal "/coaching/students/tests".
+  if (path === "/coaching/teachers") return location.startsWith("/coaching/teachers/");
+  if (path === "/coaching/inbox") return location.startsWith("/coaching/inbox");
   if (path === "/coaching/students") return location.startsWith("/coaching/students/view") || location.startsWith("/coaching/students/new");
   if (path === "/coaching/batches") return location.startsWith("/coaching/batches/") && !HIDDEN.has("/coaching/batches") && !location.startsWith("/coaching/batches/progress") && !location.startsWith("/coaching/batches/new");
   return false;
@@ -363,6 +367,7 @@ export function CoachingShell({ title, children }: { title: string; children?: R
   const badges: Record<string, { count: number; tone?: "warn" | "danger" }> = {
     "/coaching/payments/due": { count: summary?.money.overdueCount ?? 0, tone: "danger" },
     "/coaching/payments/verify": { count: summary?.money.pendingClaims ?? 0, tone: "warn" },
+    "/coaching/inbox": { count: (summary?.money.overdueCount ?? 0) + (summary?.money.pendingClaims ?? 0), tone: (summary?.money.overdueCount ?? 0) > 0 ? "danger" : "warn" },
     "/coaching/messages": { count: summary?.messages.failed ?? 0, tone: "danger" },
     "/coaching/presence": { count: 0 },
   };
