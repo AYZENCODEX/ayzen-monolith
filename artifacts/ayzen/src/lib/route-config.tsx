@@ -35,6 +35,7 @@ const AdminTasks         = lazy(() => import("@/pages/admin/tasks"));
 const AdminGas           = lazy(() => import("@/pages/admin/tools/gas"));
 const AdminWallet        = lazy(() => import("@/pages/admin/tools/wallet"));
 const AdminRevenue       = lazy(() => import("@/pages/admin/revenue"));
+const AdminOkas          = lazy(() => import("@/pages/admin/okas"));
 const AdminStreak        = lazy(() => import("@/pages/admin/tools/streak"));
 const AdminNetworks      = lazy(() => import("@/pages/admin/tools/networks"));
 const AdminBroadcast     = lazy(() => import("@/pages/admin/broadcast"));
@@ -264,6 +265,7 @@ export const ADMIN_ROUTES: RouteConfig[] = [
   { path: "/admin/tools/gas",       component: AdminGas,           adminOnly: true },
   { path: "/admin/tools/wallet",    component: AdminWallet,        adminOnly: true },
   { path: "/admin/revenue",         component: AdminRevenue,       adminOnly: true },
+  { path: "/admin/okas",            component: AdminOkas,          adminOnly: true },
   { path: "/admin/tools/streak",    component: AdminStreak,        adminOnly: true },
   { path: "/admin/tools/networks",  component: AdminNetworks,      adminOnly: true },
   { path: "/admin/broadcast",       component: AdminBroadcast,     adminOnly: true },

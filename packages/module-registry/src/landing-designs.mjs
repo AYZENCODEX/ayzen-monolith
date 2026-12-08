@@ -26,6 +26,16 @@ const PORTAL_DESIGNS = new Set(["ryft", "zynth", "skarn"]);
 export const isPortal = (id) => PORTAL_DESIGNS.has(id);
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+/** Standalone public pages a design may ship next to index.html: /about and /docs (landings/<id>/about.html, docs.html). */
+export const EXTRA_PAGES = Object.freeze(["about", "docs"]);
+export const pageFile = (id, name) => path.join(designRoot(), id, `${name}.html`);
+export const hasPage = (id, name) => EXTRA_PAGES.includes(name) && fs.existsSync(pageFile(id, name));
+/** The designed /about or /docs page for a module, with its canonical URL filled in, or null when it has none. */
+export function designedPageHtml(id, name, opts = {}) {
+  if (!hasPage(id, name)) return null;
+  const origin = opts.origin ? String(opts.origin).replace(/\/+$/, "") : "";
+  return fs.readFileSync(pageFile(id, name), "utf8").replace(/__ORIGIN__/g, origin);
+}
 export const designFile = (id) => path.join(designRoot(), id, "index.html");
 /** A module's OWN sign-in page (landings/<id>/login.html). Only a design that talks to the real /api/auth routes may be shipped here. */
 export const loginFile = (id) => path.join(designRoot(), id, "login.html");
@@ -43,7 +53,7 @@ export function designAssets(id) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const abs = path.join(d, e.name);
       if (e.isDirectory()) walk(abs);
-      else { const rel = path.relative(root, abs).split(path.sep).join("/"); if (rel !== "index.html" && rel !== "login.html") out.push({ rel, abs }); }
+      else { const rel = path.relative(root, abs).split(path.sep).join("/"); if (rel !== "index.html" && rel !== "login.html" && !EXTRA_PAGES.some((n) => rel === `${n}.html`)) out.push({ rel, abs }); }
     }
   };
   if (fs.existsSync(root)) walk(root);
@@ -185,7 +195,9 @@ export function emitModuleSite(id, dir, opts = {}) {
   w("sitemap.xml", sitemapXml(id, opts));
   w("llms.txt", llmsTxt(id, opts));
   w("llms-full.txt", llmsFullTxt(id, opts));
-  w("about/index.html", aboutDocument(getLandingContent(id), opts));
+  w("about/index.html", designedPageHtml(id, "about", opts) ?? aboutDocument(getLandingContent(id), opts));
+  const docsPage = designedPageHtml(id, "docs", opts);
+  if (docsPage) w("docs/index.html", docsPage);
   if (hasDocs(id)) for (const [rel, html] of Object.entries({ ...docsFiles(opts), ...publicFiles(opts) })) w(rel, html);
 }
 

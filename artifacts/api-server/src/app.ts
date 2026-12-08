@@ -8,7 +8,7 @@ import { requestOriginContext } from "./lib/request-origin";
 import path from "path";
 import fs from "fs";
 import { robotsTxt, sitemapXml, llmsTxt, llmsFullTxt, aboutDocument, getLandingContent, hasDocs, docsDocument, findDocsPage, publicDocument, findPublicPage } from "@ayzen/module-registry/landing";
-import { designAssets, designIds, designedLandingHtml, designedLoginHtml, designedRegisterHtml } from "@ayzen/module-registry/landing-designs";
+import { designAssets, designIds, designedLandingHtml, designedLoginHtml, designedPageHtml, designedRegisterHtml } from "@ayzen/module-registry/landing-designs";
 import { fileURLToPath } from "url";
 import router from "./routes";
 import wellKnownJwksRouter from "./routes/well-known-jwks";
@@ -455,7 +455,18 @@ if (process.env.NODE_ENV === "production") {
     const c = id && landingByHost.size ? getLandingContent(id) : null;
     if (!c) return next();
     res.setHeader("Cache-Control", "public, max-age=300");
-    res.type("html").send(aboutDocument(c, { origin: `https://${req.hostname}` }));
+    // A module with its own designed /about (Okas) serves that; every other module gets the generic one.
+    const designed = designedPageHtml(c.id, "about", { origin: `https://${req.hostname}` });
+    res.type("html").send(designed ?? aboutDocument(c, { origin: `https://${req.hostname}` }));
+  });
+  // Designed documentation page for modules that ship landings/<id>/docs.html (Okas). Sylo keeps its own chaptered docs below.
+  app.get("/docs", (req, res, next) => {
+    const id = SPLIT_APP_ID_BY_HOST.get(req.hostname);
+    if (!id || !landingByHost.size || hasDocs(id)) return next();
+    const html = designedPageHtml(id, "docs", { origin: `https://${req.hostname}` });
+    if (!html) return next();
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.type("html").send(html);
   });
   // Sylo documentation: /docs, /docs/<chapter>, /docs/<chapter>/<topic> (server-rendered, indexable, listed in sitemap.xml and llms files)
   app.get(["/docs", "/docs/{*rest}"], (req, res, next) => {

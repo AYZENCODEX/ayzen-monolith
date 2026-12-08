@@ -42,7 +42,7 @@ import {
   Workflow,
   // Phase I8 — Mega Engine admin UI (Health/Metrics/Dead Letters/Retention)
   Gauge,
-  PanelLeftClose, PanelLeftOpen } from "lucide-react";
+  PanelLeftClose, PanelLeftOpen, GraduationCap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { getCurrentSubdomainApp, type SubdomainApp , getModuleForPath, getAllModules, moduleUrl, centralUrl } from "@/lib/subdomain-app";
@@ -124,6 +124,12 @@ const ADMIN_NAV: NavGroup[] = [
       { href: "/admin/subscriptions", label: "Subscriptions", icon: Star },
       { href: "/admin/marketplace", label: "P2P Marketplace", icon: Store },
       { href: "/admin/revenue", label: "Admin Wallet", icon: Wallet },
+    ],
+  },
+  {
+    label: "Okas", icon: GraduationCap,
+    items: [
+      { href: "/admin/okas", label: "Customers & revenue", icon: GraduationCap },
     ],
   },
   {

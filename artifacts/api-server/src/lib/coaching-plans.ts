@@ -1,8 +1,10 @@
-import { asc, eq } from "drizzle-orm";
-import { db, coachingPlanOverridesTable, coachingPlanTiersTable } from "@workspace/db";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import {
+  db, coachingPlanOverridesTable, coachingPlanTiersTable, coachingSubscriptionsTable, coachingWorkspacesTable,
+} from "@workspace/db";
 import {
   OKAS_PLAN_CATALOG, normalizePlanKey, resolveOkasPlan,
-  type OkasPlanOverride, type ResolvedOkasPlan,
+  type OkasPlanOverride, type OkasQuote, type ResolvedOkasPlan,
 } from "@ayzen/coaching-core";
 
 /**
@@ -42,4 +44,57 @@ export async function loadWorkspacePlans(workspaceId: number): Promise<ResolvedO
 export function pickPlan(plans: ResolvedOkasPlan[], key: string | null | undefined): ResolvedOkasPlan | null {
   const k = normalizePlanKey(key);
   return k ? plans.find((p) => p.key === k) ?? null : null;
+}
+
+/** Current month window in Asia/Dhaka — the trading day the teacher actually lives in. */
+export async function currentPeriod(): Promise<{ start: string; end: string }> {
+  const r = await db.execute(sql`
+    SELECT to_char(date_trunc('month', (now() AT TIME ZONE 'Asia/Dhaka'))::date, 'YYYY-MM-DD') AS start,
+           to_char((date_trunc('month', (now() AT TIME ZONE 'Asia/Dhaka')) + interval '1 month - 1 day')::date, 'YYYY-MM-DD') AS end
+  `);
+  const row = (r.rows ?? [])[0] as { start: string; end: string };
+  return { start: row.start, end: row.end };
+}
+
+/** Distinct students holding at least one active enrollment. */
+export async function activeStudentCount(workspaceId: number): Promise<number> {
+  const r = await db.execute(sql`
+    SELECT count(DISTINCT e.student_id)::int AS n
+    FROM coaching_enrollments e
+    JOIN coaching_batches b ON b.id = e.batch_id
+    WHERE e.workspace_id = ${workspaceId}::int AND e.status = 'active' AND b.archived_at IS NULL
+  `);
+  return Number((r.rows ?? [{ n: 0 }])[0]?.n ?? 0);
+}
+
+/**
+ * Put a workspace on `plan`. The ONE implementation, used by the owner's Subscription screen and the platform admin.
+ * Locks the workspace row so two concurrent switches cannot leave two active subscriptions, and does nothing when the
+ * workspace is already on that plan for this period.
+ */
+export async function switchWorkspacePlan(args: {
+  workspaceId: number; plan: ResolvedOkasPlan; students: number; quote: OkasQuote;
+  period: { start: string; end: string }; fallbackFrom: string;
+}) {
+  const { workspaceId, plan, students, quote, period } = args;
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM coaching_workspaces WHERE id = ${workspaceId}::int FOR UPDATE`);
+    const [live] = await tx.select().from(coachingSubscriptionsTable)
+      .where(and(eq(coachingSubscriptionsTable.workspaceId, workspaceId), eq(coachingSubscriptionsTable.status, "active")))
+      .orderBy(desc(coachingSubscriptionsTable.id)).limit(1);
+    if (live && live.planKey === plan.key && live.periodStart === period.start) {
+      return { subscription: live, changed: false as const, from: live.planKey };
+    }
+    const now = new Date();
+    await tx.update(coachingSubscriptionsTable)
+      .set({ status: "superseded", updatedAt: now })
+      .where(and(eq(coachingSubscriptionsTable.workspaceId, workspaceId), eq(coachingSubscriptionsTable.status, "active")));
+    const [created] = await tx.insert(coachingSubscriptionsTable).values({
+      workspaceId, planKey: plan.key, status: "active",
+      periodStart: period.start, periodEnd: period.end, studentsBilled: students, amountBdt: quote.totalBdt,
+    }).returning();
+    await tx.update(coachingWorkspacesTable).set({ planKey: plan.key, updatedAt: now })
+      .where(eq(coachingWorkspacesTable.id, workspaceId));
+    return { subscription: created, changed: true as const, from: live?.planKey ?? args.fallbackFrom };
+  });
 }

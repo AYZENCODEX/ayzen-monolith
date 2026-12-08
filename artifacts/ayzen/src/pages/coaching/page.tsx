@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Redirect, useLocation } from "wouter";
 import { NAV, can, type NavItem } from "@ayzen/coaching-core";
 import { CoachingShell, useCoachingMe } from "@/components/coaching/coaching-shell";
+import { OkasForbidden, OkasNotFound } from "@/components/coaching/okas/screens";
 import BatchDashboard from "./batches";
 import BatchCreate from "./batch-create";
 import BatchEdit from "./batch-edit";
@@ -46,7 +47,7 @@ function flatten(items: readonly NavItem[]): NavItem[] {
 }
 
 function Forbidden() {
-  return <p className="text-sm text-muted-foreground">You do not have access to this page.</p>;
+  return <OkasForbidden embedded />;
 }
 
 /** Page guard: the API enforces permissions too, this just avoids showing a dead form. */
@@ -117,7 +118,7 @@ export default function CoachingPage() {
   else if (location === "/coaching/students/new") body = <RequirePermission permission="students.enroll"><StudentEnroll /></RequirePermission>;
   else if (studentView) body = <RequirePermission permission="students.view"><StudentDetail id={Number(studentView[1])} /></RequirePermission>;
   else if (studentEdit) body = <RequirePermission permission="students.enroll"><StudentEdit id={Number(studentEdit[1])} /></RequirePermission>;
-  else body = <p className="text-sm text-muted-foreground">{title} — coming in a later phase.</p>;
+  else body = <OkasNotFound embedded />;
 
   return <CoachingShell title={title}>{body}</CoachingShell>;
 }

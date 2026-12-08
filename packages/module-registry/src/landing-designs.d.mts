@@ -12,3 +12,7 @@ export function designedLoginHtml(id: string, opts?: { apiOrigin?: string }): st
 export function designedRegisterHtml(id: string): string | null;
 export function emitModuleSite(id: string, dir: string, opts?: { origin?: string; apiOrigin?: string }): void;
 export function emitLandingAssets(id: string, outRoot: string): void;
+export const EXTRA_PAGES: readonly string[];
+export function pageFile(id: string, name: string): string;
+export function hasPage(id: string, name: string): boolean;
+export function designedPageHtml(id: string, name: "about" | "docs", opts?: { origin?: string }): string | null;

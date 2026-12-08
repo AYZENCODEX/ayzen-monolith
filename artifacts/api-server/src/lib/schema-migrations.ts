@@ -4217,4 +4217,15 @@ END $$`,
   `CREATE UNIQUE INDEX IF NOT EXISTS coaching_sub_orders_pending_uq
   ON coaching_subscription_orders (workspace_id, COALESCE(teacher_id, 0), plan_key)
   WHERE status = 'pending'`,
+  // 148_okas_platform_notes: internal notes the Okas team keeps per customer workspace.
+  `CREATE TABLE IF NOT EXISTS coaching_platform_notes (
+  id SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
+  author_user_id INTEGER,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+)`,
+  `CREATE INDEX IF NOT EXISTS coaching_platform_notes_ws_idx ON coaching_platform_notes (workspace_id, created_at DESC)`,
+  `INSERT INTO service_table_ownership (service_key, table_name) VALUES ('coaching', 'coaching_platform_notes')
+ON CONFLICT (service_key, table_name) DO NOTHING`,
 ];
