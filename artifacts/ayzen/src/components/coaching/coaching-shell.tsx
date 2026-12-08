@@ -78,32 +78,40 @@ interface FlatItem { key: string; label: string; path: string; permission: strin
 
 /** Sidebar tree: group > section > page. Anything unlisted lands in Growth > More. */
 const TREE: Record<string, [string, string]> = {
-  "/coaching/console": ["Workspace", "Overview"],
-  "/coaching/calendar": ["Workspace", "Overview"],
-  "/coaching/admin": ["Workspace", "Overview"],
+  "/coaching/console": ["Home", "Overview"],
+  "/coaching/calendar": ["Home", "Overview"],
+  "/coaching/requests": ["Home", "Inbox"],
   "/coaching/batches": ["Academics", "Batches"],
   "/coaching/batches/progress": ["Academics", "Batches"],
-  "/coaching/requests": ["Academics", "Batches"],
   "/coaching/presence": ["Academics", "Attendance"],
   "/coaching/presence/report": ["Academics", "Attendance"],
   "/coaching/students/tests": ["Academics", "Tests"],
   "/coaching/students": ["People", "Students"],
   "/coaching/students/progress": ["People", "Students"],
-  "/coaching/guardians": ["People", "Contacts"],
-  "/coaching/teachers": ["People", "Contacts"],
-  "/coaching/notes": ["People", "Contacts"],
-  "/coaching/payments": ["Finance", "Payments"],
-  "/coaching/payments/record": ["Finance", "Payments"],
-  "/coaching/payments/invoices": ["Finance", "Payments"],
-  "/coaching/payments/due": ["Finance", "Payments"],
-  "/coaching/payments/verify": ["Finance", "Payments"],
-  "/coaching/payments/history": ["Finance", "Payments"],
-  "/coaching/payments/revenue": ["Finance", "Payments"],
-  "/coaching/plans": ["Finance", "Plan"],
-  "/coaching/subscription": ["Finance", "Plan"],
-  "/coaching/messages": ["Growth", "Messages"],
-  "/coaching/settings": ["Growth", "Settings"],
-  "/coaching/privacy": ["Growth", "Settings"],
+  "/coaching/guardians": ["People", "Guardians"],
+  "/coaching/messages": ["People", "Guardians"],
+  "/coaching/teachers": ["People", "Teachers"],
+  "/coaching/payments": ["Finance", "Collect"],
+  "/coaching/payments/record": ["Finance", "Collect"],
+  "/coaching/payments/due": ["Finance", "Collect"],
+  "/coaching/payments/verify": ["Finance", "Collect"],
+  "/coaching/payments/invoices": ["Finance", "Records"],
+  "/coaching/payments/history": ["Finance", "Records"],
+  "/coaching/payments/revenue": ["Finance", "Reports"],
+  "/coaching/subscription": ["Workspace", "Plan"],
+  "/coaching/plans": ["Workspace", "Plan"],
+  "/coaching/settings": ["Workspace", "Settings"],
+  "/coaching/privacy": ["Workspace", "Settings"],
+  "/coaching/notes": ["Workspace", "Settings"],
+  "/coaching/admin": ["Workspace", "Admin"],
+};
+
+const GROUP_ICON: Record<string, ReactNode> = {
+  Home: <LayoutDashboard />,
+  Academics: <BookOpen />,
+  People: <Users />,
+  Finance: <Wallet />,
+  Workspace: <Settings />,
 };
 
 const ICON_OF: Record<string, ReactNode> = {
@@ -166,9 +174,9 @@ const CLIENT_EXTRAS: FlatItem[] = [
 ];
 
 /** Routes that only act as a create form; they live behind page CTAs, not the sidebar. */
-const HIDDEN = new Set(["/coaching/batches/new", "/coaching/students/new", "/coaching/notes"]);
+const HIDDEN = new Set(["/coaching/batches/new", "/coaching/students/new"]);
 
-const GROUP_ORDER = ["Workspace", "Academics", "People", "Finance", "Growth"];
+const GROUP_ORDER = ["Home", "Academics", "People", "Finance", "Workspace"];
 
 function flatten(nav: NavItem[]): FlatItem[] {
   const out: FlatItem[] = [];
@@ -198,7 +206,7 @@ function useGroupedNav(nav: NavItem[]): NavGroup[] {
     const groups = new Map<string, Map<string, FlatItem[]>>();
     for (const item of flat) {
       if (HIDDEN.has(item.path)) continue;
-      const [group, section] = TREE[item.path] ?? ["Growth", "More"];
+      const [group, section] = TREE[item.path] ?? ["Workspace", "More"];
       const sections = groups.get(group) ?? new Map<string, FlatItem[]>();
       const list = sections.get(section) ?? [];
       list.push({ ...item, label: LABEL_OF[item.path] ?? item.label });
@@ -229,11 +237,11 @@ function isActive(location: string, path: string): boolean {
 
 function NavList({ groups, badges, onNavigate }: { groups: NavGroup[]; badges: Record<string, { count: number; tone?: "warn" | "danger" }>; onNavigate?: () => void }) {
   const [location] = useLocation();
-  // Three levels: group > section > page. Each of the first two opens and closes;
-  // whatever holds the current page is always open, the rest remember their state.
-  const [closed, setClosed] = useState<string[]>(() => {
+  // Three levels: group > section > page. Every group and section collapses; the one
+  // holding the current page opens itself, and what the user opened is remembered.
+  const [opened, setOpened] = useState<string[]>(() => {
     try {
-      const raw = localStorage.getItem("okas.nav.closed");
+      const raw = localStorage.getItem("okas.nav.open");
       const parsed = raw ? (JSON.parse(raw) as unknown) : [];
       return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
     } catch {
@@ -241,10 +249,10 @@ function NavList({ groups, badges, onNavigate }: { groups: NavGroup[]; badges: R
     }
   });
   function toggle(key: string) {
-    setClosed((prev) => {
+    setOpened((prev) => {
       const next = prev.includes(key) ? prev.filter((g) => g !== key) : [...prev, key];
       try {
-        localStorage.setItem("okas.nav.closed", JSON.stringify(next));
+        localStorage.setItem("okas.nav.open", JSON.stringify(next));
       } catch {
         /* private mode: just do not persist */
       }
@@ -256,19 +264,20 @@ function NavList({ groups, badges, onNavigate }: { groups: NavGroup[]; badges: R
   return (
     <nav className="okas-nav">
       {groups.map(({ group, items, sections }) => {
-        const open = items.some((i) => isActive(location, i.path)) || !closed.includes(group);
+        const hasActive = items.some((i) => isActive(location, i.path));
+        const open = hasActive || opened.includes(group);
         const alert = count(items);
         return (
           <div className="okas-nav-group" key={group} data-open={open}>
             <button type="button" className="okas-nav-label" aria-expanded={open} onClick={() => toggle(group)}>
-              <span>{group}</span>
+              {GROUP_ICON[group]}<span>{group}</span>
               {!open && alert > 0 && <span className="okas-badge" data-tone={tone(items)}>{alert > 99 ? "99+" : alert}</span>}
               <ChevronDown className="okas-nav-chev" size={13} data-open={open} />
             </button>
             {open && sections.map(({ section, items: pages }) => {
               const sKey = `${group}/${section}`;
               const single = sections.length === 1 && pages.length === 1;
-              const sOpen = single || pages.some((i) => isActive(location, i.path)) || !closed.includes(sKey);
+              const sOpen = single || pages.some((i) => isActive(location, i.path)) || opened.includes(sKey);
               const sAlert = count(pages);
               return (
                 <div className="okas-nav-section" key={sKey}>
