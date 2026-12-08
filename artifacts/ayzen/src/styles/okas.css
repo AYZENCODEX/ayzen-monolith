@@ -1140,10 +1140,33 @@ a.okas-step .okas-badge { margin-left: 2px; }
 .okas-compare tr[data-current="true"] { background: rgba(47, 227, 196, .06); }
 @media (prefers-reduced-motion: no-preference) { .okas-bar > i { transition: width .35s ease; } }
 
-/* Sidebar group headers: icon + readable label, like the Sylo rail. */
-.okas-nav { gap: 4px; }
-.okas-nav-label { font-size: 12px; letter-spacing: 0; text-transform: none; padding: 8px 10px; color: var(--ok-text-2); font-weight: 600; }
-.okas-nav-label svg:not(.okas-nav-chev) { width: 15px; height: 15px; color: var(--ok-muted); flex: 0 0 auto; }
+/* Sidebar: compact, quiet, enterprise. Hairline rail for hierarchy, a 2px accent bar for the current page. */
+.okas-nav { gap: 2px; }
+.okas-nav-group { gap: 0; margin-bottom: 2px; }
+.okas-nav-label {
+  font-size: 11.5px; letter-spacing: 0; text-transform: none; font-weight: 600;
+  padding: 6px 8px; gap: 8px; color: var(--ok-text-2); border-radius: 6px;
+}
+.okas-nav-label svg:not(.okas-nav-chev) { width: 14px; height: 14px; color: var(--ok-muted); flex: 0 0 auto; }
 .okas-nav-group[data-open="true"] > .okas-nav-label { color: var(--ok-text); }
 .okas-nav-group[data-open="true"] > .okas-nav-label svg:not(.okas-nav-chev) { color: var(--ok-accent); }
-.okas-nav-group > .okas-nav-section, .okas-nav-group > .okas-nav-item { margin-left: 14px; padding-left: 6px; border-left: 1px solid var(--ok-line, rgba(255,255,255,.08)); }
+.okas-nav-label .okas-nav-chev { width: 12px; height: 12px; }
+.okas-nav-group > .okas-nav-section, .okas-nav-group > .okas-nav-item {
+  margin-left: 15px; padding-left: 4px; border-left: 1px solid var(--ok-line, rgba(255,255,255,.08));
+}
+.okas-nav-sub {
+  font-size: 9.5px; font-weight: 600; letter-spacing: .08em; padding: 7px 8px 3px 8px; color: var(--ok-muted-2);
+}
+.okas-nav-sub:hover { color: var(--ok-text-2); }
+.okas-nav-item {
+  font-size: 11.5px; padding: 5px 8px; gap: 8px; border-radius: 5px; border: 0; position: relative;
+  color: var(--ok-muted);
+}
+.okas-nav-item svg { width: 13px; height: 13px; }
+.okas-nav-item[data-depth="2"] { padding-left: 8px; }
+.okas-nav-item:hover { background: rgba(255,255,255,.04); color: var(--ok-text); }
+.okas-nav-item[data-active="true"] { background: rgba(255,255,255,.05); color: var(--ok-text); font-weight: 600; border: 0; }
+.okas-nav-item[data-active="true"]::before {
+  content: ""; position: absolute; left: -5px; top: 5px; bottom: 5px; width: 2px; border-radius: 2px; background: var(--ok-accent);
+}
+.okas-nav .okas-badge { font-size: 9.5px; min-width: 15px; height: 15px; padding: 0 4px; }

@@ -40,8 +40,14 @@ import Teachers from "./teachers";
 import PaymentsHistory from "./payments-history";
 import PaymentsRevenue from "./payments-revenue";
 import Inbox from "./inbox";
+import Discounts from "./discounts";
+import Expenses from "./expenses";
+import MessageTemplates from "./message-templates";
+import MessageBroadcast from "./message-broadcast";
+import TestsSchedule from "./tests-schedule";
+import TestsResults from "./tests-results";
 import TeacherDetail from "./teacher-detail";
-import { BatchFrame, StudentFrame, TeacherFrame } from "@/components/coaching/detail-frame";
+import { BatchFrame, MessagesFrame, StudentFrame, TeacherFrame, TestsFrame } from "@/components/coaching/detail-frame";
 import { PaymentsFrame } from "@/components/coaching/payments-frame";
 
 function flatten(items: readonly NavItem[]): NavItem[] {
@@ -96,7 +102,13 @@ export default function CoachingPage() {
   else if (location === "/coaching/payments/due") body = <PaymentsFrame><RequirePermission permission="payments.view"><DueList /></RequirePermission></PaymentsFrame>;
   else if (location === "/coaching/payments/verify") body = <PaymentsFrame><RequirePermission permission="payments.verify"><VerifyRequests /></RequirePermission></PaymentsFrame>;
   else if (location === "/coaching/payments/invoices") body = <PaymentsFrame><RequirePermission permission="payments.view"><Invoices /></RequirePermission></PaymentsFrame>;
-  else if (location === "/coaching/students/tests") body = <RequirePermission permission="tests.enter"><TestEntry /></RequirePermission>;
+  else if (location === "/coaching/students/tests") body = <TestsFrame><RequirePermission permission="tests.enter"><TestEntry /></RequirePermission></TestsFrame>;
+  else if (location === "/coaching/tests") body = <TestsFrame><RequirePermission permission="students.view"><TestsSchedule /></RequirePermission></TestsFrame>;
+  else if (location === "/coaching/tests/results") body = <TestsFrame><RequirePermission permission="students.view"><TestsResults /></RequirePermission></TestsFrame>;
+  else if (location === "/coaching/payments/discounts") body = <PaymentsFrame><RequirePermission permission="payments.view"><Discounts /></RequirePermission></PaymentsFrame>;
+  else if (location === "/coaching/payments/expenses") body = <PaymentsFrame><RequirePermission permission="payments.view"><Expenses /></RequirePermission></PaymentsFrame>;
+  else if (location === "/coaching/messages/templates") body = <MessagesFrame><RequirePermission permission="guardian.view"><MessageTemplates /></RequirePermission></MessagesFrame>;
+  else if (location === "/coaching/messages/broadcast") body = <MessagesFrame><RequirePermission permission="settings.manage"><MessageBroadcast /></RequirePermission></MessagesFrame>;
   else if (location === "/coaching/students/progress") body = <RequirePermission permission="students.view"><ProgressReport /></RequirePermission>;
   else if (location === "/coaching/console") body = <RequirePermission permission="console.view"><ConsoleDashboard /></RequirePermission>;
   else if (location === "/coaching/guardians") body = <RequirePermission permission="guardian.view"><Guardians /></RequirePermission>;
@@ -106,7 +118,7 @@ export default function CoachingPage() {
   else if (location === "/coaching/notes") body = <RequirePermission permission="notes.manage"><Notes /></RequirePermission>;
   else if (location === "/coaching/subscription") body = <RequirePermission permission="subscription.manage"><Subscription /></RequirePermission>;
   else if (location === "/coaching/privacy") body = <RequirePermission permission="settings.manage"><Privacy /></RequirePermission>;
-  else if (location === "/coaching/messages") body = <RequirePermission permission="guardian.view"><MessageLog /></RequirePermission>;
+  else if (location === "/coaching/messages") body = <MessagesFrame><RequirePermission permission="guardian.view"><MessageLog /></RequirePermission></MessagesFrame>;
   else if (sheet) body = <BatchFrame id={Number(sheet[1])}><RequirePermission permission="presence.view"><AttendanceSheet id={Number(sheet[1])} /></RequirePermission></BatchFrame>;
   else if (batchView) body = <BatchFrame id={Number(batchView[1])}><RequirePermission permission="batches.view"><BatchDetail id={Number(batchView[1])} /></RequirePermission></BatchFrame>;
   else if (student360) body = <StudentFrame id={Number(student360[1])}><RequirePermission permission="students.view"><Student360 id={Number(student360[1])} /></RequirePermission></StudentFrame>;

@@ -11,6 +11,8 @@ const TABS: { path: string; label: string }[] = [
   { path: "/coaching/payments/verify", label: "Requests" },
   { path: "/coaching/payments/history", label: "History" },
   { path: "/coaching/payments/revenue", label: "Revenue" },
+  { path: "/coaching/payments/discounts", label: "Discounts" },
+  { path: "/coaching/payments/expenses", label: "Expenses" },
 ];
 
 export function PaymentsFrame({ children }: { children: ReactNode }) {

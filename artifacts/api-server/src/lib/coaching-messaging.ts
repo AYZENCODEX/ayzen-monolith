@@ -40,6 +40,8 @@ export type EnqueueInput = {
   invoiceId?: number | null;
   alertId?: number | null;
   channel?: "whatsapp" | "sms" | "log";
+  /** Pre-rendered body (broadcasts). Still goes through the guardian opt-in, plan cap and lapse gates. */
+  bodyOverride?: string;
 };
 
 export type EnqueueResult = { id: number | null; skipped?: string };
@@ -116,7 +118,7 @@ export async function enqueueMessage(input: EnqueueInput): Promise<EnqueueResult
   if (!studentId) return { id: null, skipped: "no_student" };
 
   const guardian = await primaryGuardian(studentId, workspaceId);
-  const body = renderMessage(template, input.ctx ?? {});
+  const body = input.bodyOverride?.trim().slice(0, MESSAGE_LIMITS.bodyMax) || renderMessage(template, input.ctx ?? {});
   if (!body) return { id: null, skipped: "unknown_template" };
 
   let status = "queued";
