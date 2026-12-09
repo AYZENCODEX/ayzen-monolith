@@ -12,6 +12,7 @@ import { loginWithPasskey, browserSupportsWebAuthn } from "@/lib/passkey-api";
 // near oidcReturnTo).
 import { getCurrentSubdomainApp } from "@/lib/subdomain-app";
 import { getRoleHostRedirect } from "@/lib/role-hosts";
+import { resolvePostLoginPath } from "@/lib/post-login";
 import { getSyloOidcRolloutFlag } from "@/lib/sylo-oidc-rollout-flag";
 import { startSyloOidcLogin } from "@/lib/sylo-oidc-login";
 import { getModuleAuthOptions, type ModuleAuthOptions } from "@/lib/module-auth-api";
@@ -158,13 +159,17 @@ export default function Login() {
     }
     // Phase 7: with role hosts on, an admin/moderator/team leader signing in
     // on the wrong host lands on their own (full navigation: new origin).
-    const roleUrl = getRoleHostRedirect(role, role === "admin" ? "/admin/dashboard" : "/dashboard");
+    // resolvePostLoginPath() is the single source of truth for "where does this
+    // role land" — it sends BOTH admin and dev to /admin/dashboard. Previously
+    // this only special-cased `admin`, so a dev account fell through to
+    // /dashboard and, on a module host, got scope-bounced to /coaching.
+    const target = resolvePostLoginPath(role);
+    const roleUrl = getRoleHostRedirect(role, target);
     if (roleUrl) {
       window.location.href = roleUrl;
       return;
     }
-    if (role === "admin") setLocation("/admin/dashboard");
-    else setLocation("/dashboard");
+    setLocation(target);
   }
 
   // Landing pages link here with ?tab=signup (and optionally &username=...).
