@@ -708,6 +708,7 @@
 .okas-card[data-tone="warn"] { border-color: rgba(240, 190, 120, 0.45); background: rgba(240, 190, 120, 0.07); }
 .okas-card[data-tone="danger"] { border-color: rgba(240, 140, 130, 0.45); background: rgba(240, 140, 130, 0.07); }
 .okas-card[data-tone="good"] { border-color: rgba(99, 214, 155, 0.4); background: rgba(99, 214, 155, 0.06); }
+.okas-card[data-tone="info"] { border-color: rgba(120, 190, 255, 0.34); background: rgba(120, 190, 255, 0.05); }
 
 
 /* ── Okas console round 2: batch grid, quick view, roster, heatmap ───────── */

@@ -12,7 +12,7 @@ import {
 const ORDERABLE_PLANS = OKAS_PLAN_CATALOG.filter((p) => !p.contactOnly && p.priceBdt != null);
 
 const taka = (n: number) => `৳${Math.round(n).toLocaleString("en-US")}`;
-const BLANK = { fullName: "", phone: "", email: "", subjects: "", monthlyPay: "", joinedOn: "", status: "active", note: "" };
+const BLANK = { fullName: "", phone: "", email: "", subjects: "", monthlyPay: "", joinedOn: "", status: "active" as "active" | "inactive", note: "" };
 type Draft = typeof BLANK;
 
 function toDraft(t: TeacherRow): Draft {
@@ -43,7 +43,7 @@ function TeacherForm({ teacher, onDone }: { teacher: TeacherRow | null; onDone: 
     const body = { ...d, monthlyPay: d.monthlyPay.trim() || 0 };
     save.mutate({ id: teacher?.id, body }, {
       onSuccess: (r) => {
-        const id = teacher?.id ?? (r as { id: number }).id;
+        const id = teacher?.id ?? r.id;
         if (id && (teacher || picked.length)) assign.mutate({ id, batchIds: picked }, { onSuccess: onDone });
         else onDone();
       },
@@ -147,7 +147,7 @@ function OrderList() {
   const teachers = useTeachers();
   const add = useAddOrder();
   const setStatus = useSetOrderStatus();
-  const [planKey, setPlanKey] = useState(ORDERABLE_PLANS[0]?.key ?? "go");
+  const [planKey, setPlanKey] = useState<string>(ORDERABLE_PLANS[0]?.key ?? "go");
   const [amount, setAmount] = useState(String(ORDERABLE_PLANS[0]?.priceBdt ?? ""));
   const [teacherId, setTeacherId] = useState("");
 
