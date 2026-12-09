@@ -28,7 +28,7 @@ export default function TestsResults() {
           {(tests.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.title} · {dayMonth(t.testDate)}</option>)}
         </Select>
       </div>
-      {!testId ? <Empty title="Choose a test">Results and the ranking show here.</Empty> : detail.isLoading ? <Loading rows={5} /> : detail.isError || !detail.data ? <ErrorNote onRetry={() => detail.refetch()}>Could not load results.</ErrorNote> : (
+      {!testId ? <Empty title="Choose a test">Results and the ranking show here.</Empty> : detail.isLoading ? <Loading rows={5} /> : detail.isError || !detail.data || !detail.data.test ? <ErrorNote onRetry={() => detail.refetch()}>Could not load results.</ErrorNote> : (
         <>
           <p className="okas-hint" style={{ marginBottom: 8 }}>{detail.data.test.title} · out of {detail.data.test.maxMarks} · {ranked.length} marked{absent.length ? `, ${absent.length} without marks` : ""}</p>
           {ranked.length === 0 ? <Empty title="No marks entered yet" /> : (
@@ -38,7 +38,7 @@ export default function TestsResults() {
                   <b style={{ width: 28, textAlign: "right" }}>{s.rank}</b>
                   <Av name={s.name} id={s.id} size="sm" />
                   <span style={{ flex: 1, minWidth: 0 }}>{s.name}</span>
-                  <span>{s.marks}/{detail.data!.test.maxMarks}</span>
+                  <span>{s.marks}/{detail.data.test.maxMarks}</span>
                   <Pill tone={(s.pct ?? 0) >= 60 ? "good" : (s.pct ?? 0) >= 40 ? "warn" : "danger"}>{s.pct ?? 0}% {s.grade ?? ""}</Pill>
                 </div>
               ))}

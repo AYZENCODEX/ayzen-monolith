@@ -388,10 +388,13 @@ const orderKey = ["coaching", "okas", "orders"] as const;
 export function useTeachers() {
   return useQuery({ queryKey: teacherKey, queryFn: () => coachingFetch<{ teachers: TeacherRow[]; payroll: number }>("/teachers") });
 }
+/** Create returns the new id, update returns ok; callers should not have to branch on a union. */
+export type SaveTeacherResult = { ok?: boolean; id?: number };
+
 export function useSaveTeacher() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { id?: number; body: TeacherInput }) =>
+    mutationFn: (v: { id?: number; body: TeacherInput }): Promise<SaveTeacherResult> =>
       v.id
         ? coachingFetch<{ ok: boolean }>(`/teachers/${v.id}`, { method: "PUT", body: JSON.stringify(v.body) })
         : coachingFetch<{ id: number }>("/teachers", { method: "POST", body: JSON.stringify(v.body) }),
