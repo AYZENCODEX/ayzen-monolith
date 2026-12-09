@@ -50,7 +50,8 @@ export function StudentFrame({ id, children }: { id: number; children: ReactNode
 export function TeacherFrame({ id, children }: { id: number; children: ReactNode }) {
   return (
     <TabFrame label="Teacher sections" tabs={[
-      { path: `/coaching/teachers/${id}`, label: "Info" },
+      { path: `/coaching/teachers/${id}`, label: "Students" },
+      { path: `/coaching/teachers/${id}/info`, label: "Info" },
       { path: `/coaching/teachers/${id}/pay`, label: "Pay" },
     ]}>{children}</TabFrame>
   );

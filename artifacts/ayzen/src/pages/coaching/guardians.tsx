@@ -78,7 +78,7 @@ export default function Guardians() {
       <div className="okas-sc-list">
         {rows.map((g, i) => (
           <article key={g.phone} className="okas-sc okas-gd" style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
-            <button type="button" className="okas-sc-main" onClick={() => setOpen(g)} aria-label={`Open ${display(g)}`}>
+            <Link href={`/coaching/guardians/view/${encodeURIComponent(g.phone)}`} className="okas-sc-main" aria-label={`Open ${display(g)}`}>
               <Av name={display(g)} id={g.students[0]?.id ?? 0} size="sm" />
               <span className="okas-sc-id">
                 <b>{display(g)}</b>
@@ -89,7 +89,7 @@ export default function Guardians() {
                 <Pill tone={g.dueBdt > 0 ? "danger" : "good"}>{g.dueBdt > 0 ? `${taka(g.dueBdt)} due` : "No dues"}</Pill>
                 {!g.whatsappOptIn && <Pill tone="muted">No WhatsApp</Pill>}
               </span>
-            </button>
+            </Link>
           </article>
         ))}
       </div>

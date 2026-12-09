@@ -14,3 +14,4 @@ export * from "./tests.mjs";
 export * from "./okas-plans.mjs";
 export * from "./okas-ops.mjs";
 export * from "./okas-steps.mjs";
+export * from "./people.mjs";

@@ -364,3 +364,19 @@ export function firstStepWithError(steps: readonly FormStep[], errors: Record<st
 export function stepHasError(steps: readonly FormStep[], index: number, errors: Record<string, string> | null | undefined): boolean;
 export function stepStatus(steps: readonly FormStep[], index: number, current: number, errors: Record<string, string> | null | undefined): "current" | "done" | "todo" | "error";
 export function stepProgressPct(steps: readonly FormStep[], current: number): number;
+
+// People pages: batch → students, teacher → students, guardian → students.
+export const PEOPLE_AT_RISK_ABSENCE_PCT: number;
+export interface PeopleStudentLike { dueBdt?: number | null; absenceRatePct?: number | null; testPct?: number | null }
+export interface PeopleRollup {
+  students: number; dueBdt: number; dueStudents: number;
+  avgAbsencePct: number; avgTestPct: number | null; atRisk: number;
+}
+export interface TeacherRollup extends PeopleRollup { batches: number }
+export function normalizeGuardianPhone(raw: unknown): string | null;
+export function peopleRollup(students: readonly PeopleStudentLike[] | null | undefined): PeopleRollup;
+export function teacherRollup(
+  students: readonly PeopleStudentLike[] | null | undefined,
+  batches: readonly unknown[] | null | undefined,
+): TeacherRollup;
+export function guardianRollup(students: readonly PeopleStudentLike[] | null | undefined): PeopleRollup;

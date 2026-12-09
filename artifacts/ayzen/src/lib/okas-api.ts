@@ -451,3 +451,57 @@ export function useGuardianDirectory() {
     queryFn: () => coachingFetch<GuardianDirectory>("/guardians"),
   });
 }
+
+// --- hierarchy pages: teacher → students, guardian → students -----------------
+// Shapes mirror the server rollups; `totals` comes from packages/coaching-core so the
+// numbers on the page and the numbers on each card are computed the same way.
+
+export interface RollupTotals {
+  students: number; dueBdt: number; dueStudents: number;
+  avgAbsencePct: number; avgTestPct: number | null; atRisk: number;
+}
+export type TeacherTotals = RollupTotals & { batches: number };
+
+export interface PersonStudentRow {
+  studentId: number; fullName: string; nickname: string | null; schoolCollege: string | null;
+  batches: { id: number; name: string }[];
+  absenceRatePct: number; dueBdt: number; testPct: number | null;
+  guardians?: Guardian[];
+}
+export interface TeacherStudents {
+  teacher: TeacherRow;
+  batches: { id: number; name: string; subject: string | null; classLevel: string | null; capacity: number; status: string; studentCount: number }[];
+  students: PersonStudentRow[];
+  totals: TeacherTotals;
+}
+
+export function useTeacherStudents(id: number | null) {
+  return useQuery({
+    queryKey: ["coaching", "okas", "teacher-students", id ?? 0],
+    enabled: id != null,
+    queryFn: () => coachingFetch<TeacherStudents>(`/teachers/${id}/students`),
+  });
+}
+
+export interface GuardianStudentRow extends Omit<PersonStudentRow, "guardians"> { relation: string }
+export interface GuardianPayment {
+  id: number; studentId: number; amount: number; method: string; status: string;
+  period: string; claimedAt: string; verifiedAt: string | null;
+}
+export interface GuardianDetail {
+  guardian: {
+    phone: string; name: string | null; relation: string; whatsappOptIn: boolean;
+    links: { id: number; studentId: number; name: string | null; relation: string }[];
+  };
+  students: GuardianStudentRow[];
+  payments: GuardianPayment[];
+  totals: RollupTotals;
+}
+
+export function useGuardianDetail(phone: string | null) {
+  return useQuery({
+    queryKey: ["coaching", "okas", "guardian", phone ?? ""],
+    enabled: !!phone,
+    queryFn: () => coachingFetch<GuardianDetail>(`/guardians/${encodeURIComponent(phone || "")}`),
+  });
+}
