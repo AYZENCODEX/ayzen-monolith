@@ -13,7 +13,7 @@ import {
   attendanceHeatmap, planBatchMerge, planStudentMigration, quickView,
   OKAS_PLAN_CATALOG, normalizePlanKey, resolveOkasPlan, todayInDhaka, validateAbsenceRequest, validateBackupRequest,
   validatePlanOverride, canTransitionAbsenceRequest, canTransitionBackupRequest,
-  isIsoDate, can,
+  isIsoDate, can, guardianRollup, normalizeGuardianPhone, teacherRollup,
 } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
@@ -640,6 +640,91 @@ router.get("/coaching/guardians", requireAuth, async (req, res): Promise<void> =
   });
 });
 
+// GET /api/coaching/guardians/:phone — one guardian's page: every child linked to that phone, with
+// the fees still open, attendance and test numbers, plus their last few payments.
+// Phones are stored as typed, so the match ignores spaces, dashes and brackets.
+router.get("/coaching/guardians/:phone", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "guardian.view");
+  if (!m) return;
+  const phone = normalizeGuardianPhone(req.params.phone);
+  if (!phone) { bad(res, "Invalid guardian phone"); return; }
+
+  const rows = await db
+    .select({
+      id: G.id, studentId: G.studentId, name: G.name, phone: G.phone, relation: G.relation,
+      whatsappOptIn: G.whatsappOptIn, studentName: S.fullName, nickname: S.nickname, schoolCollege: S.schoolCollege,
+    })
+    .from(G)
+    .innerJoin(S, eq(S.id, G.studentId))
+    .where(and(eq(G.workspaceId, m.workspaceId), sql`regexp_replace(${G.phone}, '[^0-9+]', '', 'g') = ${phone}`))
+    .orderBy(asc(sql`lower(${S.fullName})`), asc(S.id));
+  if (!rows.length) { res.status(404).json({ error: "Guardian not found" }); return; }
+
+  const ids = [...new Set(rows.map((r) => r.studentId))];
+  const [batchRows, dueRows, att, testRows, payments] = await Promise.all([
+    db.select({ studentId: E.studentId, batchId: B.id, batchName: B.name })
+      .from(E).innerJoin(B, eq(B.id, E.batchId))
+      .where(and(eq(E.workspaceId, m.workspaceId), eq(E.status, "active"), inArray(E.studentId, ids))),
+    db.select({ studentId: I.studentId, n: sql<number>`coalesce(sum(${I.amount}), 0)::int` })
+      .from(I)
+      .where(and(eq(I.workspaceId, m.workspaceId), inArray(I.studentId, ids), sql`${I.status} NOT IN ('paid', 'void')`))
+      .groupBy(I.studentId),
+    db.select({ studentId: A.studentId, status: A.status, n: sql<number>`count(*)::int` })
+      .from(A).where(and(eq(A.workspaceId, m.workspaceId), inArray(A.studentId, ids))).groupBy(A.studentId, A.status),
+    db.select({ studentId: TR.studentId, marks: TR.marks, maxMarks: T.maxMarks })
+      .from(TR).innerJoin(T, eq(T.id, TR.testId))
+      .where(and(eq(TR.workspaceId, m.workspaceId), inArray(TR.studentId, ids))),
+    db.select({
+      id: PAY.id, studentId: I.studentId, amount: PAY.amount, method: PAY.method, status: PAY.status,
+      period: I.period, claimedAt: PAY.claimedAt, verifiedAt: PAY.verifiedAt,
+    })
+      .from(PAY).innerJoin(I, eq(I.id, PAY.invoiceId))
+      .where(and(eq(PAY.workspaceId, m.workspaceId), inArray(I.studentId, ids), sql`${PAY.status} <> 'rejected'`))
+      .orderBy(desc(PAY.claimedAt))
+      .limit(10),
+  ]);
+  const absenceRate = (sid: number) => {
+    const r = att.filter((x) => x.studentId === sid);
+    const get = (st: string) => r.filter((x) => x.status === st).reduce((n, x) => n + x.n, 0);
+    const absent = get("absent"), total = absent + get("present") + get("late");
+    return total ? Math.round((absent / total) * 100) : 0;
+  };
+  const testPct = (sid: number) => {
+    const r = testRows.filter((x) => x.studentId === sid && x.marks != null && x.maxMarks);
+    if (!r.length) return null;
+    return Math.round(r.reduce((n, x) => n + (Number(x.marks) / Number(x.maxMarks)) * 100, 0) / r.length);
+  };
+
+  const students = ids.map((sid) => {
+    const first = rows.find((r) => r.studentId === sid)!;
+    return {
+      studentId: sid,
+      fullName: first.studentName,
+      nickname: first.nickname,
+      schoolCollege: first.schoolCollege,
+      relation: first.relation,
+      batches: batchRows.filter((b) => b.studentId === sid).map((b) => ({ id: b.batchId, name: b.batchName })),
+      dueBdt: dueRows.find((d) => d.studentId === sid)?.n ?? 0,
+      absenceRatePct: absenceRate(sid),
+      testPct: testPct(sid),
+    };
+  });
+
+  const first = rows[0];
+  res.json({
+    guardian: {
+      phone: first.phone,
+      name: rows.find((r) => r.name)?.name ?? null,
+      relation: first.relation,
+      whatsappOptIn: rows.some((r) => r.whatsappOptIn),
+      links: rows.map((r) => ({ id: r.id, studentId: r.studentId, name: r.name, relation: r.relation })),
+    },
+    students,
+    payments,
+    totals: guardianRollup(students),
+  });
+});
+
 // GET /api/coaching/plans/tiers
 router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void> => {
   const m = await requireCoachingPermission(req, res, "console.view");
@@ -1016,6 +1101,108 @@ router.put("/coaching/teachers/:id/batches", requireAuth, async (req, res): Prom
     await db.execute(sql`UPDATE coaching_batches SET teacher_id = ${id} WHERE workspace_id = ${m.workspaceId} AND id IN (${sql.join(ids.map((n) => sql`${n}`), sql`, `)})`);
   }
   res.json({ ok: true });
+});
+
+// GET /api/coaching/teachers/:id/students — the teacher page: the batches this teacher takes and
+// every active student across them. A student enrolled in two of their batches is listed once,
+// carrying both batches, and the numbers match what the batch roster and the student cards show.
+router.get("/coaching/teachers/:id/students", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "admin.view");
+  if (!m) return;
+  const teacherId = parseId(req.params.id);
+  if (!teacherId) { bad(res, "Invalid teacher id"); return; }
+
+  const tRows = await db.execute(sql`SELECT t.id, t.full_name AS "fullName", t.phone, t.email, t.subjects,
+      t.monthly_pay AS "monthlyPay", to_char(t.joined_on,'YYYY-MM-DD') AS "joinedOn", t.status, t.note
+    FROM coaching_teachers t WHERE t.id = ${teacherId} AND t.workspace_id = ${m.workspaceId}`);
+  const teacher = (tRows.rows as any[])[0];
+  if (!teacher) { res.status(404).json({ error: "Teacher not found" }); return; }
+
+  // teacher_id is not in the drizzle batch model (it arrives with schema-migrations), so filter in SQL.
+  const batches = await db
+    .select({ id: B.id, name: B.name, subject: B.subject, classLevel: B.classLevel, capacity: B.capacity, status: B.status })
+    .from(B)
+    .where(and(
+      eq(B.workspaceId, m.workspaceId),
+      sql`${B.id} IN (SELECT id FROM coaching_batches WHERE teacher_id = ${teacherId} AND workspace_id = ${m.workspaceId})`,
+    ))
+    .orderBy(asc(sql`lower(${B.name})`), asc(B.id));
+  const batchIds = batches.map((b) => b.id);
+  const batchName = new Map(batches.map((b) => [b.id, b.name]));
+
+  const enrollmentRows = batchIds.length
+    ? await db
+        .select({ batchId: E.batchId, studentId: S.id, fullName: S.fullName, nickname: S.nickname, schoolCollege: S.schoolCollege })
+        .from(E)
+        .innerJoin(S, eq(S.id, E.studentId))
+        .where(and(eq(E.workspaceId, m.workspaceId), inArray(E.batchId, batchIds), eq(E.status, "active")))
+        .orderBy(asc(sql`lower(${S.fullName})`), asc(S.id))
+    : [];
+  const ids = [...new Set(enrollmentRows.map((r) => r.studentId))];
+
+  const [att, dueRows, testRows, guardianRows] = await Promise.all([
+    ids.length
+      ? db.select({ studentId: A.studentId, status: A.status, n: sql<number>`count(*)::int` })
+          .from(A).where(and(eq(A.workspaceId, m.workspaceId), inArray(A.studentId, ids))).groupBy(A.studentId, A.status)
+      : ([] as { studentId: number; status: string; n: number }[]),
+    ids.length
+      ? db.select({ studentId: I.studentId, n: sql<number>`coalesce(sum(${I.amount}), 0)::int` })
+          .from(I)
+          .where(and(eq(I.workspaceId, m.workspaceId), inArray(I.batchId, batchIds), inArray(I.studentId, ids), sql`${I.status} NOT IN ('paid', 'void')`))
+          .groupBy(I.studentId)
+      : ([] as { studentId: number; n: number }[]),
+    ids.length
+      ? db.select({ studentId: TR.studentId, marks: TR.marks, maxMarks: T.maxMarks })
+          .from(TR).innerJoin(T, eq(T.id, TR.testId))
+          .where(and(eq(TR.workspaceId, m.workspaceId), inArray(T.batchId, batchIds), inArray(TR.studentId, ids)))
+      : ([] as { studentId: number; marks: number | null; maxMarks: number | null }[]),
+    ids.length
+      ? db.select({ id: G.id, studentId: G.studentId, name: G.name, phone: G.phone, relation: G.relation, whatsappOptIn: G.whatsappOptIn })
+          .from(G).where(and(eq(G.workspaceId, m.workspaceId), inArray(G.studentId, ids)))
+      : ([] as { id: number; studentId: number; name: string | null; phone: string; relation: string; whatsappOptIn: boolean }[]),
+  ]);
+  const absenceRate = (sid: number) => {
+    const rows = att.filter((x) => x.studentId === sid);
+    const get = (st: string) => rows.filter((x) => x.status === st).reduce((n, x) => n + x.n, 0);
+    const absent = get("absent"), total = absent + get("present") + get("late");
+    return total ? Math.round((absent / total) * 100) : 0;
+  };
+  const testPct = (sid: number) => {
+    const rows = testRows.filter((x) => x.studentId === sid && x.marks != null && x.maxMarks);
+    if (!rows.length) return null;
+    return Math.round(rows.reduce((n, x) => n + (Number(x.marks) / Number(x.maxMarks)) * 100, 0) / rows.length);
+  };
+
+  const byStudent = new Map<number, {
+    studentId: number; fullName: string; nickname: string | null; schoolCollege: string | null;
+    batches: { id: number; name: string }[]; absenceRatePct: number; dueBdt: number; testPct: number | null;
+    guardians: { id: number; name: string | null; phone: string; relation: string; whatsappOptIn: boolean }[];
+  }>();
+  for (const r of enrollmentRows) {
+    const cur = byStudent.get(r.studentId) ?? {
+      studentId: r.studentId, fullName: r.fullName, nickname: r.nickname, schoolCollege: r.schoolCollege,
+      batches: [], absenceRatePct: 0, dueBdt: 0, testPct: null,
+      guardians: guardianRows.filter((g) => g.studentId === r.studentId),
+    };
+    if (!cur.batches.some((b) => b.id === r.batchId)) cur.batches.push({ id: r.batchId, name: batchName.get(r.batchId) ?? "Batch" });
+    byStudent.set(r.studentId, cur);
+  }
+  const students = [...byStudent.values()].map((s) => ({
+    ...s,
+    absenceRatePct: absenceRate(s.studentId),
+    dueBdt: dueRows.find((d) => d.studentId === s.studentId)?.n ?? 0,
+    testPct: testPct(s.studentId),
+  }));
+
+  const perBatch = new Map<number, number>();
+  for (const r of enrollmentRows) perBatch.set(r.batchId, (perBatch.get(r.batchId) ?? 0) + 1);
+
+  res.json({
+    teacher: { ...teacher, batches: batches.map((b) => ({ id: b.id, name: b.name })) },
+    batches: batches.map((b) => ({ ...b, studentCount: perBatch.get(b.id) ?? 0 })),
+    students,
+    totals: teacherRollup(students, batches),
+  });
 });
 
 // GET /api/coaching/admin/orders

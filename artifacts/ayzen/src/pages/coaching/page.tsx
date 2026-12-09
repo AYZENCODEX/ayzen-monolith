@@ -26,6 +26,7 @@ const ProgressReport = lazy(() => import("./progress-report"));
 const ConsoleDashboard = lazy(() => import("./console"));
 const MessageLog = lazy(() => import("./message-log"));
 const Guardians = lazy(() => import("./guardians"));
+const GuardianDetail = lazy(() => import("./guardian-detail"));
 const CoachingSettings = lazy(() => import("./settings"));
 const ClassCalendar = lazy(() => import("./calendar"));
 const Notes = lazy(() => import("./notes"));
@@ -90,11 +91,12 @@ export default function CoachingPage() {
   const syllabus = /^\/coaching\/batches\/syllabus\/(\d+)$/.exec(location);
   const batchView = /^\/coaching\/batches\/view\/(\d+)$/.exec(location);
   const student360 = /^\/coaching\/students\/360\/(\d+)$/.exec(location);
-  const teacherView = /^\/coaching\/teachers\/(\d+)(\/pay)?$/.exec(location);
+  const teacherView = /^\/coaching\/teachers\/(\d+)(?:\/(students|info|pay))?$/.exec(location);
+  const guardianView = /^\/coaching\/guardians\/view\/([^/]+)$/.exec(location);
   const sheetRoute = sheet;
   void sheetRoute;
   const item = flatten(NAV).find((i) => i.path === location);
-  const title = location === "/coaching/calendar" ? "Class calendar" : location === "/coaching/m/attendance" ? "Register" : sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView || student360 ? "Student" : batchView ? "Batch" : location === "/coaching/batches/merge" ? "Merge" : location === "/coaching/requests" ? "Requests" : location === "/coaching/plans" ? "Plans" : location === "/coaching/admin" ? "Admin" : location === "/coaching/inbox" ? "Inbox" : location === "/coaching/security" ? "Security" : location === "/coaching/developer" ? "Developer Key" : location === "/coaching/connectors" ? "Connector" : location === "/coaching/payments/method" ? "Payment Method" : teacherView ? "Teacher" : location === "/coaching/teachers" ? "Teachers" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
+  const title = location === "/coaching/calendar" ? "Class calendar" : location === "/coaching/m/attendance" ? "Register" : sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView || student360 ? "Student" : batchView ? "Batch" : location === "/coaching/batches/merge" ? "Merge" : location === "/coaching/requests" ? "Requests" : location === "/coaching/plans" ? "Plans" : location === "/coaching/admin" ? "Admin" : location === "/coaching/inbox" ? "Inbox" : location === "/coaching/security" ? "Security" : location === "/coaching/developer" ? "Developer Key" : location === "/coaching/connectors" ? "Connector" : location === "/coaching/payments/method" ? "Payment Method" : teacherView ? "Teacher" : guardianView ? "Guardian" : location === "/coaching/teachers" ? "Teachers" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
 
   let body: ReactNode;
   if (location === "/coaching/batches") body = <RequirePermission permission="batches.view"><BatchDashboard /></RequirePermission>;
@@ -139,7 +141,8 @@ export default function CoachingPage() {
     ? <Redirect to="/coaching/subscription" />
     : <RequirePermission permission="console.view"><PlanTiers /></RequirePermission>;
   else if (location === "/coaching/teachers") body = <RequirePermission permission="admin.view"><Teachers /></RequirePermission>;
-  else if (teacherView) body = <RequirePermission permission="admin.view"><TeacherFrame id={Number(teacherView[1])}><TeacherDetail id={Number(teacherView[1])} tab={teacherView[2] ? "pay" : "info"} /></TeacherFrame></RequirePermission>;
+  else if (teacherView) body = <RequirePermission permission="admin.view"><TeacherFrame id={Number(teacherView[1])}><TeacherDetail id={Number(teacherView[1])} tab={(teacherView[2] as "students" | "info" | "pay" | undefined) ?? "students"} /></TeacherFrame></RequirePermission>;
+  else if (guardianView) body = <RequirePermission permission="guardian.view"><GuardianDetail phone={decodeURIComponent(guardianView[1])} /></RequirePermission>;
   else if (location === "/coaching/inbox") body = <Inbox />;
   else if (location === "/coaching/admin") body = <RequirePermission permission="admin.view"><AdminPortal /></RequirePermission>;
   else if (syllabus) body = <BatchFrame id={Number(syllabus[1])}><RequirePermission permission="batches.view"><BatchSyllabus id={Number(syllabus[1])} /></RequirePermission></BatchFrame>;
