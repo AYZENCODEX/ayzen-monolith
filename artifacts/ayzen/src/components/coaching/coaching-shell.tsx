@@ -2,11 +2,11 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Bell, BookOpen, CalendarDays, ChevronDown, ClipboardCheck, CreditCard, FileText, GraduationCap,
-  LayoutDashboard, Menu, MessageSquare, ReceiptText, Search, Settings, ShieldCheck, Smartphone,
-  Sparkles, TrendingUp, Users, Wallet, X,
+  Bell, BookOpen, Building2, CalendarDays, ChevronDown, ClipboardCheck, CreditCard, FileText,
+  GraduationCap, KeyRound, LayoutDashboard, Menu, MessageSquare, MoreHorizontal, Plug, ReceiptText,
+  Search, Settings, ShieldCheck, Smartphone, Sparkles, TrendingUp, Users, Wallet, X,
 } from "lucide-react";
-import type { NavItem } from "@ayzen/coaching-core";
+import { can, type NavItem } from "@ayzen/coaching-core";
 import { getApiBase } from "@/lib/api-base";
 import { useConsoleSummary } from "@/lib/coaching-extras-api";
 import { Av } from "@/components/coaching/okas/ui";
@@ -72,185 +72,152 @@ function SetupWorkspace() {
   );
 }
 
-/* ---------- nav model ---------- */
+/* ---------- sidebar model ----------
+   The sidebar follows the PR #59 demo tree exactly: Console; Batch > Dashboard,
+   Attendance, Schedules, Inbox; Academics > Test Progress, Notes; Finance > Payments,
+   Request, Payment Method, Revenue; Subscriptions; Settings > Security, Developer Key,
+   Connector. Every entry still routes to a real page and is permission gated, so a
+   teacher role simply sees fewer rows. Screens the demo does not list (student list,
+   guardians, admin portal, plans, ...) stay reachable under a collapsed "More" group
+   so no existing route loses its entry point. */
 
 interface FlatItem { key: string; label: string; path: string; permission: string }
 
-/** Sidebar tree: group > section > page. Anything unlisted lands in Growth > More. */
-const TREE: Record<string, [string, string]> = {
-  "/coaching/console": ["Home", "Overview"],
-  "/coaching/calendar": ["Home", "Overview"],
-  "/coaching/inbox": ["Home", "Overview"],
-  "/coaching/batches": ["Academics", "Batches"],
-  "/coaching/batches/progress": ["Academics", "Batches"],
-  "/coaching/presence": ["Academics", "Attendance"],
-  "/coaching/presence/report": ["Academics", "Attendance"],
-  "/coaching/students/tests": ["Academics", "Tests"],
-  "/coaching/students": ["People", "Students"],
-  "/coaching/students/progress": ["People", "Students"],
-  "/coaching/guardians": ["People", "Guardians"],
-  "/coaching/messages": ["People", "Guardians"],
-  "/coaching/teachers": ["People", "Teachers"],
-  "/coaching/payments": ["Finance", "Collect"],
-  "/coaching/payments/record": ["Finance", "Collect"],
-  "/coaching/payments/due": ["Finance", "Collect"],
-  "/coaching/payments/verify": ["Finance", "Collect"],
-  "/coaching/payments/invoices": ["Finance", "Records"],
-  "/coaching/payments/history": ["Finance", "Records"],
-  "/coaching/payments/revenue": ["Finance", "Reports"],
-  "/coaching/payments/expenses": ["Finance", "Reports"],
-  "/coaching/payments/discounts": ["Finance", "Records"],
-  "/coaching/subscription": ["Workspace", "Plan"],
-  "/coaching/plans": ["Workspace", "Plan"],
-  "/coaching/settings": ["Workspace", "Settings"],
-  "/coaching/privacy": ["Workspace", "Settings"],
-  "/coaching/notes": ["Workspace", "Settings"],
-  "/coaching/admin": ["Workspace", "Admin"],
-};
+type SpecLeaf = { key: string; label: string; path: string; permission: string; icon: ReactNode };
+type SpecEntry =
+  | { kind: "item"; key: string; label: string; path: string; permission: string; icon: ReactNode }
+  | { kind: "group"; key: string; label: string; icon: ReactNode; children: SpecLeaf[] };
 
-const GROUP_ICON: Record<string, ReactNode> = {
-  Home: <LayoutDashboard />,
-  Academics: <BookOpen />,
-  People: <Users />,
-  Finance: <Wallet />,
-  Workspace: <Settings />,
-};
-
-const ICON_OF: Record<string, ReactNode> = {
-  "/coaching/console": <LayoutDashboard />,
-  "/coaching/presence": <ClipboardCheck />,
-  "/coaching/calendar": <CalendarDays />,
-  "/coaching/batches": <BookOpen />,
-  "/coaching/batches/progress": <TrendingUp />,
-  "/coaching/presence/report": <FileText />,
-  "/coaching/students": <Users />,
-  "/coaching/students/tests": <GraduationCap />,
-  "/coaching/students/progress": <TrendingUp />,
-  "/coaching/guardians": <ShieldCheck />,
-  "/coaching/notes": <Sparkles />,
-  "/coaching/payments": <Wallet />,
-  "/coaching/payments/due": <CreditCard />,
-  "/coaching/payments/verify": <ShieldCheck />,
-  "/coaching/payments/invoices": <ReceiptText />,
-  "/coaching/batches/payment": <Wallet />,
-  "/coaching/subscription": <CreditCard />,
-  "/coaching/messages": <MessageSquare />,
-  "/coaching/settings": <Settings />,
-  "/coaching/requests": <ClipboardCheck />,
-  "/coaching/inbox": <ClipboardCheck />,
-  "/coaching/plans": <BookOpen />,
-  "/coaching/payments/record": <CreditCard />,
-  "/coaching/admin": <ShieldCheck />,
-  "/coaching/teachers": <GraduationCap />,
-  "/coaching/payments/history": <FileText />,
-  "/coaching/payments/revenue": <TrendingUp />,
-  "/coaching/payments/discounts": <ReceiptText />,
-  "/coaching/payments/expenses": <Wallet />,
-};
-
-/** Human labels tuned for the console (server labels are long-form menu names). */
-const LABEL_OF: Record<string, string> = {
-  "/coaching/presence": "Today",
-  "/coaching/presence/report": "Absent & late",
-  "/coaching/payments": "Overview",
-  "/coaching/payments/due": "Alerts",
-  "/coaching/payments/verify": "Requests",
-  "/coaching/students/tests": "Tests & marks",
-  "/coaching/students/progress": "Progress",
-  "/coaching/subscription": "Subscription",
-  "/coaching/messages": "Message log",
-  "/coaching/requests": "Absence & backup",
-  "/coaching/inbox": "Inbox",
-  "/coaching/plans": "Plans",
-  "/coaching/admin": "Admin",
-  "/coaching/teachers": "Teachers",
-  "/coaching/payments/record": "Receive",
-  "/coaching/payments/history": "History",
-  "/coaching/payments/revenue": "Revenue",
-  "/coaching/students": "Student list",
-};
-
-/** Pages that exist in the client but not in the server nav list (added this cycle). */
-const CLIENT_EXTRAS: FlatItem[] = [
-  { key: "calendar", label: "Class calendar", path: "/coaching/calendar", permission: "batches.view" },
-  { key: "inbox", label: "Inbox", path: "/coaching/inbox", permission: "requests.view" },
-  { key: "admin", label: "Admin", path: "/coaching/admin", permission: "admin.view" },
-  { key: "teachers", label: "Teachers", path: "/coaching/teachers", permission: "admin.view" },
-  { key: "pay-discounts", label: "Discounts", path: "/coaching/payments/discounts", permission: "payments.view" },
-  { key: "pay-expenses", label: "Expenses", path: "/coaching/payments/expenses", permission: "payments.view" },
-  { key: "payments-record", label: "Take payment", path: "/coaching/payments/record", permission: "payments.view" },
+const SIDEBAR: SpecEntry[] = [
+  { kind: "item", key: "console", label: "Console", path: "/coaching/console", permission: "console.view", icon: <LayoutDashboard /> },
+  {
+    kind: "group", key: "batch", label: "Batch", icon: <BookOpen />,
+    children: [
+      { key: "batch-dashboard", label: "Dashboard", path: "/coaching/batches", permission: "batches.view", icon: <BookOpen /> },
+      { key: "attendance", label: "Attendance", path: "/coaching/presence", permission: "presence.mark", icon: <ClipboardCheck /> },
+      { key: "schedules", label: "Schedules", path: "/coaching/calendar", permission: "batches.view", icon: <CalendarDays /> },
+      { key: "inbox", label: "Inbox", path: "/coaching/inbox", permission: "requests.view", icon: <MessageSquare /> },
+    ],
+  },
+  {
+    kind: "group", key: "academics", label: "Academics", icon: <GraduationCap />,
+    children: [
+      { key: "test-progress", label: "Test Progress", path: "/coaching/tests", permission: "students.view", icon: <TrendingUp /> },
+      { key: "notes", label: "Notes", path: "/coaching/notes", permission: "notes.manage", icon: <Sparkles /> },
+    ],
+  },
+  {
+    kind: "group", key: "finance", label: "Finance", icon: <Wallet />,
+    children: [
+      { key: "payments", label: "Payments", path: "/coaching/payments", permission: "payments.view", icon: <Wallet /> },
+      { key: "payment-request", label: "Request", path: "/coaching/payments/verify", permission: "payments.verify", icon: <ClipboardCheck /> },
+      { key: "payment-method", label: "Payment Method", path: "/coaching/payments/method", permission: "payments.view", icon: <CreditCard /> },
+      { key: "revenue", label: "Revenue", path: "/coaching/payments/revenue", permission: "payments.view", icon: <TrendingUp /> },
+    ],
+  },
+  { kind: "item", key: "subscriptions", label: "Subscriptions", path: "/coaching/subscription", permission: "subscription.manage", icon: <ReceiptText /> },
+  {
+    kind: "group", key: "settings", label: "Settings", icon: <Settings />,
+    children: [
+      { key: "security", label: "Security", path: "/coaching/security", permission: "settings.manage", icon: <ShieldCheck /> },
+      { key: "developer", label: "Developer Key", path: "/coaching/developer", permission: "settings.manage", icon: <KeyRound /> },
+      { key: "connector", label: "Connector", path: "/coaching/connectors", permission: "settings.manage", icon: <Plug /> },
+    ],
+  },
 ];
 
-/** Routes that only act as a create form; they live behind page CTAs, not the sidebar. */
+/** Everything the spec does not list, so old routes keep an entry point. */
+const MORE: FlatItem[] = [
+  { key: "students", label: "Students", path: "/coaching/students", permission: "students.view" },
+  { key: "students-enroll", label: "Enroll student", path: "/coaching/students/new", permission: "students.enroll" },
+  { key: "students-progress", label: "Student progress", path: "/coaching/students/progress", permission: "students.view" },
+  { key: "guardians", label: "Guardians", path: "/coaching/guardians", permission: "guardian.view" },
+  { key: "messages", label: "Message log", path: "/coaching/messages", permission: "guardian.view" },
+  { key: "teachers", label: "Teachers", path: "/coaching/teachers", permission: "admin.view" },
+  { key: "admin", label: "Admin portal", path: "/coaching/admin", permission: "admin.view" },
+  { key: "requests", label: "Absence & backup", path: "/coaching/requests", permission: "requests.view" },
+  { key: "tests-entry", label: "Tests & marks", path: "/coaching/students/tests", permission: "tests.enter" },
+  { key: "tests-results", label: "Test results", path: "/coaching/tests/results", permission: "students.view" },
+  { key: "batch-progress", label: "Batch progress", path: "/coaching/batches/progress", permission: "batches.view" },
+  { key: "presence-report", label: "Absent & late", path: "/coaching/presence/report", permission: "presence.view" },
+  { key: "due-list", label: "Fee alerts", path: "/coaching/payments/due", permission: "payments.view" },
+  { key: "take-payment", label: "Take payment", path: "/coaching/payments/record", permission: "payments.view" },
+  { key: "invoices", label: "Invoices", path: "/coaching/payments/invoices", permission: "payments.view" },
+  { key: "payments-history", label: "Payment history", path: "/coaching/payments/history", permission: "payments.view" },
+  { key: "discounts", label: "Discounts", path: "/coaching/payments/discounts", permission: "payments.view" },
+  { key: "expenses", label: "Expenses", path: "/coaching/payments/expenses", permission: "payments.view" },
+  { key: "plans", label: "Plans", path: "/coaching/plans", permission: "console.view" },
+  { key: "workspace-settings", label: "Workspace settings", path: "/coaching/settings", permission: "settings.manage" },
+  { key: "privacy", label: "Privacy & data", path: "/coaching/privacy", permission: "settings.manage" },
+  { key: "mobile", label: "Mobile register", path: "/coaching/m/attendance", permission: "presence.mark" },
+];
+
+const MORE_ICON: Record<string, ReactNode> = {
+  "/coaching/students": <Users />,
+  "/coaching/students/new": <Users />,
+  "/coaching/students/progress": <TrendingUp />,
+  "/coaching/students/tests": <GraduationCap />,
+  "/coaching/guardians": <ShieldCheck />,
+  "/coaching/messages": <MessageSquare />,
+  "/coaching/teachers": <GraduationCap />,
+  "/coaching/admin": <Building2 />,
+  "/coaching/requests": <ClipboardCheck />,
+  "/coaching/tests/results": <FileText />,
+  "/coaching/batches/progress": <TrendingUp />,
+  "/coaching/presence/report": <FileText />,
+  "/coaching/payments/due": <CreditCard />,
+  "/coaching/payments/record": <CreditCard />,
+  "/coaching/payments/invoices": <ReceiptText />,
+  "/coaching/payments/history": <FileText />,
+  "/coaching/payments/discounts": <ReceiptText />,
+  "/coaching/payments/expenses": <Wallet />,
+  "/coaching/plans": <BookOpen />,
+  "/coaching/settings": <Settings />,
+  "/coaching/privacy": <ShieldCheck />,
+  "/coaching/m/attendance": <Smartphone />,
+};
+
 const HIDDEN = new Set(["/coaching/batches/new", "/coaching/students/new"]);
 
-const GROUP_ORDER = ["Home", "Academics", "People", "Finance", "Workspace"];
-
-function flatten(nav: NavItem[]): FlatItem[] {
-  const out: FlatItem[] = [];
-  const walk = (items: NavItem[], inherited: string) => {
-    for (const item of items) {
-      const permission = item.permission ?? inherited;
-      if (item.children?.length) walk(item.children, permission);
-      else if (item.path) out.push({ key: item.key, label: item.label, path: item.path, permission });
-    }
-  };
-  walk(nav, "students.view");
-  return out;
-}
-
-type NavSection = { section: string; items: FlatItem[] };
-type NavGroup = { group: string; items: FlatItem[]; sections: NavSection[] };
-
-function useGroupedNav(nav: NavItem[]): NavGroup[] {
-  return useMemo(() => {
-    const flat = flatten(nav);
-    const seen = new Set(flat.map((i) => i.path));
-    for (const extra of CLIENT_EXTRAS) {
-      if (seen.has(extra.path)) continue;
-      // Only surface the calendar to roles that can already see batches.
-      if (flat.some((i) => i.path === "/coaching/batches")) flat.push(extra);
-    }
-    const groups = new Map<string, Map<string, FlatItem[]>>();
-    for (const item of flat) {
-      if (HIDDEN.has(item.path)) continue;
-      const [group, section] = TREE[item.path] ?? ["Workspace", "More"];
-      const sections = groups.get(group) ?? new Map<string, FlatItem[]>();
-      const list = sections.get(section) ?? [];
-      list.push({ ...item, label: LABEL_OF[item.path] ?? item.label });
-      sections.set(section, list);
-      groups.set(group, sections);
-    }
-    return GROUP_ORDER.filter((g) => groups.has(g)).map((g) => {
-      const sections = [...groups.get(g)!.entries()].map(([section, items]) => ({ section, items }));
-      return { group: g, sections, items: sections.flatMap((x) => x.items) };
-    });
-  }, [nav]);
-}
-
-const MOBILE_TABS = [
-  { label: "Console", path: "/coaching/console", icon: <LayoutDashboard /> },
-  { label: "Students", path: "/coaching/students", icon: <Users /> },
-  { label: "Register", path: "/coaching/m/attendance", icon: <ClipboardCheck /> },
-  { label: "Fees", path: "/coaching/payments", icon: <Wallet /> },
+/** Detail routes that should keep their parent row lit. */
+const LIT_BY_PREFIX: [string, string[]][] = [
+  ["/coaching/batches", ["/coaching/batches/view/", "/coaching/batches/edit/", "/coaching/batches/syllabus/", "/coaching/batches/merge", "/coaching/batches/progress"]],
+  ["/coaching/students", ["/coaching/students/view/", "/coaching/students/edit/", "/coaching/students/360/"]],
+  ["/coaching/teachers", ["/coaching/teachers/"]],
+  ["/coaching/tests", ["/coaching/tests/results"]],
+  ["/coaching/presence", ["/coaching/presence/batch/", "/coaching/presence/report"]],
+  ["/coaching/inbox", ["/coaching/inbox/"]],
+  ["/coaching/messages", ["/coaching/messages/templates", "/coaching/messages/broadcast"]],
 ];
 
 function isActive(location: string, path: string): boolean {
   if (location === path) return true;
-  // "/coaching/students" should stay lit on a student detail page, but not steal "/coaching/students/tests".
-  if (path === "/coaching/messages") return location.startsWith("/coaching/messages");
-  if (path === "/coaching/students/tests") return location === path || location.startsWith("/coaching/tests");
-  if (path === "/coaching/teachers") return location.startsWith("/coaching/teachers/");
-  if (path === "/coaching/inbox") return location.startsWith("/coaching/inbox");
-  if (path === "/coaching/students") return location.startsWith("/coaching/students/view") || location.startsWith("/coaching/students/new");
-  if (path === "/coaching/batches") return location.startsWith("/coaching/batches/") && !HIDDEN.has("/coaching/batches") && !location.startsWith("/coaching/batches/progress") && !location.startsWith("/coaching/batches/new");
-  return false;
+  const prefixes = LIT_BY_PREFIX.find(([base]) => base === path)?.[1] ?? [];
+  return prefixes.some((p) => location.startsWith(p));
 }
 
-function NavList({ groups, badges, onNavigate }: { groups: NavGroup[]; badges: Record<string, { count: number; tone?: "warn" | "danger" }>; onNavigate?: () => void }) {
+function NavRow({
+  item, active, badge, onNavigate, depth,
+}: {
+  item: SpecLeaf | FlatItem; active: boolean; badge?: { count: number; tone?: "warn" | "danger" };
+  onNavigate?: () => void; depth: 1 | 2;
+}) {
+  const icon = "icon" in item ? item.icon : MORE_ICON[item.path] ?? <LayoutDashboard />;
+  return (
+    <Link href={item.path} onClick={onNavigate} className="okas-nav-item" data-depth={String(depth)} data-active={active}>
+      {icon}
+      <span>{item.label}</span>
+      {badge && badge.count > 0 && <span className="okas-badge" data-tone={badge.tone}>{badge.count > 99 ? "99+" : badge.count}</span>}
+    </Link>
+  );
+}
+
+function NavList({
+  role, badges, onNavigate,
+}: {
+  role: string; badges: Record<string, { count: number; tone?: "warn" | "danger" }>; onNavigate?: () => void;
+}) {
   const [location] = useLocation();
-  // Three levels: group > section > page. Every group and section collapses; the one
-  // holding the current page opens itself, and what the user opened is remembered.
   const [opened, setOpened] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem("okas.nav.open");
@@ -260,6 +227,7 @@ function NavList({ groups, badges, onNavigate }: { groups: NavGroup[]; badges: R
       return [];
     }
   });
+
   function toggle(key: string) {
     setOpened((prev) => {
       const next = prev.includes(key) ? prev.filter((g) => g !== key) : [...prev, key];
@@ -271,51 +239,66 @@ function NavList({ groups, badges, onNavigate }: { groups: NavGroup[]; badges: R
       return next;
     });
   }
-  const count = (items: FlatItem[]) => items.reduce((n, i) => n + (badges[i.path]?.count ?? 0), 0);
-  const tone = (items: FlatItem[]) => items.map((i) => badges[i.path]).find((b) => b && b.count > 0)?.tone;
+
+  const allowed = (permission: string) => can(role, permission);
+  const more = MORE.filter((m) => !HIDDEN.has(m.path) && allowed(m.permission));
+  const moreActive = more.some((m) => isActive(location, m.path));
+  const moreOpen = moreActive || opened.includes("more");
+  const moreCount = more.reduce((n, m) => n + (badges[m.path]?.count ?? 0), 0);
+
   return (
-    <nav className="okas-nav">
-      {groups.map(({ group, items, sections }) => {
-        const hasActive = items.some((i) => isActive(location, i.path));
-        const open = hasActive || opened.includes(group);
-        const alert = count(items);
+    <nav className="okas-nav" aria-label="Okass modules">
+      {SIDEBAR.map((entry) => {
+        if (entry.kind === "item") {
+          if (!allowed(entry.permission)) return null;
+          return (
+            <div className="okas-nav-group" key={entry.key}>
+              <NavRow item={entry} active={isActive(location, entry.path)} badge={badges[entry.path]} onNavigate={onNavigate} depth={1} />
+            </div>
+          );
+        }
+        const kids = entry.children.filter((c) => allowed(c.permission));
+        if (!kids.length) return null;
+        const hasActive = kids.some((c) => isActive(location, c.path));
+        const open = hasActive || opened.includes(entry.key);
+        const count = kids.reduce((n, c) => n + (badges[c.path]?.count ?? 0), 0);
+        const tone = kids.map((c) => badges[c.path]).find((b) => b && b.count > 0)?.tone;
         return (
-          <div className="okas-nav-group" key={group} data-open={open}>
-            <button type="button" className="okas-nav-label" aria-expanded={open} onClick={() => toggle(group)}>
-              {GROUP_ICON[group]}<span>{group}</span>
-              {!open && alert > 0 && <span className="okas-badge" data-tone={tone(items)}>{alert > 99 ? "99+" : alert}</span>}
-              <ChevronDown className="okas-nav-chev" size={13} data-open={open} />
+          <div className="okas-nav-group" key={entry.key} data-open={open}>
+            <button type="button" className="okas-nav-label" aria-expanded={open} onClick={() => toggle(entry.key)}>
+              {entry.icon}
+              <span>{entry.label}</span>
+              {!open && count > 0 && <span className="okas-badge" data-tone={tone}>{count > 99 ? "99+" : count}</span>}
+              <ChevronDown className="okas-nav-chev" data-open={open} />
             </button>
-            {open && sections.map(({ section, items: pages }) => {
-              const sKey = `${group}/${section}`;
-              const single = sections.length === 1 && pages.length === 1;
-              const sOpen = single || pages.some((i) => isActive(location, i.path)) || opened.includes(sKey);
-              const sAlert = count(pages);
-              return (
-                <div className="okas-nav-section" key={sKey}>
-                  {!single && (
-                    <button type="button" className="okas-nav-sub" aria-expanded={sOpen} onClick={() => toggle(sKey)}>
-                      <ChevronDown className="okas-nav-chev" size={11} data-open={sOpen} />
-                      <span>{section}</span>
-                      {!sOpen && sAlert > 0 && <span className="okas-badge" data-tone={tone(pages)}>{sAlert > 99 ? "99+" : sAlert}</span>}
-                    </button>
-                  )}
-                  {sOpen && pages.map((item) => {
-                    const badge = badges[item.path];
-                    return (
-                      <Link key={item.key} href={item.path} onClick={onNavigate} className="okas-nav-item" data-depth={single ? "1" : "2"} data-active={isActive(location, item.path)}>
-                        {ICON_OF[item.path] ?? <LayoutDashboard />}
-                        <span>{item.label}</span>
-                        {badge && badge.count > 0 && <span className="okas-badge" data-tone={badge.tone}>{badge.count > 99 ? "99+" : badge.count}</span>}
-                      </Link>
-                    );
-                  })}
-                </div>
-              );
-            })}
+            {open && (
+              <div className="okas-nav-section">
+                {kids.map((leaf) => (
+                  <NavRow key={leaf.key} item={leaf} active={isActive(location, leaf.path)} badge={badges[leaf.path]} onNavigate={onNavigate} depth={2} />
+                ))}
+              </div>
+            )}
           </div>
         );
       })}
+
+      {more.length > 0 && (
+        <div className="okas-nav-group" data-open={moreOpen}>
+          <button type="button" className="okas-nav-label" aria-expanded={moreOpen} onClick={() => toggle("more")}>
+            <MoreHorizontal />
+            <span>More</span>
+            {!moreOpen && moreCount > 0 && <span className="okas-badge" data-tone="warn">{moreCount > 99 ? "99+" : moreCount}</span>}
+            <ChevronDown className="okas-nav-chev" data-open={moreOpen} />
+          </button>
+          {moreOpen && (
+            <div className="okas-nav-section">
+              {more.map((item) => (
+                <NavRow key={item.key} item={item} active={isActive(location, item.path)} badge={badges[item.path]} onNavigate={onNavigate} depth={2} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </nav>
   );
 }
@@ -323,14 +306,35 @@ function NavList({ groups, badges, onNavigate }: { groups: NavGroup[]; badges: R
 function Brand() {
   return (
     <div className="okas-brand">
-      <OkassMark size={32} />
+      <OkassMark size={30} />
       <div>
-        <div className="okas-brand-name" style={{ textTransform: "none", letterSpacing: "-0.02em", fontSize: 17, fontWeight: 700 }}>okass</div>
+        <div className="okas-brand-name">okass</div>
         <div className="okas-brand-sub">Coaching console</div>
       </div>
     </div>
   );
 }
+
+function crumbFor(location: string): [string, string] {
+  for (const entry of SIDEBAR) {
+    if (entry.kind === "item") {
+      if (isActive(location, entry.path)) return ["Console", entry.label];
+      continue;
+    }
+    const child = entry.children.find((c) => isActive(location, c.path));
+    if (child) return [entry.label, child.label];
+  }
+  const extra = MORE.find((m) => isActive(location, m.path));
+  if (extra) return ["More", extra.label];
+  return ["Okass", "Workspace"];
+}
+
+const MOBILE_TABS = [
+  { label: "Console", path: "/coaching/console", icon: <LayoutDashboard /> },
+  { label: "Batches", path: "/coaching/batches", icon: <BookOpen /> },
+  { label: "Register", path: "/coaching/m/attendance", icon: <ClipboardCheck /> },
+  { label: "Fees", path: "/coaching/payments", icon: <Wallet /> },
+];
 
 export function CoachingShell({ title, children }: { title: string; children?: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
@@ -338,10 +342,16 @@ export function CoachingShell({ title, children }: { title: string; children?: R
   const [location, navigate] = useLocation();
   const { data, isLoading, isError } = useCoachingMe();
 
-  const canConsole = !isLoading && !!data && !("needsSetup" in data);
-  const { data: summary } = useConsoleSummary(14, canConsole);
+  const ready = !isLoading && !!data && !("needsSetup" in data);
+  const { data: summary } = useConsoleSummary(14, ready);
 
-  const groups = useGroupedNav(data && !("needsSetup" in data) ? data.nav : []);
+  const badges = useMemo<Record<string, { count: number; tone?: "warn" | "danger" }>>(() => ({
+    "/coaching/payments/due": { count: summary?.money.overdueCount ?? 0, tone: "danger" },
+    "/coaching/payments/verify": { count: summary?.money.pendingClaims ?? 0, tone: "warn" },
+    "/coaching/payments": { count: summary?.money.pendingClaims ?? 0, tone: "warn" },
+    "/coaching/inbox": { count: (summary?.money.overdueCount ?? 0) + (summary?.money.pendingClaims ?? 0), tone: (summary?.money.overdueCount ?? 0) > 0 ? "danger" : "warn" },
+    "/coaching/messages": { count: summary?.messages.failed ?? 0, tone: "danger" },
+  }), [summary]);
 
   if (isLoading) {
     return (
@@ -366,20 +376,13 @@ export function CoachingShell({ title, children }: { title: string; children?: R
   }
   if ("needsSetup" in data) return <SetupWorkspace />;
 
-  const activeItem = groups.flatMap((g) => g.items).find((i) => i.path === location);
-  const pageLabel = activeItem?.label ?? title;
-  const groupLabel = groups.find((g) => g.items.some((i) => i.path === location))?.group ?? "Workspace";
+  const [groupLabel, pageLabel] = crumbFor(location);
+  const headline = pageLabel === "Workspace" ? title : pageLabel;
+  const role = data.role;
   const today = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
   const month = new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "Asia/Dhaka" });
-
-  const badges: Record<string, { count: number; tone?: "warn" | "danger" }> = {
-    "/coaching/payments/due": { count: summary?.money.overdueCount ?? 0, tone: "danger" },
-    "/coaching/payments/verify": { count: summary?.money.pendingClaims ?? 0, tone: "warn" },
-    "/coaching/inbox": { count: (summary?.money.overdueCount ?? 0) + (summary?.money.pendingClaims ?? 0), tone: (summary?.money.overdueCount ?? 0) > 0 ? "danger" : "warn" },
-    "/coaching/messages": { count: summary?.messages.failed ?? 0, tone: "danger" },
-    "/coaching/presence": { count: 0 },
-  };
   const alerts = (summary?.money.pendingClaims ?? 0) + (summary?.messages.failed ?? 0) + (summary?.money.overdueCount ?? 0);
+  const initials = data.workspace.name.slice(0, 2).toUpperCase();
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -394,28 +397,29 @@ export function CoachingShell({ title, children }: { title: string; children?: R
         <aside className="okas-sidebar">
           <Brand />
           <button type="button" className="okas-switcher">
-            <span style={{ width: 20, height: 20, borderRadius: 6, background: "linear-gradient(150deg,#2fe3c4,#128474)", display: "grid", placeItems: "center", fontSize: 9, fontWeight: 800, color: "#04231e", flex: "0 0 auto" }}>
-              {data.workspace.name.slice(0, 2).toUpperCase()}
+            <span
+              style={{
+                width: 22, height: 22, borderRadius: 7, background: "var(--ok-forest)", display: "grid",
+                placeItems: "center", fontSize: 9, fontWeight: 800, color: "#FFFFFF", flex: "0 0 auto",
+              }}
+            >
+              {initials}
             </span>
             <span style={{ minWidth: 0 }}>
               <span className="okas-switcher-name" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{data.workspace.name}</span>
-              <span className="okas-switcher-meta" style={{ display: "block" }}>{data.role} · {data.workspace.planKey}</span>
+              <span className="okas-switcher-meta" style={{ display: "block" }}>{data.workspace.planKey} plan</span>
             </span>
             <ChevronDown className="okas-switcher-chev" size={14} />
           </button>
 
-          <NavList groups={groups} badges={badges} />
+          <NavList role={role} badges={badges} />
 
           <div className="okas-sidebar-foot">
-            <Link href="/coaching/settings" className="okas-nav-item" data-active={location === "/coaching/settings"}>
-              <Settings />
-              <span>Settings</span>
-            </Link>
             <div className="okas-user">
               <Av name={data.workspace.name} id={data.workspace.id} size="sm" />
               <div style={{ minWidth: 0 }}>
-                <div className="okas-user-name">{data.role}</div>
-                <div className="okas-user-role">{data.workspace.planKey} plan</div>
+                <div className="okas-user-name">{role}</div>
+                <div className="okas-user-role">{data.workspace.name}</div>
               </div>
             </div>
           </div>
@@ -426,7 +430,7 @@ export function CoachingShell({ title, children }: { title: string; children?: R
             <div className="okas-crumbs">
               <span>{groupLabel}</span>
               <span className="okas-crumbs-sep">/</span>
-              <b>{pageLabel}</b>
+              <b>{headline}</b>
             </div>
             <div className="okas-topbar-right">
               <form className="okas-search" onSubmit={submitSearch} role="search">
@@ -434,13 +438,13 @@ export function CoachingShell({ title, children }: { title: string; children?: R
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search students, phone, batch" aria-label="Search students" />
                 <span className="okas-kbd">↵</span>
               </form>
-              <span className="okas-term">{month}</span>
               <span className="okas-term">{today}</span>
-              <Link href="/coaching/messages" className="okas-icon-btn" aria-label="Message log">
+              <span className="okas-term okas-hide-sm">{month}</span>
+              <Link href="/coaching/inbox" className="okas-icon-btn" aria-label="Inbox">
                 <Bell />
                 {alerts > 0 && <i className="okas-dot" />}
               </Link>
-              <Link href="/coaching/settings" className="okas-icon-btn" aria-label="Settings">
+              <Link href="/coaching/settings" className="okas-icon-btn" aria-label="Workspace settings">
                 <Settings />
               </Link>
             </div>
@@ -450,9 +454,9 @@ export function CoachingShell({ title, children }: { title: string; children?: R
             <button type="button" className="okas-icon-btn" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>
               <Menu />
             </button>
-            <OkassMark size={28} />
+            <OkassMark size={26} />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pageLabel}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{headline}</div>
               <div style={{ fontSize: 10, color: "var(--ok-muted)" }}>{data.workspace.name}</div>
             </div>
           </div>
@@ -462,8 +466,8 @@ export function CoachingShell({ title, children }: { title: string; children?: R
       </div>
 
       <nav className="okas-bottomnav" aria-label="Primary">
-        {MOBILE_TABS.filter((t) => t.path !== "/coaching/m/attendance" || groups.some((g) => g.items.some((i) => i.path === "/coaching/presence"))).map((t) => (
-          <Link key={t.path} href={t.path} data-active={location === t.path || (t.path === "/coaching/students" && location.startsWith("/coaching/students/"))}>
+        {MOBILE_TABS.filter((t) => t.path !== "/coaching/m/attendance" || can(role, "presence.mark")).map((t) => (
+          <Link key={t.path} href={t.path} data-active={isActive(location, t.path)}>
             {t.icon}
             <span>{t.label}</span>
           </Link>
@@ -477,7 +481,7 @@ export function CoachingShell({ title, children }: { title: string; children?: R
       {drawer && (
         <>
           <button type="button" className="okas-drawer-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />
-          <aside className="okas-drawer" style={{ width: "min(86vw, 320px)" }}>
+          <aside className="okas-drawer">
             <div className="okas-drawer-head">
               <Brand />
               <button type="button" className="okas-icon-btn" style={{ marginLeft: "auto" }} aria-label="Close" onClick={() => setDrawer(false)}>
@@ -485,15 +489,11 @@ export function CoachingShell({ title, children }: { title: string; children?: R
               </button>
             </div>
             <div className="okas-drawer-body">
-              <NavList groups={groups} badges={badges} onNavigate={() => setDrawer(false)} />
-              <Link href="/coaching/m/attendance" className="okas-nav-item" onClick={() => setDrawer(false)}>
-                <Smartphone />
-                <span>Mobile register</span>
-              </Link>
+              <NavList role={role} badges={badges} onNavigate={() => setDrawer(false)} />
             </div>
             <div className="okas-drawer-foot">
               <Link href="/coaching/settings" className="okas-btn" data-block="true" onClick={() => setDrawer(false)}>
-                <Settings /> Settings
+                <Settings /> Workspace settings
               </Link>
             </div>
           </aside>

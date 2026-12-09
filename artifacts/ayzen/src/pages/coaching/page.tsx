@@ -47,6 +47,10 @@ import MessageBroadcast from "./message-broadcast";
 import TestsSchedule from "./tests-schedule";
 import TestsResults from "./tests-results";
 import TeacherDetail from "./teacher-detail";
+import SecurityPage from "./security";
+import DeveloperKeyPage from "./developer-key";
+import ConnectorsPage from "./connectors";
+import PaymentMethodPage from "./payment-method";
 import { BatchFrame, MessagesFrame, StudentFrame, TeacherFrame, TestsFrame } from "@/components/coaching/detail-frame";
 import { PaymentsFrame } from "@/components/coaching/payments-frame";
 
@@ -87,7 +91,7 @@ export default function CoachingPage() {
   const sheetRoute = sheet;
   void sheetRoute;
   const item = flatten(NAV).find((i) => i.path === location);
-  const title = location === "/coaching/calendar" ? "Class calendar" : location === "/coaching/m/attendance" ? "Register" : sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView || student360 ? "Student" : batchView ? "Batch" : location === "/coaching/batches/merge" ? "Merge" : location === "/coaching/requests" ? "Requests" : location === "/coaching/plans" ? "Plans" : location === "/coaching/admin" ? "Admin" : location === "/coaching/inbox" ? "Inbox" : teacherView ? "Teacher" : location === "/coaching/teachers" ? "Teachers" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
+  const title = location === "/coaching/calendar" ? "Class calendar" : location === "/coaching/m/attendance" ? "Register" : sheet ? "Attendance" : syllabus ? "Syllabus" : batchEdit ? "Edit Batch" : studentView || student360 ? "Student" : batchView ? "Batch" : location === "/coaching/batches/merge" ? "Merge" : location === "/coaching/requests" ? "Requests" : location === "/coaching/plans" ? "Plans" : location === "/coaching/admin" ? "Admin" : location === "/coaching/inbox" ? "Inbox" : location === "/coaching/security" ? "Security" : location === "/coaching/developer" ? "Developer Key" : location === "/coaching/connectors" ? "Connector" : location === "/coaching/payments/method" ? "Payment Method" : teacherView ? "Teacher" : location === "/coaching/teachers" ? "Teachers" : studentEdit ? "Edit Student" : (item?.label ?? "Coaching");
 
   let body: ReactNode;
   if (location === "/coaching/batches") body = <RequirePermission permission="batches.view"><BatchDashboard /></RequirePermission>;
@@ -115,6 +119,10 @@ export default function CoachingPage() {
   else if (location === "/coaching/calendar") body = <RequirePermission permission="batches.view"><ClassCalendar /></RequirePermission>;
   else if (location === "/coaching/m/attendance") body = <RequirePermission permission="presence.mark"><MobileRegister /></RequirePermission>;
   else if (location === "/coaching/settings") body = <RequirePermission permission="settings.manage"><CoachingSettings /></RequirePermission>;
+  else if (location === "/coaching/security") body = <RequirePermission permission="settings.manage"><SecurityPage /></RequirePermission>;
+  else if (location === "/coaching/developer") body = <RequirePermission permission="settings.manage"><DeveloperKeyPage /></RequirePermission>;
+  else if (location === "/coaching/connectors") body = <RequirePermission permission="settings.manage"><ConnectorsPage /></RequirePermission>;
+  else if (location === "/coaching/payments/method") body = <PaymentsFrame><RequirePermission permission="payments.view"><PaymentMethodPage /></RequirePermission></PaymentsFrame>;
   else if (location === "/coaching/notes") body = <RequirePermission permission="notes.manage"><Notes /></RequirePermission>;
   else if (location === "/coaching/subscription") body = <RequirePermission permission="subscription.manage"><Subscription /></RequirePermission>;
   else if (location === "/coaching/privacy") body = <RequirePermission permission="settings.manage"><Privacy /></RequirePermission>;

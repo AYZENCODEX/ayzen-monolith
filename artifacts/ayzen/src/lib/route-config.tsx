@@ -592,6 +592,10 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/coaching/notes", component: CoachingPage },
   { path: "/coaching/subscription", component: CoachingPage },
   { path: "/coaching/settings", component: CoachingPage },
+  { path: "/coaching/security", component: CoachingPage },
+  { path: "/coaching/developer", component: CoachingPage },
+  { path: "/coaching/connectors", component: CoachingPage },
+  { path: "/coaching/payments/method", component: CoachingPage },
 ];
 
 // ─── Page list for the per-page theme/layout override picker ──────────────────
