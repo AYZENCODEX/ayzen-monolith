@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { okasPlan } from "@ayzen/coaching-core";
 import { useCoachingMe } from "@/components/coaching/coaching-shell";
-import { Card, PageHead, Pill } from "@/components/coaching/okas/ui";
+import { Card, ErrorNote, PageHead, Pill } from "@/components/coaching/okas/ui";
+import { Lines } from "@/components/coaching/okas/skeleton";
 import { Field, Text } from "@/components/coaching/okas/form";
 import { usePaymentsOverview, useSaveDueDay } from "@/lib/coaching-payments-api";
 
 /** Settings — workspace details and the monthly invoice due day. */
 export default function CoachingSettings() {
-  const me = useCoachingMe().data;
+  const meQuery = useCoachingMe();
+  const me = meQuery.data;
   const overview = usePaymentsOverview(null);
   const save = useSaveDueDay();
   const [day, setDay] = useState("");
@@ -36,7 +38,11 @@ export default function CoachingSettings() {
               {row("Status", <Pill tone={ws.status === "active" ? "good" : "warn"} dot>{ws.status}</Pill>)}
               {row("Your role", <span style={{ textTransform: "capitalize" }}>{me && "role" in me ? me.role : "-"}</span>)}
             </div>
-          ) : <p className="okas-sub" role="status">Loading...</p>}
+          ) : meQuery.isError ? (
+            <ErrorNote onRetry={() => void meQuery.refetch()}>Could not load the workspace.</ErrorNote>
+          ) : (
+            <Lines rows={4} />
+          )}
         </Card>
 
         <Card title="Fees" sub="Invoices are generated monthly and fall due on this day">

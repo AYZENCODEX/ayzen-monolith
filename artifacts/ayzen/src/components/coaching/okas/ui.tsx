@@ -83,7 +83,7 @@ export function Stat({
 export function Card({
   title, sub, right, children, flush, className, tone,
 }: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; flush?: boolean; className?: string;
-  tone?: "warn" | "danger" | "good" }) {
+  tone?: "warn" | "danger" | "good" | "info" }) {
   return (
     <section className={`okas-card ${className ?? ""}`} data-tone={tone} data-flush={flush ? "true" : undefined}>
       {(title || right) && (
