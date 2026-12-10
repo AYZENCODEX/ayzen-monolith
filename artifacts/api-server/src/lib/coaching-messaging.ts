@@ -44,7 +44,12 @@ export type EnqueueInput = {
   bodyOverride?: string;
 };
 
-export type EnqueueResult = { id: number | null; skipped?: string };
+/**
+ * `status` is the row's own status: `queued` means the sweep will send it, `held` means the plan cap or a lapsed
+ * subscription paused it (the row stays for the retry), `skipped` means it will never be sent. Callers that act on the
+ * message existing (the alert queue) must look at `status`, not at `id`.
+ */
+export type EnqueueResult = { id: number | null; status?: "queued" | "held" | "skipped"; skipped?: string };
 
 type GuardianRow = { id: number; phone: string | null; optIn: boolean };
 
@@ -82,7 +87,7 @@ export async function messageUsage(workspaceId: number): Promise<{ lapsed: boole
          FROM coaching_messages
         WHERE workspace_id = ${workspaceId}::int
           AND created_at >= date_trunc('month', (now() AT TIME ZONE 'Asia/Dhaka'))
-          AND status IN ('queued', 'sent', 'held'))::int AS used
+          AND status IN ('queued', 'sending', 'sent'))::int AS used
   `);
   const row = (res.rows ?? [{}])[0] as { students?: number; period_end?: string | null; used?: number; plan_key?: string | null };
   return {
@@ -165,7 +170,9 @@ export async function enqueueMessage(input: EnqueueInput): Promise<EnqueueResult
       RETURNING id
     `);
     const id = (res.rows[0] as { id: number } | undefined)?.id ?? null;
-    return { id, skipped: id ? undefined : "duplicate", ...(id && status === "skipped" ? { skipped: reason ?? "skipped" } : {}) };
+    if (!id) return { id: null, skipped: "duplicate" };
+    // A held (or skipped) row is not a send: report its status and its reason so the alert queue cannot call it delivered.
+    return { id, status: status as "queued" | "held" | "skipped", skipped: status === "queued" ? undefined : reason ?? status };
   } catch (err) {
     // A messaging problem must never fail the business action that triggered it.
     console.error("[coaching-messaging] enqueue failed", err instanceof Error ? err.message : err);
@@ -233,7 +240,16 @@ export async function queueInvoiceMessages(limit = MESSAGE_LIMITS.batchSize): Pr
   return queued;
 }
 
-/** Pending absence/late alerts -> guardian messages. The alert is marked `sent` once its message exists. */
+/**
+ * Pending absence/late alerts -> guardian messages.
+ *
+ * An alert is only marked `sent` once its message is actually `queued` (or already sent): a message that was held by the
+ * monthly cap or a lapsed subscription never reached the guardian, so the alert has to stay `pending` — both so a later
+ * sweep can send it and so the alert is not hidden behind a dedupe key that belongs to a message nobody received.
+ *
+ * An alert whose message can never be sent (opted out, no guardian, the plan does not include this alert) is `cancelled`
+ * instead of pending forever: the reason stays on the message row and the alert stops starving the batch.
+ */
 export async function queueAlertMessages(limit = MESSAGE_LIMITS.batchSize): Promise<number> {
   const res = await db.execute(sql`
     SELECT a.id, a.workspace_id, a.kind, at.minutes_late, at.student_id, sess.session_date, s.full_name
@@ -246,31 +262,114 @@ export async function queueAlertMessages(limit = MESSAGE_LIMITS.batchSize): Prom
     LIMIT ${limit}::int
   `);
   let queued = 0;
+  const allowances = new Map<number, { lapsed: boolean; cap: number | null; used: number }>();
+
   for (const row of res.rows as {
     id: number; workspace_id: number; kind: "absent" | "late"; minutes_late: number | null;
     student_id: number; session_date: string; full_name: string;
   }[]) {
     const template = row.kind === "absent" ? MESSAGE_TEMPLATES.absent : MESSAGE_TEMPLATES.late;
+    const dedupeKey = `alert:${row.id}`;
     const out = await enqueueMessage({
       workspaceId: row.workspace_id,
       studentId: row.student_id,
       template,
       alertId: row.id,
-      dedupeKey: `alert:${row.id}`,
+      dedupeKey,
       ctx: {
         student: row.full_name,
         date: String(row.session_date).slice(0, 10),
         minutes: row.minutes_late ?? 0,
       },
     });
-    if (out.id) {
-      await db.execute(sql`
-        UPDATE coaching_alert_queue SET status = 'sent', updated_at = NOW() WHERE id = ${row.id}::int
-      `);
+
+    if (out.status === "queued") {
+      await markAlertSent(row.id);
       queued += 1;
+      continue;
     }
+
+    if (out.skipped === "duplicate") {
+      // A row for this alert already exists. Reconcile the alert with what the row actually says, and if it is only
+      // held, send it now when the workspace can send again.
+      const state = await reconcileAlertMessage(row.workspace_id, dedupeKey, allowances);
+      if (state === "sent") {
+        await markAlertSent(row.id);
+        queued += 1;
+      } else if (state === "cancelled") {
+        await cancelAlert(row.id);
+      }
+      continue;
+    }
+
+    if (out.status === "held") continue; // cap / lapsed: leave the alert pending for the next sweep
+
+    // skipped (no guardian, opted out, plan excludes the alert, enqueue failure is transient and excluded here)
+    if (out.skipped && out.skipped !== "enqueue_failed") await cancelAlert(row.id);
   }
   return queued;
+}
+
+async function markAlertSent(alertId: number): Promise<void> {
+  await db.execute(sql`
+    UPDATE coaching_alert_queue SET status = 'sent', updated_at = NOW() WHERE id = ${alertId}::int AND status <> 'sent'
+  `);
+}
+
+async function cancelAlert(alertId: number): Promise<void> {
+  await db.execute(sql`
+    UPDATE coaching_alert_queue SET status = 'cancelled', updated_at = NOW() WHERE id = ${alertId}::int AND status = 'pending'
+  `);
+}
+
+/**
+ * What the message row behind `dedupeKey` means for its alert: `sent` (queued/sending/sent, or failed with a manual
+ * retry in the log), `cancelled` (skipped forever) or `pending` (held). A held message is flipped back to `queued` when
+ * the workspace is no longer lapsed and is under its cap, which is how a held alert is delivered instead of lost.
+ */
+async function reconcileAlertMessage(
+  workspaceId: number,
+  dedupeKey: string,
+  allowances: Map<number, { lapsed: boolean; cap: number | null; used: number }>,
+): Promise<"sent" | "pending" | "cancelled" | "missing"> {
+  const res = await db.execute(sql`
+    SELECT id, status FROM coaching_messages
+    WHERE workspace_id = ${workspaceId}::int AND dedupe_key = ${dedupeKey}
+    LIMIT 1
+  `);
+  const msg = res.rows[0] as { id: number; status: string } | undefined;
+  if (!msg) return "missing";
+  if (msg.status === "held") {
+    return (await releaseHeldMessage(workspaceId, dedupeKey, allowances)) ? "sent" : "pending";
+  }
+  if (msg.status === "skipped") return "cancelled";
+  return "sent";
+}
+
+/** Turn a held message back into a queued one when the plan allows it again. Returns whether it was released. */
+async function releaseHeldMessage(
+  workspaceId: number,
+  dedupeKey: string,
+  allowances: Map<number, { lapsed: boolean; cap: number | null; used: number }>,
+): Promise<boolean> {
+  let allowance = allowances.get(workspaceId);
+  if (!allowance) {
+    const live = await messageAllowance(workspaceId);
+    allowance = { lapsed: live.lapsed, cap: live.cap, used: live.used };
+    allowances.set(workspaceId, allowance);
+  }
+  if (allowance.lapsed) return false;
+  if (allowance.cap !== null && allowance.used >= allowance.cap) return false;
+
+  const res = await db.execute(sql`
+    UPDATE coaching_messages
+    SET status = 'queued', last_error = NULL, next_attempt_at = NOW(), updated_at = NOW()
+    WHERE workspace_id = ${workspaceId}::int AND dedupe_key = ${dedupeKey} AND status = 'held'
+    RETURNING id
+  `);
+  if (res.rows.length === 0) return false;
+  allowance.used += 1; // the released row now counts against this month's cap
+  return true;
 }
 
 /**

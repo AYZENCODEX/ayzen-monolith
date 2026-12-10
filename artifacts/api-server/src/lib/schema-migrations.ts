@@ -4266,4 +4266,15 @@ END $$`,
   `CREATE UNIQUE INDEX IF NOT EXISTS coaching_sub_orders_pending_uq
   ON coaching_subscription_orders (workspace_id, COALESCE(teacher_id, 0), plan_key)
   WHERE status = 'pending'`,
+  // 150 — a message held by the monthly cap / a lapsed subscription is a status, not a failed insert. Without it the
+  // `held` write from enqueueMessage violated the 139 CHECK and the paused message was silently lost.
+  `DO $$
+BEGIN
+  ALTER TABLE coaching_messages DROP CONSTRAINT IF EXISTS coaching_messages_status_chk;
+  ALTER TABLE coaching_messages ADD CONSTRAINT coaching_messages_status_chk
+    CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'skipped', 'held'));
+END
+$$`,
+  `CREATE INDEX IF NOT EXISTS coaching_messages_held_idx
+  ON coaching_messages (workspace_id, dedupe_key) WHERE status = 'held'`
 ];

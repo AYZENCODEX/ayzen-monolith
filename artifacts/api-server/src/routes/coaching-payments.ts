@@ -343,6 +343,19 @@ async function lockInvoice(tx: Tx, ws: number, id: number) {
   return inv;
 }
 
+/**
+ * Repair an invoice that a claim left behind. A WhatsApp claim used to write the `claimed` payment without moving the
+ * invoice, so confirm/reject hit INVALID_STATE on a `pending` invoice and the claim could never be reviewed. Under the
+ * invoice lock the invoice is moved to `claimed` (the transition `claim` allows from pending/rejected), and paid/void
+ * invoices are returned untouched so `targetStatus` can answer with its usual 409.
+ */
+async function claimDriftedInvoice(tx: Tx, inv: { id: number; status: string }) {
+  const claimed = nextInvoiceStatus(inv.status, "claim");
+  if (!claimed) return inv;
+  await tx.update(I).set({ status: claimed, updatedAt: new Date() }).where(eq(I.id, inv.id));
+  return { ...inv, status: claimed };
+}
+
 /** The status `action` moves `inv` to, or a 409 that says why not. */
 function targetStatus(inv: { status: string }, action: InvoiceAction): string {
   const next = nextInvoiceStatus(inv.status, action);
@@ -426,11 +439,13 @@ async function reviewClaim(m: CoachingMembership, paymentId: number, action: "co
     const [first] = await tx.select({ invoiceId: P.invoiceId }).from(P)
       .where(and(eq(P.id, paymentId), eq(P.workspaceId, m.workspaceId))).limit(1);
     if (!first) throw new HttpError(404, { error: "Payment claim not found" });
-    const inv = await lockInvoice(tx, m.workspaceId, first.invoiceId);
+    const locked = await lockInvoice(tx, m.workspaceId, first.invoiceId);
     const [pay] = await tx.select().from(P).where(eq(P.id, paymentId)).for("update");
     if (!pay || pay.status !== "claimed") {
       throw new HttpError(409, { error: "This claim was already handled.", code: "CLAIM_ALREADY_HANDLED" });
     }
+    // A claimed payment means the invoice belongs in `claimed`; older WhatsApp claims never moved it, so repair first.
+    const inv = locked.status === "claimed" ? locked : await claimDriftedInvoice(tx, locked);
     const next = targetStatus(inv, action);
     const now = new Date();
     await tx.update(P).set({
