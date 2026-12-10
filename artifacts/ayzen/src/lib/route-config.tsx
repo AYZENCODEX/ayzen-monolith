@@ -99,6 +99,7 @@ const SyloConsole       = lazy(() => import("@/pages/sylo/console"));
 const SyloAccount       = lazy(() => import("@/pages/sylo/account"));
 const SyloConnectors    = lazy(() => import("@/pages/sylo/connectors"));
 const CoachingPage = lazy(() => import("@/pages/coaching/page"));
+const NextaPage = lazy(() => import("@/pages/nexta/page"));
 const StudentPortalPage = lazy(() => import("@/pages/user/student-portal"));
 const SyloAccessList    = lazy(() => import("@/pages/sylo/access-list"));
 const SyloDevKeys = lazy(() => import("@/pages/sylo/dev-keys"));
@@ -541,6 +542,16 @@ export const USER_ROUTES: RouteConfig[] = [
   // Catch-all landing page for sidebar entries added from the User tab of
   // the Sidebar Builder that don't point at an existing route — keep last.
   { path: "/user/custom/:slug",  component: UserCustomPage },
+  // Nexta (module #10) — people ops
+  { path: "/nexta", component: NextaPage },
+  { path: "/nexta/people", component: NextaPage },
+  { path: "/nexta/pipeline", component: NextaPage },
+  { path: "/nexta/tasks", component: NextaPage },
+  { path: "/nexta/pow", component: NextaPage },
+  { path: "/nexta/approvals", component: NextaPage },
+  { path: "/nexta/salary", component: NextaPage },
+  { path: "/nexta/settings", component: NextaPage },
+
   // OKAS (coaching)
   // Okass student portal (a student sees only their own record)
   { path: "/portal", component: StudentPortalPage },

@@ -334,6 +334,46 @@ export const CONTENT = Object.freeze({
     brand: { bg: "#e6eaed", surface: "#f4f6f8", fg: "#17233a", muted: "#4d5a70", accent: "#c8302b", ink: "#ffffff" },
   },
 
+  nexta: {
+    category: "People operations",
+    tagline: "Interns, outreach, proof of work, approvals and salary in one tree.",
+    summary: "Nexta is the people-ops module of AYZEN: an organisation tree with manager limits, an outreach pipeline scored in dots, daily proof of work with a reviewer, multi-step approvals and a monthly salary run.",
+    hero: { eyebrow: "Nexta — people ops", title: "The org, from intern to CEO", lead: "Nexta keeps the org tree, the outreach pipeline, the daily proof of work and the salary run in one place, with every stage move checked by the rules the module ships." },
+    features: [
+      { title: "An org tree with a ceiling", text: "People carry a role and a pool. A manager can hold a set number of interns, checked when a person is added, not after." },
+      { title: "A pipeline scored in dots", text: "A lead moves new, messaged, replied, convinced, sold. Each stage is worth dots, and a lead cannot jump a stage." },
+      { title: "Proof of work, reviewed", text: "Daily outreach, engagement, posts and fixes are logged with a note and counted once a reviewer accepts them." },
+      { title: "Approvals in a fixed order", text: "Campaigns, finance and community decisions walk a chain of roles in order; a step cannot be skipped and the decision is recorded." },
+      { title: "Tasks with a target", text: "A task carries a target number; the assignee claims it, submits progress, and a reviewer approves the finished work." },
+      { title: "A monthly salary run", text: "Base plus a bonus driven by points, from the rules stored per workspace, with defaults where no rule is set." },
+    ],
+    areas: [
+      { title: "People", text: "The tree and the directory.", items: ["Roles and pools", "Manager limits checked on add", "Hierarchy and reporting", "Directory of everyone in the workspace"] },
+      { title: "Pipeline", text: "Outreach from first message to sale.", items: ["Stage board and conversion", "Dots per stage", "Owner per lead", "A stage cannot be skipped"] },
+      { title: "Work", text: "What got done today.", items: ["Daily proof-of-work log", "Expectation per role", "Reviewer acceptance before it counts", "Task claim, submit, approve"] },
+      { title: "Money and sign-off", text: "Approvals and the monthly run.", items: ["Ordered approval chains", "Approve or reject per step", "Base, points, bonus and total per person", "Settings for targets and timezone"] },
+    ],
+    steps: [
+      { title: "Open a workspace", text: "Nexta starts with one workspace per owner and the default targets already set." },
+      { title: "Add the org", text: "Add people with a role and a pool; the manager limit is enforced on the way in." },
+      { title: "Run outreach", text: "Log leads, move them a stage at a time, and log proof of work each day." },
+      { title: "Close the month", text: "Approvals clear in order, then the salary run shows base, points, bonus and total." },
+    ],
+    useCases: ["Running an intern outreach team", "Checking daily proof of work before it counts", "Keeping approvals in a fixed order", "Producing a monthly salary run from points"],
+    limits: ["Nexta stores its own tables; nothing on this page is a live number from a workspace."],
+    pricing: "This page does not state prices. Salary figures shown inside Nexta come from the rules stored in that workspace.",
+    faq: [
+      ["What is Nexta?", "Nexta is the people-ops module of AYZEN: the org tree, the outreach pipeline, daily proof of work, approvals and the monthly salary run."],
+      ["How many interns can a manager have?", "A workspace setting caps it (five by default) and the cap is checked when a person is added."],
+      ["What are dots?", "The score a lead is worth at the stage it reached. A lead moves one stage at a time, so the score follows the work actually done."],
+      ["Does proof of work count immediately?", "Only after a reviewer accepts it, when review is required in the workspace settings."],
+      ["Can an approval skip a step?", "No. Each kind of approval has a fixed chain of roles and the steps are taken in order."],
+      ["How is salary calculated?", "Base for the person plus a bonus from points for the month, using the rules stored for that workspace and defaults where none is set."],
+    ],
+    related: ["okas", "wisp", "sylo"],
+    brand: { bg: "#070b14", surface: "#0d1422", fg: "#e8eefb", muted: "#8797b2", accent: "#34d399", ink: "#04110c" },
+  },
+
   zynth: {
     category: "AI agent and MCP automation",
     tagline: "The agent layer of AYZEN: say the goal, Zynth plans and runs the work, under policy.",

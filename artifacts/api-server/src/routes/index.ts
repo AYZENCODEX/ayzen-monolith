@@ -174,6 +174,7 @@ import sharedRouter from "./shared";
 import workspacesRouter from "./workspaces";
 import platformRouter from "./platform";
 import coachingRouter from "./coaching";
+import nextaRouter from "./nexta";
 import coachingBatchesRouter from "./coaching-batches";
 import coachingStudentsRouter from "./coaching-students";
 import coachingSyllabusRouter from "./coaching-syllabus";
@@ -365,6 +366,7 @@ router.use(coachingBillingRouter);
 router.use(coachingNotesRouter);
 router.use(coachingPrivacyRouter);
 router.use(coachingOpsRouter);
+router.use(nextaRouter); // Nexta (module #10) — /api/nexta/*
 router.use(coachingFinanceCommsRouter);
 router.use("/coaching", coachingGatewayRouter);
 router.use("/coaching", coachingMessagesRouter);
