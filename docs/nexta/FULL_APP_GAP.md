@@ -60,7 +60,7 @@ endpoint or table behind it).
 | 08 reports | partial (reports view) | `daily_reports` table + `GET/POST /api/nexta/reports`, `POST /api/nexta/reports/:id/review` |
 | 09 salary | partial (salary view) | `salary_entries` table (per-person computed rows are in memory today) |
 | 10 profile | missing | `GET/PATCH /api/nexta/me/profile`, `profiles` table |
-| 11 notifications | missing | `notifications` table + `GET /api/nexta/notifications`, mark-read |
+| 11 notifications | wired (inbox bell) | a full page still needs `GET /api/nexta/notifications?page=` paging |
 
 ### Manager portal
 
@@ -74,7 +74,7 @@ endpoint or table behind it).
 | 17 sales | missing | `sales` table + `GET/POST /api/nexta/sales` |
 | 18 tasks | wired | — |
 | 19 reports | partial | report review endpoint above |
-| 20 notifications | missing | notifications endpoint above |
+| 20 notifications | wired (same inbox) | notifications endpoint above |
 
 ### HR portal
 
@@ -105,7 +105,7 @@ endpoint or table behind it).
 | 38 proof of work | wired | — |
 | 39 seasons | missing | seasons endpoints above |
 | 40 settings | wired | `GET/PATCH /api/nexta/settings` |
-| 41 notifications | missing | notifications endpoint above |
+| 41 notifications | wired (same inbox) | notifications endpoint above |
 
 ### Community manager and IT portals
 
@@ -126,8 +126,10 @@ endpoint or table behind it).
 2. **Audit log.** `audit_log` and `approval_steps` are reference tables. The
    monolith has an approvals chain in `nexta_approvals.chain` (JSON) but no
    per-step audit rows.
-3. **Notifications.** No `nexta_notifications` table and no fan-out job. This is
-   the single most reused missing dependency (7 of the 50 pages show it).
+3. **Notifications.** Done in this PR: `nexta_notifications` table, migration
+   149, `GET /api/nexta/notifications` plus mark-read, and an inbox bell in the
+   module top bar. Still missing: a full-page inbox with paging, and an
+   email/push fan-out job (inbox rows are in-app only today).
 4. **Per-role dashboards.** 8 of the 50 pages are role dashboards that differ
    only in the blocks they show. One `GET /api/nexta/dashboard` returning a
    `blocks[]` payload keyed by portal covers all of them.
@@ -139,14 +141,13 @@ endpoint or table behind it).
 
 ## Suggested order of work
 
-1. `nexta_notifications` + `GET/PATCH` endpoints (unblocks 7 pages).
-2. `GET /api/nexta/dashboard` with portal-keyed blocks (unblocks 8 pages).
-3. `daily_reports` + report submission/review (unblocks 3 pages, and is what
+1. `GET /api/nexta/dashboard` with portal-keyed blocks (unblocks 8 pages).
+2. `daily_reports` + report submission/review (unblocks 3 pages, and is what
    "reports" nav currently shows only in summary form).
-4. `profiles` + `GET/PATCH /api/nexta/me/profile` (unblocks profile and
+3. `profiles` + `GET/PATCH /api/nexta/me/profile` (unblocks profile and
    change-password).
-5. `teams`, then `sales`/`lead_batches` (manager flows).
-6. `seasons`, `votes`, `cases`, `payroll_runs` (admin flows, each needs its own
+4. `teams`, then `sales`/`lead_batches` (manager flows).
+5. `seasons`, `votes`, `cases`, `payroll_runs` (admin flows, each needs its own
    migration and approval wiring).
 7. Exports and uploads last, on top of the monolith storage layer.
 
