@@ -88,6 +88,14 @@ export const MODULES = Object.freeze([
     telegramBot: "wisp", clerkApp: "wisp", oidcClientId: "wisp", mcpEndpoint: null,
   }),
   defineModule({
+    id: "nexta", label: "Nexta", uidPrefix: "NXT", order: 10,
+    description: "Nexta — people ops: org hierarchy, interns, leads, tasks, salary, POW and approvals.",
+    homePath: "/nexta",
+    routePrefixes: ["/nexta"],
+    hostEnv: "NEXTA_HOSTS", defaultHost: "nexta.ayzen.tech",
+    telegramBot: "nexta", clerkApp: "nexta", oidcClientId: "nexta", mcpEndpoint: null,
+  }),
+  defineModule({
     id: "zynth", label: "Zynth", uidPrefix: "ZYN", order: 7,
     description: "Zynth — AI assistant.",
     homePath: "/assistant",

@@ -204,6 +204,9 @@ importers:
       '@ayzen/module-registry':
         specifier: workspace:*
         version: link:../../packages/module-registry
+      '@ayzen/nexta-core':
+        specifier: workspace:*
+        version: link:../../packages/nexta-core
       '@ayzen/telegram':
         specifier: workspace:*
         version: link:../../packages/telegram
@@ -397,6 +400,9 @@ importers:
       '@ayzen/module-registry':
         specifier: workspace:*
         version: link:../../packages/module-registry
+      '@ayzen/nexta-core':
+        specifier: workspace:*
+        version: link:../../packages/nexta-core
       '@hookform/resolvers':
         specifier: ^3.10.0
         version: 3.10.0(react-hook-form@7.83.0(react@19.1.0))
@@ -762,6 +768,8 @@ importers:
   packages/migration: {}
 
   packages/module-registry: {}
+
+  packages/nexta-core: {}
 
   packages/notification:
     dependencies:

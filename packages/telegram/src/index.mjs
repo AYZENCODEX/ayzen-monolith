@@ -16,6 +16,7 @@ export const BOT_REGISTRY = Object.freeze({
   sylo: { displayName: "SYLO", workspaceType: "PERSONAL", responsibility: "Secure storage / vault", service: "vault", tokenEnv: "SYLO_TELEGRAM_BOT_TOKEN", secretEnv: "TELEGRAM_SYLO_WEBHOOK_SECRET", role: "vault" },
   skarn: { displayName: "SKARN", workspaceType: "PERSONAL", responsibility: "Projects / tasks / workflow", service: "workflow", tokenEnv: "SKARN_TELEGRAM_BOT_TOKEN", secretEnv: "TELEGRAM_SKARN_WEBHOOK_SECRET", role: "workflow" },
   zynth: { displayName: "ZYNTH", workspaceType: "PERSONAL", responsibility: "AI / intelligence / agent", service: "ai-agent", tokenEnv: "ZYNTH_TELEGRAM_BOT_TOKEN", secretEnv: "TELEGRAM_ZYNTH_WEBHOOK_SECRET", role: "ai" },
+  nexta: { displayName: "NEXTA", workspaceType: "ORGANIZATION", responsibility: "People ops / interns / HR", service: "people", tokenEnv: "NEXTA_TELEGRAM_BOT_TOKEN", secretEnv: "TELEGRAM_NEXTA_WEBHOOK_SECRET", role: "people" },
   wisp: { displayName: "WISP", workspaceType: "PERSONAL", responsibility: "Mailbox / email", service: "mail", tokenEnv: "WISP_TELEGRAM_BOT_TOKEN", secretEnv: "TELEGRAM_WISP_WEBHOOK_SECRET", role: "mail" },
   admin: {
     displayName: "AYZEN Admin",
@@ -85,7 +86,7 @@ export function normalizeTelegramMessage(envelope) {
 
 const APP_NAMES = Object.freeze({
   ayzenx: "AYZENX", warde: "WARDE", verve: "VERVE", ryft: "RYFT", fyra: "FYRA",
-  sylo: "SYLO", skarn: "SKARN", zynth: "ZYNTH", wisp: "WISP", admin: "Admin",
+  sylo: "SYLO", skarn: "SKARN", zynth: "ZYNTH", nexta: "NEXTA", wisp: "WISP", admin: "Admin",
 });
 const SENSITIVE_COMMANDS = new Set(["/connect", "/invite", "/listing", "/transaction", "/secret", "/reveal", "/run", "/cancel", "/ask", "/mutate", "/breakglass", "/incident", "/ack", "/resolve", "/deploy"]);
 

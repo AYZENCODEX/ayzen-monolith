@@ -73,3 +73,4 @@ export * from "./coaching-tests";
 export * from "./coaching-billing";
 export * from "./coaching-notes";
 export * from "./coaching-operations";
+export * from "./nexta";

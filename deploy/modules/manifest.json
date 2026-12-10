@@ -83,6 +83,16 @@
       }
     },
     {
+      "id": "nexta",
+      "host": "nexta.ayzen.tech",
+      "vercelProject": "ayzen-nexta",
+      "config": "deploy/modules/nexta/vercel.json",
+      "buildEnv": {
+        "VITE_MODULE": "nexta",
+        "VITE_API_URL": "https://api.ayzen.tech"
+      }
+    },
+    {
       "id": "zynth",
       "host": "zynth.ayzen.tech",
       "vercelProject": "ayzen-zynth",
