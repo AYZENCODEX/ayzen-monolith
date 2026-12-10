@@ -16,7 +16,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { todayInDhaka } from "@ayzen/coaching-core";
+import { gatewayPaymentDecision, todayInDhaka } from "@ayzen/coaching-core";
 
 export type GatewayConfig = {
   provider: string;
@@ -94,12 +94,30 @@ export type GatewayApplyResult =
   | { status: "applied"; paymentId: number; invoiceId: number }
   | { status: "duplicate"; invoiceId: number | null }
   | { status: "already_paid"; invoiceId: number }
+  | { status: "invoice_closed"; invoiceId: number; invoiceStatus: string }
   | { status: "amount_mismatch"; invoiceId: number; expected: number; received: number }
   | { status: "not_found" };
 
+/** Postgres unique_violation, raised when two webhooks race the same gateway reference past the pre-check. */
+function pgErrorCode(err: unknown): string | null {
+  if (typeof err === "object" && err !== null && "code" in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === "string" ? code : null;
+  }
+  return null;
+}
+
 /**
  * Record a confirmed gateway payment. Idempotent on `gateway_ref`: a webhook redelivered five times records one payment
- * and one invoice transition. Runs in a transaction with the invoice row locked, exactly like a cash confirmation.
+ * and one invoice transition.
+ *
+ * The invoice row is locked, its status is checked *before* anything is written, and the paid transition is a
+ * conditional UPDATE restricted to the payable statuses (packages/coaching-core gatewayPaymentDecision). A checkout link
+ * minted before the invoice was voided can still be paid at the provider, so a delayed callback arrives for a `void`
+ * invoice: it returns `invoice_closed`, writes no payment row and leaves the invoice alone. The `WHERE ... status IN`
+ * clause is the guarantee even if the row lock were ever bypassed, and a lost race (0 rows moved) re-reads the status
+ * instead of forcing 'paid'. Because the ledger row is inserted only after the transition succeeds, a voided invoice can
+ * never end up with a verified gateway payment in coaching_payments.
  */
 export async function applyGatewayPayment(input: {
   ref: string; amount: number; gatewayTxnId: string; provider?: string;
@@ -113,51 +131,81 @@ export async function applyGatewayPayment(input: {
   `);
   if (existing.rows.length > 0) return { status: "duplicate", invoiceId };
 
-  return db.transaction(async (tx) => {
-    const inv = await tx.execute(sql`
-      SELECT id, workspace_id, student_id, status, amount, paid_at
-      FROM coaching_invoices
-      WHERE id = ${invoiceId}::int AND workspace_id = ${workspaceId}::int
-      FOR UPDATE
-    `);
-    const invoice = inv.rows[0] as
-      | { id: number; workspace_id: number; student_id: number; status: string; amount: number; paid_at: string | null }
-      | undefined;
-    if (!invoice) return { status: "not_found" as const };
-    if (invoice.status === "paid") return { status: "already_paid" as const, invoiceId };
+  try {
+    return await db.transaction(async (tx) => {
+      const inv = await tx.execute(sql`
+        SELECT id, workspace_id, student_id, status, amount, paid_at
+        FROM coaching_invoices
+        WHERE id = ${invoiceId}::int AND workspace_id = ${workspaceId}::int
+        FOR UPDATE
+      `);
+      const invoice = inv.rows[0] as
+        | { id: number; workspace_id: number; student_id: number; status: string; amount: number; paid_at: string | null }
+        | undefined;
+      if (!invoice) return { status: "not_found" as const };
 
-    if (Number(input.amount) !== invoice.amount) {
-      return {
-        status: "amount_mismatch" as const,
-        invoiceId,
-        expected: invoice.amount,
-        received: Number(input.amount),
-      };
-    }
+      const decision = gatewayPaymentDecision({
+        invoiceStatus: invoice.status,
+        invoiceAmount: invoice.amount,
+        paidAmount: Number(input.amount),
+      });
+      if (decision === "already_paid") return { status: "already_paid" as const, invoiceId };
+      if (decision === "invoice_closed") {
+        return { status: "invoice_closed" as const, invoiceId, invoiceStatus: invoice.status };
+      }
+      if (decision === "amount_mismatch") {
+        return {
+          status: "amount_mismatch" as const,
+          invoiceId,
+          expected: invoice.amount,
+          received: Number(input.amount),
+        };
+      }
 
-    // Any open cash claim on this invoice loses to the gateway payment; it is a claim, not money.
-    await tx.execute(sql`
-      UPDATE coaching_payments
-      SET status = 'rejected', reject_reason = 'paid online via gateway', updated_at = NOW()
-      WHERE invoice_id = ${invoiceId}::int AND status = 'claimed'
-    `);
+      // The actual state transition: only a still-payable invoice can move to paid.
+      const moved = await tx.execute(sql`
+        UPDATE coaching_invoices
+        SET status = 'paid', paid_at = NOW(), updated_at = NOW()
+        WHERE id = ${invoiceId}::int AND workspace_id = ${workspaceId}::int
+          AND status IN ('pending', 'claimed', 'rejected')
+        RETURNING id
+      `);
+      if (moved.rows.length === 0) {
+        const again = await tx.execute(sql`
+          SELECT status FROM coaching_invoices
+          WHERE id = ${invoiceId}::int AND workspace_id = ${workspaceId}::int
+          FOR UPDATE
+        `);
+        const row = again.rows[0] as { status: string } | undefined;
+        if (!row) return { status: "not_found" as const };
+        if (row.status === "paid") return { status: "already_paid" as const, invoiceId };
+        return { status: "invoice_closed" as const, invoiceId, invoiceStatus: row.status };
+      }
 
-    const paid = await tx.execute(sql`
-      INSERT INTO coaching_payments
-        (workspace_id, invoice_id, method, amount, status, claim_source, gateway_ref, note, verified_at)
-      VALUES
-        (${workspaceId}::int, ${invoiceId}::int, 'gateway', ${invoice.amount}::int, 'verified', 'gateway',
-         ${input.gatewayTxnId}, ${`${input.provider ?? "gateway"} webhook`}, NOW())
-      RETURNING id
-    `);
-    const paymentId = (paid.rows[0] as { id: number }).id;
+      // Any open cash claim on this invoice loses to the gateway payment; it is a claim, not money.
+      await tx.execute(sql`
+        UPDATE coaching_payments
+        SET status = 'rejected', reject_reason = 'paid online via gateway', updated_at = NOW()
+        WHERE invoice_id = ${invoiceId}::int AND status = 'claimed'
+      `);
 
-    await tx.execute(sql`
-      UPDATE coaching_invoices SET status = 'paid', paid_at = NOW(), updated_at = NOW() WHERE id = ${invoiceId}::int
-    `);
+      // Ledger last: if this insert loses the gateway_ref race, the transaction rolls back and the invoice stays as it was.
+      const paid = await tx.execute(sql`
+        INSERT INTO coaching_payments
+          (workspace_id, invoice_id, method, amount, status, claim_source, gateway_ref, note, verified_at)
+        VALUES
+          (${workspaceId}::int, ${invoiceId}::int, 'gateway', ${invoice.amount}::int, 'verified', 'gateway',
+           ${input.gatewayTxnId}, ${`${input.provider ?? "gateway"} webhook`}, NOW())
+        RETURNING id
+      `);
+      const paymentId = (paid.rows[0] as { id: number }).id;
 
-    return { status: "applied" as const, paymentId, invoiceId };
-  });
+      return { status: "applied" as const, paymentId, invoiceId };
+    });
+  } catch (err) {
+    if (pgErrorCode(err) === "23505") return { status: "duplicate", invoiceId };
+    throw err;
+  }
 }
 
 /** Today in Dhaka, used by the invoice PDF/serial line. */

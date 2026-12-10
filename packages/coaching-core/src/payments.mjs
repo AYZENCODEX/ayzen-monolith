@@ -93,6 +93,31 @@ export function nextInvoiceStatus(status, action) {
   return t && t.from.includes(status) ? t.to : null;
 }
 
+/**
+ * Invoice statuses a hosted-checkout webhook may still settle. `void` is terminal: a checkout link minted before the
+ * invoice was cancelled can be paid by the guardian afterwards, and that callback must never mark the invoice paid.
+ * `paid` is terminal too (idempotency), and anything else unknown is refused rather than guessed.
+ */
+export const GATEWAY_PAYABLE_STATUSES = Object.freeze(["pending", "claimed", "rejected"]);
+
+export function canApplyGatewayPayment(status) {
+  return GATEWAY_PAYABLE_STATUSES.includes(status);
+}
+
+/**
+ * What a confirmed gateway callback means for one invoice, decided before anything is written.
+ *   already_paid   the invoice is already settled; the callback is a redelivery
+ *   invoice_closed the invoice is void (or an unknown status); no ledger row, no status change
+ *   amount_mismatch the callback amount is not the invoice amount
+ *   applied        the invoice may transition to paid
+ */
+export function gatewayPaymentDecision({ invoiceStatus, invoiceAmount, paidAmount }) {
+  if (invoiceStatus === "paid") return "already_paid";
+  if (!canApplyGatewayPayment(invoiceStatus)) return "invoice_closed";
+  if (Number(invoiceAmount) !== Number(paidAmount)) return "amount_mismatch";
+  return "applied";
+}
+
 /** Whole 1..28, from a number or numeric string. */
 export function validateDueDay(raw) {
   const n = typeof raw === "number" ? raw : typeof raw === "string" && /^\d{1,2}$/.test(raw.trim()) ? Number(raw.trim()) : NaN;

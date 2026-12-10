@@ -193,5 +193,11 @@ coachingGatewayWebhookRouter.post("/gateway", async (req, res) => {
   if (result.status === "amount_mismatch") {
     return res.status(409).json({ ok: false, ...result });
   }
+  // A delayed callback for an invoice that was voided (or is otherwise closed) after this checkout link was minted:
+  // money reached the provider but the invoice must not be resurrected. Nothing is recorded, and the caller gets a
+  // permanent failure so the payment can be refunded/reconciled by hand.
+  if (result.status === "invoice_closed") {
+    return res.status(409).json({ ok: false, code: "INVOICE_NOT_PAYABLE", ...result });
+  }
   return res.status(200).json({ ok: true, ...result });
 });

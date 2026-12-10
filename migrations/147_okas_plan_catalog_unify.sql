@@ -14,6 +14,21 @@
 --
 -- Per-workspace overrides in coaching_plan_overrides are not touched.
 
+-- Corpo is a "contact us" plan, so its basis is 'contact'. 145's CHECK predates that value; widen it before the
+-- catalog upsert, otherwise this migration dies on coaching_plan_tiers_basis_chk and blocks the deploy.
+ALTER TABLE coaching_plan_tiers DROP CONSTRAINT IF EXISTS coaching_plan_tiers_basis_chk;
+ALTER TABLE coaching_plan_tiers ADD CONSTRAINT coaching_plan_tiers_basis_chk
+  CHECK (basis IN ('flat','ratio','per_student','contact'));
+
+-- Applied exactly once: the api-server boot loop re-runs every statement on each start, and an unguarded
+-- `ON CONFLICT DO UPDATE` here would reset price_bdt / student_limit every time an admin edited a tier.
+CREATE TABLE IF NOT EXISTS platform_data_migrations (
+  key TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$ BEGIN
+IF NOT EXISTS (SELECT 1 FROM platform_data_migrations WHERE key = '147_okas_plan_catalog_unify') THEN
 INSERT INTO coaching_plan_tiers (key, name, price_bdt, price_label, student_limit, basis, multiplier_hint, sort_order, active, note) VALUES
   ('lite',         'Okas Lite',          700,  '0.7K',  50,   'flat',    NULL, 1,  'true', 'Payment alert. 50 students.'),
   ('lite_plus',    'Okas Lite+',         1000, '1K',    50,   'flat',    NULL, 2,  'true', 'Test, schedule and payment alerts. 50 students.'),
@@ -38,6 +53,9 @@ ON CONFLICT (key) DO UPDATE SET
   active = EXCLUDED.active,
   note = EXCLUDED.note,
   updated_at = NOW();
+  INSERT INTO platform_data_migrations (key) VALUES ('147_okas_plan_catalog_unify');
+END IF;
+END $$;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'coaching_workspaces_plan_key_fkey'

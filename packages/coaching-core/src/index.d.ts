@@ -196,6 +196,12 @@ export function daysLate(dueIso: string, todayIso: string): number;
 export function invoiceNumber(period: string, id: number): string;
 export function displayStatus(inv: { status: string; dueAt: string }, todayIso: string): InvoiceDisplayStatus;
 export function nextInvoiceStatus(status: string, action: string): InvoiceStatus | null;
+export const GATEWAY_PAYABLE_STATUSES: readonly string[];
+export function canApplyGatewayPayment(status: string): boolean;
+export type GatewayPaymentDecision = "applied" | "already_paid" | "invoice_closed" | "amount_mismatch";
+export function gatewayPaymentDecision(input: {
+  invoiceStatus: string; invoiceAmount: number; paidAmount: number;
+}): GatewayPaymentDecision;
 export function validateDueDay(raw: unknown): { ok: true; value: number } | { ok: false; error: string };
 export function validatePaymentNote(raw: unknown): { ok: true; value: string | null } | { ok: false; error: string };
 export interface InvoiceSummary {
