@@ -101,6 +101,8 @@ const SyloConnectors    = lazy(() => import("@/pages/sylo/connectors"));
 const CoachingPage = lazy(() => import("@/pages/coaching/page"));
 const NextaPage = lazy(() => import("@/pages/nexta/page"));
 const StudentPortalPage = lazy(() => import("@/pages/user/student-portal"));
+// Okass student app (`/student`) — its own shell and its own self-scoped API.
+const StudentAppPage = lazy(() => import("@/pages/student"));
 const SyloAccessList    = lazy(() => import("@/pages/sylo/access-list"));
 const SyloDevKeys = lazy(() => import("@/pages/sylo/dev-keys"));
 const SyloZynth = lazy(() => import("@/pages/sylo/zynth"));
@@ -556,6 +558,10 @@ export const USER_ROUTES: RouteConfig[] = [
   // Okass student portal (a student sees only their own record)
   { path: "/portal", component: StudentPortalPage },
   { path: "/student-portal", component: StudentPortalPage },
+  // Okass student app. A separate app, deliberately NOT under /coaching: the
+  // coaching routes are the staff console and a student must never land there.
+  { path: "/student", component: StudentAppPage },
+  { path: "/student/:rest*", component: StudentAppPage },
   { path: "/coaching", component: CoachingPage },
   { path: "/coaching/console", component: CoachingPage },
   { path: "/coaching/messages", component: CoachingPage },

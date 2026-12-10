@@ -189,6 +189,8 @@ import coachingFinanceCommsRouter from "./coaching-finance-comms";
 import studentPortalRouter from "./student-portal";
 import studentLinkRouter from "./student-link";
 import studentInviteRouter from "./student-invite";
+import { createStudentAppRouter, sqlStudentAppRepo } from "../portal/student-app";
+import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -376,5 +378,11 @@ router.use("/coaching", coachingConsoleRouter);
 router.use(studentPortalRouter);
 router.use(studentLinkRouter); // redeem-code linking (PR #44 follow-up)
 router.use(studentInviteRouter); // one-time invite-link signup
+
+// Okass student APP (/student in the web client): schedule, class detail,
+// requests, inbox and fee claims. Same self-scoped identity rule as above —
+// every route resolves the student from the session and re-checks ownership —
+// plus a guard that keeps staff accounts off the student surface.
+router.use(createStudentAppRouter({ auth: requireAuth, repo: sqlStudentAppRepo }));
 
 export default router;
