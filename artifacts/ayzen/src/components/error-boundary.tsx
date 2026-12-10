@@ -35,6 +35,24 @@ function newReference(): string {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
 }
 
+/** A lazy route chunk that failed to download (slow network, or a deploy replaced the hashed file). */
+function isChunkError(error: Error): boolean {
+  return /dynamically imported module|Importing a module script failed|Unable to preload CSS|Loading chunk/i.test(error.message);
+}
+
+const RELOADED_AT = "ayzen_chunk_reload_at";
+
+/** Reload at most once a minute, so a file that is really missing cannot cause a reload loop. */
+function reloadOnce(): void {
+  try {
+    if (!navigator.onLine || Date.now() - Number(sessionStorage.getItem(RELOADED_AT)) < 60_000) return;
+    sessionStorage.setItem(RELOADED_AT, String(Date.now()));
+  } catch {
+    return;
+  }
+  window.location.reload();
+}
+
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null, reference: null };
 
@@ -44,6 +62,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(`[AYZEN] render error ref=${this.state.reference}`, error, info.componentStack);
+    if (isChunkError(error)) reloadOnce();
   }
 
   componentDidUpdate(prev: Props) {
@@ -52,7 +71,11 @@ export class ErrorBoundary extends Component<Props, State> {
     }
   }
 
-  private retry = () => this.setState({ error: null, reference: null });
+  // React.lazy caches a failed import, so only a full reload can fetch the chunk again.
+  private retry = () => {
+    if (this.state.error && isChunkError(this.state.error)) window.location.reload();
+    else this.setState({ error: null, reference: null });
+  };
   private goHome = () => { window.location.assign("/"); };
 
   render() {
@@ -62,7 +85,7 @@ export class ErrorBoundary extends Component<Props, State> {
         kind="unknown"
         title="This page hit a problem"
         description="An unexpected error stopped this page from loading. Your data is safe — nothing was changed. Try again, or go back home."
-        reference={this.state.reference ?? undefined}
+        reference={`${this.state.reference}: ${this.state.error.message.slice(0, 140)}`}
         embedded={this.props.embedded}
         actions={
           <>
