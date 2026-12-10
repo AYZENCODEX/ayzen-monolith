@@ -701,7 +701,7 @@ export const sqlStudentAppRepo: StudentAppRepo = {
                COALESCE(m.marks, 0) AS obtained,
                t.max_marks AS total,
                t.test_date AS at
-          FROM coaching_test_marks m
+          FROM coaching_test_results m
           JOIN coaching_tests t ON t.id = m.test_id
          WHERE m.student_id = ${scope.studentId}
          ORDER BY t.test_date DESC, t.id DESC

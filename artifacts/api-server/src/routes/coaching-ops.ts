@@ -513,6 +513,16 @@ router.post("/coaching/students/:id/migrate", requireAuth, async (req, res): Pro
     .limit(1);
   if (!target) { res.status(404).json({ error: "Target batch not found" }); return; }
 
+  // Tenant check on the STUDENT, not just the batch: the route takes the student id from the
+  // URL, so without this a caller could name another workspace's student and the enrollment
+  // insert below would copy their name/details into this workspace's roster.
+  const [student] = await db
+    .select({ id: S.id })
+    .from(S)
+    .where(and(eq(S.id, studentId), eq(S.workspaceId, m.workspaceId)))
+    .limit(1);
+  if (!student) { res.status(404).json({ error: "Student not found" }); return; }
+
   const already = await db
     .select({ id: E.id })
     .from(E)

@@ -26,6 +26,11 @@ export async function loadMembership(userId: number): Promise<CoachingMembership
     .from(coachingMembersTable)
     .innerJoin(coachingWorkspacesTable, eq(coachingWorkspacesTable.id, coachingMembersTable.workspaceId))
     .where(eq(coachingMembersTable.userId, userId))
+    // A user can hold more than one coaching_members row (one per workspace). Without an
+    // ORDER BY, Postgres returns whichever row it happens to read first, so the workspace and
+    // role the console/portal operate as would change between requests. Pick deterministically:
+    // the earliest membership wins, with workspace id as the tie-breaker.
+    .orderBy(coachingMembersTable.workspaceId, coachingMembersTable.id)
     .limit(1);
   return row ? { userId, ...row } : null;
 }
