@@ -542,14 +542,20 @@ export const USER_ROUTES: RouteConfig[] = [
   // Catch-all landing page for sidebar entries added from the User tab of
   // the Sidebar Builder that don't point at an existing route — keep last.
   { path: "/user/custom/:slug",  component: UserCustomPage },
-  // Nexta (module #10) — people ops
+  // Nexta (module #10) — people ops. Every path here is registered because the
+  // module nav (GET /api/nexta/me) can link to it; a path the page cannot render
+  // is dropped from the nav by pages/nexta/views.ts instead of 404ing.
   { path: "/nexta", component: NextaPage },
   { path: "/nexta/people", component: NextaPage },
+  { path: "/nexta/hierarchy", component: NextaPage },
+  { path: "/nexta/leads", component: NextaPage },
   { path: "/nexta/pipeline", component: NextaPage },
   { path: "/nexta/tasks", component: NextaPage },
+  { path: "/nexta/reports", component: NextaPage },
   { path: "/nexta/pow", component: NextaPage },
   { path: "/nexta/approvals", component: NextaPage },
   { path: "/nexta/salary", component: NextaPage },
+  { path: "/nexta/analytics", component: NextaPage },
   { path: "/nexta/settings", component: NextaPage },
 
   // OKAS (coaching)

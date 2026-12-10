@@ -1,10 +1,11 @@
 import { Router } from "express";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   db,
   nextaApprovalsTable,
   nextaLeadsTable,
+  nextaNotificationsTable,
   nextaPeopleTable,
   nextaPowLogsTable,
   nextaSalaryRulesTable,
@@ -79,6 +80,31 @@ async function loadActor(workspaceId: number, actor: Actor) {
 
 function deny(res: import("express").Response, code: number, error: string): void {
   res.status(code).json({ error });
+}
+
+/**
+ * Drop one inbox row for a person. Best effort on purpose: a notification is a
+ * convenience, so a failed insert must never roll back or 500 the real action
+ * (an approval decision, a review) that triggered it.
+ */
+async function notify(
+  workspaceId: number,
+  personId: number | null | undefined,
+  entry: { kind: string; title: string; body?: string | null; href?: string | null },
+): Promise<void> {
+  if (!personId) return;
+  try {
+    await db.insert(nextaNotificationsTable).values({
+      workspaceId,
+      personId,
+      kind: entry.kind,
+      title: entry.title,
+      body: entry.body ?? null,
+      href: entry.href ?? null,
+    });
+  } catch {
+    /* a missed notification is not a failed action */
+  }
 }
 
 const personInput = z.object({
@@ -317,6 +343,12 @@ router.post("/nexta/tasks", requireAuth, async (req, res): Promise<void> => {
       status: parsed.data.assigneeId ? "claimed" : "open",
     })
     .returning();
+  await notify(workspaceId, row.assigneeId, {
+    kind: "task",
+    title: `New task: ${row.title}`,
+    body: row.dueDay ? `due ${row.dueDay}` : "no due day",
+    href: "/nexta/tasks",
+  });
   res.status(201).json({ task: row });
 });
 
@@ -433,6 +465,12 @@ router.post("/nexta/pow/:id/review", requireAuth, async (req, res): Promise<void
     .set({ status: body.data.decision, reviewerId: actor.id, reviewNote: body.data.note })
     .where(eq(nextaPowLogsTable.id, id))
     .returning();
+  await notify(workspaceId, log.personId, {
+    kind: "pow",
+    title: `Proof of work ${body.data.decision}`,
+    body: body.data.note ?? `${actor.name} reviewed your ${log.kind} log`,
+    href: "/nexta/pow",
+  });
   res.json({ log: row });
 });
 
@@ -515,6 +553,14 @@ router.post("/nexta/approvals/:id/decide", requireAuth, async (req, res): Promis
     })
     .where(eq(nextaApprovalsTable.id, id))
     .returning();
+  // Only the requester is told: the next approver in the chain is whoever holds
+  // the role, and that is a lookup the inbox does not need to grow into a fan-out.
+  await notify(workspaceId, row.requesterId, {
+    kind: "approval",
+    title: `${row.title} ${body.data.decision}`,
+    body: body.data.decision === "approved" && next.status === "pending" ? `moved to step ${next.currentStep} of ${chain.length}` : body.data.note ?? undefined,
+    href: "/nexta/approvals",
+  });
   res.json({ approval: { ...updated, chain } });
 });
 
@@ -565,6 +611,79 @@ router.post("/nexta/salary/rules", requireAuth, async (req, res): Promise<void> 
     })
     .returning();
   res.json({ rule: row });
+});
+
+// ── inbox ───────────────────────────────────────────────────────────────────
+router.get("/nexta/notifications", requireAuth, async (req, res): Promise<void> => {
+  const auth = getRequestUser(req)!;
+  const workspaceId = await loadWorkspace(auth.userId);
+  const actor = await loadActor(workspaceId, { userId: auth.userId });
+  if (!actor) {
+    res.json({ notifications: [], unread: 0 });
+    return;
+  }
+  const unreadOnly = req.query.unread === "1";
+  const filters = [eq(nextaNotificationsTable.workspaceId, workspaceId), eq(nextaNotificationsTable.personId, actor.id)];
+  if (unreadOnly) filters.push(isNull(nextaNotificationsTable.readAt));
+  const rows = await db
+    .select()
+    .from(nextaNotificationsTable)
+    .where(and(...filters))
+    .orderBy(desc(nextaNotificationsTable.createdAt))
+    .limit(50);
+  const [unreadCount] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(nextaNotificationsTable)
+    .where(
+      and(
+        eq(nextaNotificationsTable.workspaceId, workspaceId),
+        eq(nextaNotificationsTable.personId, actor.id),
+        isNull(nextaNotificationsTable.readAt),
+      ),
+    );
+  res.json({ notifications: rows, unread: unreadCount.n });
+});
+
+router.post("/nexta/notifications/:id/read", requireAuth, async (req, res): Promise<void> => {
+  const auth = getRequestUser(req)!;
+  const workspaceId = await loadWorkspace(auth.userId);
+  const actor = await loadActor(workspaceId, { userId: auth.userId });
+  if (!actor) return deny(res, 403, "no person record");
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return deny(res, 400, "invalid notification");
+  // The person_id filter is the authorisation: you can only read your own inbox.
+  const [row] = await db
+    .update(nextaNotificationsTable)
+    .set({ readAt: new Date() })
+    .where(
+      and(
+        eq(nextaNotificationsTable.workspaceId, workspaceId),
+        eq(nextaNotificationsTable.personId, actor.id),
+        eq(nextaNotificationsTable.id, id),
+      ),
+    )
+    .returning();
+  if (!row) return deny(res, 404, "notification not found");
+  res.json({ notification: row });
+});
+
+router.post("/nexta/notifications/read-all", requireAuth, async (req, res): Promise<void> => {
+  const auth = getRequestUser(req)!;
+  const workspaceId = await loadWorkspace(auth.userId);
+  const actor = await loadActor(workspaceId, { userId: auth.userId });
+  if (!actor) return deny(res, 403, "no person record");
+  const rows = await db
+    .update(nextaNotificationsTable)
+    .set({ readAt: new Date() })
+    .where(
+      and(
+        eq(nextaNotificationsTable.workspaceId, workspaceId),
+        eq(nextaNotificationsTable.personId, actor.id),
+        isNull(nextaNotificationsTable.readAt),
+      ),
+    )
+    .returning({ id: nextaNotificationsTable.id });
+  res.json({ marked: rows.length });
 });
 
 // ── analytics + settings ────────────────────────────────────────────────────
