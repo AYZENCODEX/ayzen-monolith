@@ -201,6 +201,10 @@ export function AppLayout({ children }: AppLayoutProps) {
   if (location === "/coaching" || location.startsWith("/coaching/")) {
     return <>{children}</>;
   }
+  // Okass student app: its own mobile shell (tabs, no workspace nav).
+  if (location === "/student" || location.startsWith("/student/")) {
+    return <>{children}</>;
+  }
 
   return (
     <div className="flex h-screen bg-background overflow-hidden selection:bg-primary/30">
