@@ -236,6 +236,7 @@ export default function NextaPage() {
           <h1>{current?.label ?? "Nexta"}</h1>
           <span className="nx-crumb">{me?.workspace ? `${me.workspace.name} / nexta` : "nexta"}</span>
           <div className="nx-top-right">
+            <NotificationsBell onNavigate={setLocation} />
             <span className="nx-chip" data-tone="ok">
               module 10
             </span>
@@ -260,6 +261,108 @@ export default function NextaPage() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+type Notification = {
+  id: number;
+  kind: string;
+  title: string;
+  body: string | null;
+  href: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
+
+/**
+ * The module inbox. Everything that needs a named person's attention (an
+ * approval that moved, a proof-of-work review, a task handed over) lands here
+ * from GET /api/nexta/notifications; the badge is the same payload's `unread`
+ * count, so there is no second source of truth to drift.
+ */
+function NotificationsBell({ onNavigate }: { onNavigate: (to: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const feed = useApi<{ notifications: Notification[]; unread: number }>("/api/nexta/notifications");
+  const rows = feed.data?.notifications ?? [];
+  const unread = feed.data?.unread ?? 0;
+
+  async function markRead(id: number): Promise<void> {
+    try {
+      await send(`/api/nexta/notifications/${id}/read`, {});
+      feed.reload();
+    } catch {
+      /* leaving the row unread is the honest failure */
+    }
+  }
+
+  async function markAll(): Promise<void> {
+    try {
+      await send("/api/nexta/notifications/read-all", {});
+      feed.reload();
+    } catch {
+      /* same */
+    }
+  }
+
+  return (
+    <div style={{ position: "relative" }}>
+      <button
+        className="nx-chip"
+        data-tone={unread ? "warn" : undefined}
+        onClick={() => setOpen((v) => !v)}
+        aria-label={`notifications${unread ? `, ${unread} unread` : ""}`}
+      >
+        inbox{unread ? ` · ${unread}` : ""}
+      </button>
+      {open ? (
+        <div
+          className="nx-card"
+          style={{ position: "absolute", right: 0, top: 34, width: 320, zIndex: 40, textAlign: "left" }}
+        >
+          <h2 style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>Inbox</span>
+            {unread ? (
+              <button className="nx-btn" data-variant="ghost" onClick={() => void markAll()}>
+                mark all read
+              </button>
+            ) : null}
+          </h2>
+          <LoadError what="inbox" error={feed.error} retry={feed.reload} />
+          {feed.loading && !feed.data ? <div className="nx-sub">loading…</div> : null}
+          {!feed.loading && rows.length === 0 ? <div className="nx-sub">nothing yet</div> : null}
+          {rows.map((n) => (
+            <div
+              key={n.id}
+              className="nx-sub"
+              data-unread={n.readAt ? undefined : "true"}
+              style={{ padding: "8px 0", borderTop: "1px solid rgba(0,0,0,0.08)", opacity: n.readAt ? 0.6 : 1 }}
+            >
+              <div style={{ fontWeight: n.readAt ? 400 : 600 }}>{n.title}</div>
+              {n.body ? <div>{n.body}</div> : null}
+              <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                {n.href ? (
+                  <button
+                    className="nx-btn"
+                    data-variant="ghost"
+                    onClick={() => {
+                      if (n.href) onNavigate(n.href);
+                      setOpen(false);
+                    }}
+                  >
+                    open
+                  </button>
+                ) : null}
+                {n.readAt ? null : (
+                  <button className="nx-btn" data-variant="ghost" onClick={() => void markRead(n.id)}>
+                    mark read
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

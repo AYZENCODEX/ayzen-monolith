@@ -72,6 +72,9 @@ test("the router exposes the endpoints the page depends on", () => {
     "GET /api/nexta/analytics",
     "GET /api/nexta/settings",
     "PATCH /api/nexta/settings",
+    "GET /api/nexta/notifications",
+    "POST /api/nexta/notifications/:id/read",
+    "POST /api/nexta/notifications/read-all",
   ]) {
     assert.equal(routes.has(expected), true, `router is missing ${expected}`);
   }

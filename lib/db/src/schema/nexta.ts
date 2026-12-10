@@ -123,6 +123,18 @@ export const nextaSalaryRulesTable = pgTable("nexta_salary_rules", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => [uniqueIndex("nexta_salary_rules_unique_idx").on(t.workspaceId, t.role, t.month)]);
 
+export const nextaNotificationsTable = pgTable("nexta_notifications", {
+  id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull(),
+  personId: integer("person_id").notNull(),
+  kind: text("kind").notNull().default("info"),
+  title: text("title").notNull(),
+  body: text("body"),
+  href: text("href"),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("nexta_notifications_inbox_idx").on(t.workspaceId, t.personId, t.createdAt)]);
+
 export const nextaSettingsTable = pgTable("nexta_settings", {
   workspaceId: integer("workspace_id").primaryKey(),
   defaultTargetPoints: integer("default_target_points").notNull().default(36),
