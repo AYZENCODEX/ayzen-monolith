@@ -751,7 +751,12 @@ router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void>
     canAdjust,
     tiers: tiers.filter((t) => t.active === "true").map((t) => {
       const o = byKey.get(t.key);
-      const resolved = resolveOkasPlan(t.key, o ?? null) ?? { ...t };
+      // Pre-existing type bug: the fallback was the raw tier row, which has
+      // `basis` but no `contactOnly` — resolveOkasPlan() derives contactOnly
+      // from that basis. Copying the row without deriving it both failed
+      // typecheck (TS2339) and would have reported `overrideAllowed: true`
+      // for a contact-priced tier if the fallback were ever taken.
+      const resolved = resolveOkasPlan(t.key, o ?? null) ?? { ...t, contactOnly: t.basis === "contact" };
       return {
         ...resolved,
         name: t.name, priceLabel: resolved.priceLabel ?? t.priceLabel, basis: t.basis,

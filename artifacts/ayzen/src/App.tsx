@@ -74,6 +74,9 @@ import VaultCategoryReceiptPublic  from "@/pages/receipt/vault-category";
 import OidcCallback from "@/pages/oidc-callback";
 import ClerkCallback from "@/pages/clerk-callback";
 import OidcConsent from "@/pages/oidc-consent";
+// Single source of truth for post-login landing + the admin/module scope
+// exemption (see that file's header for the /coaching-instead-of-/admin bug).
+import { defeatsModuleScope, resolveDeniedPath, resolvePostLoginPath } from "@/lib/post-login";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -187,8 +190,11 @@ function ProtectedRoute({
     }
     return <Redirect to="/login" />;
   }
-  if (adminOnly && !isAdmin && !isDev) return <Redirect to="/dashboard" />;
-  if (allowedRoles && !allowedRoles.includes(user.role)) return <Redirect to="/dashboard" />;
+  // Denied → the account's own home. Deliberately NOT "/dashboard" for
+  // everyone: on a module host /dashboard is out of scope and bounced again,
+  // and an admin sent to /dashboard is exactly the /coaching bug's cousin.
+  if (adminOnly && !isAdmin && !isDev) return <Redirect to={resolveDeniedPath(user.role)} />;
+  if (allowedRoles && !allowedRoles.includes(user.role)) return <Redirect to={resolveDeniedPath(user.role)} />;
 
   // AYZEN Workspace subdomain scoping (master plan §7 Phase 2 — Sylo
   // split). On sylo.ayzen.tech (or any recognized subdomain), any route
@@ -196,7 +202,14 @@ function ProtectedRoute({
   // rendering — e.g. hitting /finance on sylo.ayzen.tech lands on /vault.
   // Everything is a no-op on the main domain (getCurrentSubdomainApp()
   // returns null there).
-  if (subdomainApp && !isPathInSubdomainScope(location, subdomainApp)) {
+  // Platform admins are exempt inside the admin area: /admin/* belongs to the
+  // platform, not to any module, so a module's route prefixes can never
+  // contain it. Without this exemption an admin who signed in correctly was
+  // bounced from /admin/dashboard straight to the module home (/coaching on
+  // Okass) — the reported "admin login lands on /coaching" bug. Non-admins
+  // get no exemption: their guarded pages still redirect above, and any
+  // remaining out-of-scope path still bounces here.
+  if (subdomainApp && !defeatsModuleScope(location, user.role) && !isPathInSubdomainScope(location, subdomainApp)) {
     return <Redirect to={subdomainApp.homePath} />;
   }
 
@@ -239,7 +252,8 @@ function Router() {
           home when running on a scoped subdomain (e.g. sylo.ayzen.tech). */}
       <Route path="/">
         {user
-          ? subdomainApp             ? <Redirect to={subdomainApp.homePath} />
+          ? isAdmin || isDev         ? <Redirect to={resolvePostLoginPath(user.role)} />
+          : subdomainApp             ? <Redirect to={subdomainApp.homePath} />
           : (isAdmin || isDev)  ? <Redirect to="/admin/dashboard" />
           : isModerator         ? <Redirect to="/dashboard" />
           : isTeamLeader        ? <Redirect to="/teams" />
