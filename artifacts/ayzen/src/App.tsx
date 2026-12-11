@@ -34,6 +34,7 @@ import type { RouteConfig } from "@/lib/route-config";
 import { getCurrentSubdomainApp, isPathInSubdomainScope } from "@/lib/subdomain-app";
 import { isRouteInBuild } from "@/lib/build-module";
 import { getRoleHostRedirect } from "@/lib/role-hosts";
+import { isOkasAdminContext, isOkasHost, okasAdminCanonicalPath, okasAdminTabForPath, resolveOkasPostLoginPath } from "@/lib/okas-admin";
 // OIDC Roadmap — Season 3, Phase 5b-a/5b-b.
 import { startSyloOidcLogin } from "@/lib/sylo-oidc-login";
 // OIDC Roadmap — Season 3, Phase 5c-c: dual-run gate — reads the same
@@ -48,6 +49,23 @@ const AiChat          = lazy(() => import("@/components/ai-chat").then(m => ({ d
 const CommandSearch   = lazy(() => import("@/components/command-search").then(m => ({ default: m.CommandSearch })));
 const KeyboardShortcuts = lazy(() => import("@/components/keyboard-shortcuts").then(m => ({ default: m.KeyboardShortcuts })));
 const CustomButtonsOverlay = lazy(() => import("@/components/custom-buttons-overlay").then(m => ({ default: m.CustomButtonsOverlay })));
+
+// Okass owns /admin on the Okass host (lib/okas-admin.ts) - a module page, so lazy.
+const OkasAdminPage = lazy(() => import("@/pages/coaching/admin"));
+// /admin on the Okass host: the Okass admin portal, never the AYZEN platform admin.
+function OkasAdminHostPageImpl() {
+  const [path] = useLocation();
+  return <OkasAdminPage tab={okasAdminTabForPath(path)} />;
+}
+// ProtectedRoute takes the same lazy components RouteConfig uses, so wrap it.
+const OkasAdminHostPage = lazy(async () => ({ default: OkasAdminHostPageImpl }));
+function OkasAdminRoute() {
+  const [path] = useLocation();
+  const bare = path.split("?")[0].split("#")[0].replace(/\/+$/, "") || "/";
+  const canonical = okasAdminCanonicalPath(path);
+  if (bare !== canonical) return <Redirect to={canonical} />;
+  return <ProtectedRoute component={OkasAdminHostPage} adminOnly={false} />;
+}
 
 // ─── Auth pages — eager (users hit these before bundle splits matter) ─────────
 
@@ -107,7 +125,10 @@ function ProtectedRoute({
   // their own host, and a wrong-role session on a role host moves off it.
   // The server independently denies the wrong-role API calls; this just
   // avoids a dead-end screen. replace() keeps Back from looping.
-  const roleRedirectUrl = user ? getRoleHostRedirect(user.role, location) : null;
+  const roleRedirectUrl =
+    user && !isOkasAdminContext(subdomainApp?.id ?? null, location)
+      ? getRoleHostRedirect(user.role, location)
+      : null;
   const [roleRedirecting, setRoleRedirecting] = useState(false);
   useEffect(() => {
     if (!roleRedirectUrl) return;
@@ -209,7 +230,11 @@ function ProtectedRoute({
   // Okass) — the reported "admin login lands on /coaching" bug. Non-admins
   // get no exemption: their guarded pages still redirect above, and any
   // remaining out-of-scope path still bounces here.
-  if (subdomainApp && !defeatsModuleScope(location, user.role) && !isPathInSubdomainScope(location, subdomainApp)) {
+  // Okass claims /admin on its own host (lib/okas-admin.ts): there it is the
+  // Okass admin portal, not an out-of-scope platform route, so it must not be
+  // bounced to the module home. Every other module host is unchanged.
+  const okasAdminRoute = isOkasAdminContext(subdomainApp?.id, location);
+  if (subdomainApp && !okasAdminRoute && !defeatsModuleScope(location, user.role) && !isPathInSubdomainScope(location, subdomainApp)) {
     return <Redirect to={subdomainApp.homePath} />;
   }
 
@@ -252,7 +277,7 @@ function Router() {
           home when running on a scoped subdomain (e.g. sylo.ayzen.tech). */}
       <Route path="/">
         {user
-          ? isAdmin || isDev         ? <Redirect to={resolvePostLoginPath(user.role)} />
+          ? isAdmin || isDev         ? <Redirect to={resolveOkasPostLoginPath(subdomainApp?.id, user.role) ?? resolvePostLoginPath(user.role)} />
           : subdomainApp             ? <Redirect to={subdomainApp.homePath} />
           : (isAdmin || isDev)  ? <Redirect to="/admin/dashboard" />
           : isModerator         ? <Redirect to="/dashboard" />
@@ -328,7 +353,18 @@ function Router() {
       </Route>
 
       {/* Bare /admin has no page of its own; send it to the admin home (auth + role are enforced there by ProtectedRoute). */}
-      <Route path="/admin"><Redirect to="/admin/dashboard" /></Route>
+      {isOkasHost(subdomainApp?.id) ? (
+        <Route path="/admin">{() => <OkasAdminRoute />}</Route>
+      ) : (
+        <Route path="/admin"><Redirect to="/admin/dashboard" /></Route>
+      )}
+
+      {/* Okass host owns every /admin subpath too: wouter/regexparam gives `/admin/*` the
+          multi-segment match and `/admin` the bare one, so both are needed. On any other
+          host this route is not rendered and the platform ADMIN_ROUTES below keep working. */}
+      {isOkasHost(subdomainApp?.id) ? (
+        <Route path="/admin/*">{() => <OkasAdminRoute />}</Route>
+      ) : null}
 
       {/* Admin + Dev routes — from config */}
       {ADMIN_ROUTES.filter((r) => isRouteInBuild(r.path)).map(({ path, component, adminOnly, allowedRoles }) => (

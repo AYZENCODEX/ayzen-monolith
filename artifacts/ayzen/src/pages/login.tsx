@@ -13,6 +13,7 @@ import { loginWithPasskey, browserSupportsWebAuthn } from "@/lib/passkey-api";
 import { getCurrentSubdomainApp } from "@/lib/subdomain-app";
 import { getRoleHostRedirect } from "@/lib/role-hosts";
 import { resolvePostLoginPath } from "@/lib/post-login";
+import { isOkasAdminContext, resolveOkasPostLoginPath } from "@/lib/okas-admin";
 import { getSyloOidcRolloutFlag } from "@/lib/sylo-oidc-rollout-flag";
 import { startSyloOidcLogin } from "@/lib/sylo-oidc-login";
 import { getModuleAuthOptions, type ModuleAuthOptions } from "@/lib/module-auth-api";
@@ -163,8 +164,14 @@ export default function Login() {
     // role land" — it sends BOTH admin and dev to /admin/dashboard. Previously
     // this only special-cased `admin`, so a dev account fell through to
     // /dashboard and, on a module host, got scope-bounced to /coaching.
-    const target = resolvePostLoginPath(role);
-    const roleUrl = getRoleHostRedirect(role, target);
+    // On the Okass host an admin/dev lands on the Okass admin portal (/admin),
+    // never the AYZEN platform admin (lib/okas-admin.ts).
+    const appId = getCurrentSubdomainApp()?.id ?? null;
+    const target = resolveOkasPostLoginPath(appId, role) ?? resolvePostLoginPath(role);
+    // Okass owns /admin on its own host, so a role-host redirect must never pull
+    // an Okass admin off to admin.ayzen.tech (lib/role-hosts.ts only exempts
+    // non-central hosts today; this keeps the exemption explicit and testable).
+    const roleUrl = isOkasAdminContext(appId, target) ? null : getRoleHostRedirect(role, target);
     if (roleUrl) {
       window.location.href = roleUrl;
       return;
