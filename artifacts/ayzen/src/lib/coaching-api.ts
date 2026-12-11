@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BatchInput, BatchStatus } from "@ayzen/coaching-core";
 import { getApiBase } from "@/lib/api-base";
+import { boundedFetch } from "@/lib/coaching-http";
 
 export interface Batch extends BatchInput {
   id: number;
@@ -31,7 +32,9 @@ function token(): string {
 }
 
 export async function coachingFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(`${getApiBase()}/api/coaching${path}`, {
+  // Bounded: a stalled API must surface as an error the UI can retry, not as a
+  // page stuck on its loading skeleton. Reads retry once; writes never retry.
+  const r = await boundedFetch(`${getApiBase()}/api/coaching${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}`, ...(init?.headers ?? {}) },
   });

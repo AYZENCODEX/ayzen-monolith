@@ -40,7 +40,7 @@ import { startBackchannelLogoutQueueWorker } from "./lib/oidc-logout-propagation
 // Mega Engine — J7-J13 lifecycle coordinator. It gates registration,
 // recovery, polling, and shutdown behind the database readiness check.
 import { startMegaEngine, stopMegaEngine } from "./lib/mega-engine";
-import { db } from "@workspace/db";
+import { db, intFromEnv } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { MIGRATIONS } from "./lib/schema-migrations";
 
@@ -198,3 +198,14 @@ const server = app.listen(port, () => {
   process.once("SIGTERM", shutdown);
   process.once("SIGINT", shutdown);
 });
+
+// Load-safety: Node's default keep-alive window (5s) is shorter than the idle
+// timeout of most proxies/load balancers, so the proxy can send a request on a
+// socket Node is already closing -> intermittent 502/ECONNRESET for the client
+// under load. Keep the server's window above the proxy's, with headersTimeout
+// just above it (Node requires headersTimeout > keepAliveTimeout).
+server.keepAliveTimeout = intFromEnv("HTTP_KEEPALIVE_TIMEOUT_MS", 65_000, 5_000, 120_000);
+server.headersTimeout = Math.max(
+  intFromEnv("HTTP_HEADERS_TIMEOUT_MS", 66_000, 5_000, 180_000),
+  server.keepAliveTimeout + 1_000,
+);

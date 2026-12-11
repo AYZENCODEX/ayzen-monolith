@@ -3595,6 +3595,10 @@ ON CONFLICT (service_key, table_name) DO NOTHING`,
   `CREATE INDEX IF NOT EXISTS coaching_invoices_workspace_status_due_idx ON coaching_invoices(workspace_id, status, due_at)`,
   `CREATE INDEX IF NOT EXISTS coaching_invoices_workspace_period_idx ON coaching_invoices(workspace_id, period)`,
   `CREATE INDEX IF NOT EXISTS coaching_invoices_student_idx ON coaching_invoices(workspace_id, student_id)`,
+  // (152_okas_load_foundations) Sessions are queried by workspace + date on every Okas page load
+  // (console summary series/absence rollup, portal timetable). Without this the planner seq-scans
+  // every workspace's sessions and filters afterwards.
+  `CREATE INDEX IF NOT EXISTS coaching_class_sessions_workspace_date_idx ON coaching_class_sessions(workspace_id, session_date)`,
   `CREATE TABLE IF NOT EXISTS coaching_payments (
   id SERIAL PRIMARY KEY,
   workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,

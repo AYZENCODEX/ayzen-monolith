@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { can, type NavItem } from "@ayzen/coaching-core";
 import { getApiBase } from "@/lib/api-base";
+import { boundedFetch } from "@/lib/coaching-http";
 import { useConsoleSummary } from "@/lib/coaching-extras-api";
 import { Av } from "@/components/coaching/okas/ui";
 import { OkassMark } from "@/components/coaching/okas/logo";
@@ -24,7 +25,9 @@ function token(): string {
 }
 
 async function api(path: string, init?: RequestInit) {
-  return fetch(`${getApiBase()}/api/coaching${path}`, {
+  // Bounded like coachingFetch: /me gates the whole shell, so a stalled request
+  // used to mean a permanent "Loading workspace…" screen.
+  return boundedFetch(`${getApiBase()}/api/coaching${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}`, ...(init?.headers ?? {}) },
   });

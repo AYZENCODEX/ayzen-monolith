@@ -31,7 +31,8 @@
     "repair:finance-wallet-journals": "node --import tsx src/finance/integrations/repair-wallet-journals.ts",
     "test:finance-db": "DATABASE_URL_TARGET=replit-test node --import tsx src/lib/finance-accounting.db-runner.mjs",
     "test:coaching-gateway-db": "DATABASE_URL_TARGET=replit-test node --import tsx src/lib/coaching-gateway.db-runner.mjs",
-    "test:okas-regressions": "DATABASE_URL_TARGET=replit-test node --import tsx src/lib/okas-regressions.db-runner.mjs"
+    "test:okas-regressions": "DATABASE_URL_TARGET=replit-test node --import tsx src/lib/okas-regressions.db-runner.mjs",
+    "test:okas-load": "node --test --import tsx src/lib/readiness.test.ts src/lib/okas-load-foundations.test.ts"
   },
   "dependencies": {
     "@ayzen/capabilities": "workspace:*",
