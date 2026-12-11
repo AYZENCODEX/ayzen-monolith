@@ -1,80 +1,276 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4f1e9">
-<title>okass — coaching, run well</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#06180f">
+<title>okass — coaching centre management by AYZEN</title>
 <meta name="description" content="okass is the coaching centre workspace: batches, students, attendance, syllabus progress, tests and monthly fees in one place.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%230B2A1D'/%3E%3Cg fill='none' stroke-width='12' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M38 50V138C72 138 90 145 100 162 110 145 128 138 162 138V114M38 50L100 102' stroke='%232FB872'/%3E%3Cpath d='M100 102L158 54M130 50H162V82' stroke='%23B8F23C'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap">
+<script>document.documentElement.className+=" js"</script>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap');
-:root{--paper:#f4f1e9;--paper2:#ebe7dc;--ink:#17251f;--muted:#65716a;--line:rgba(23,37,31,.16);--forest:#0b2a1d;--green:#0e7a4a;--lime:#c9f36b;--orange:#d86743;--white:#fbfaf6;--mono:'DM Mono',monospace;--sans:'DM Sans',system-ui,sans-serif;--serif:'Playfair Display',Georgia,serif}
-*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:80px}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom)}
-a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}
-.eyebrow{font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--green)}
-.top{position:sticky;top:0;z-index:10;background:rgba(244,241,233,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+:root{--deep:#06180f;--forest:#0b2a1d;--forest2:#123a2a;--green:#0e7a4a;--mint:#2fb872;--lime:#c9f36b;--orange:#d86743;--paper:#f4f1e9;--paper2:#ebe7dc;--white:#fbfaf6;--ink:#17251f;--muted:#5d695f;--line:rgba(23,37,31,.14);--lineD:rgba(231,239,233,.14);--mono:'DM Mono',ui-monospace,monospace;--sans:'DM Sans',system-ui,sans-serif;--serif:'Playfair Display',Georgia,serif;--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom)}
+a{color:inherit;text-decoration:none}img,svg,canvas{display:block;max-width:100%}.wrap{width:min(1180px,calc(100% - 40px));margin:auto}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px;border-radius:6px}
+.skip{position:absolute;left:12px;top:-60px;background:var(--lime);color:var(--deep);padding:10px 16px;border-radius:10px;font-weight:700;z-index:100;transition:top .15s}.skip:focus{top:12px}
+.eyebrow{font:11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:flex;gap:9px;align-items:center}.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(14,122,74,.14)}
+.dark .eyebrow,.hero .eyebrow{color:#9ab8a8}.dark .eyebrow i,.hero .eyebrow i{background:var(--lime);box-shadow:0 0 0 4px rgba(201,243,107,.14)}
+
+/* header */
+.top{position:fixed;inset:0 0 auto 0;z-index:50;padding-top:env(safe-area-inset-top);transition:background .25s,border-color .25s,backdrop-filter .25s;border-bottom:1px solid transparent;color:#e7efe9}
+.top.solid{background:rgba(6,24,15,.82);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border-color:var(--lineD)}
 .top .wrap{height:68px;display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{display:flex;align-items:center;gap:10px;font:700 24px/1 var(--sans);letter-spacing:-.03em}.brand svg{width:34px;height:34px}
-nav{display:flex;gap:26px;font-size:14px;color:var(--muted)}nav a:hover{color:var(--ink)}
-.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:999px;font-weight:600;font-size:15px;border:1.5px solid var(--forest);transition:transform .15s}.btn:hover{transform:translateY(-1px)}
-.solid{background:var(--forest);color:var(--white)}.ghost{background:transparent;color:var(--forest)}.sm{padding:9px 16px;font-size:13px}
-.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;padding:72px 0 56px}
-h1{font:500 clamp(42px,6.4vw,76px)/1.02 var(--serif);letter-spacing:-.02em;margin:18px 0}h1 em{color:var(--green);font-style:italic}
-.lead{font-size:19px;color:var(--muted);max-width:30em;margin:0 0 28px}.cta{display:flex;gap:12px;flex-wrap:wrap}.note{font-size:13px;color:var(--muted);margin-top:16px}.note a{text-decoration:underline}
-.panel{background:var(--forest);color:#e7efe9;border-radius:22px;padding:20px;box-shadow:0 30px 60px -30px rgba(11,42,29,.55)}
-.panel h4{margin:0 0 14px;font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#8fb3a0;display:flex;justify-content:space-between}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.06);margin-bottom:8px;font-size:14px}.row small{display:block;color:#8fb3a0;font-size:12px}
-.chip{font:11px var(--mono);padding:4px 9px;border-radius:99px;background:rgba(201,243,107,.16);color:var(--lime);white-space:nowrap}.chip.o{background:rgba(216,103,67,.2);color:#ffb59d}
-.bar{height:7px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#2fb872,#b8f23c)}
-.sample{font:10px var(--mono);letter-spacing:.1em;color:#8fb3a0;text-align:right;margin-top:6px}
-.strip{border-block:1px solid var(--line);background:var(--paper2)}.strip .wrap{display:flex;flex-wrap:wrap;gap:10px 34px;justify-content:center;padding:16px 0;font:12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-section.s{padding:84px 0}h2{font:500 clamp(30px,4.4vw,48px)/1.1 var(--serif);margin:12px 0 14px;letter-spacing:-.015em}.sub{color:var(--muted);max-width:36em;font-size:17px;margin:0}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
-.card{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:24px}.card b{display:block;font:11px var(--mono);letter-spacing:.14em;color:var(--green);margin-bottom:12px}.card h3{margin:0 0 8px;font-size:19px}.card p{margin:0;color:var(--muted);font-size:15px}
-.flow{counter-reset:s;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:40px;border-top:1px solid var(--line)}
-.flow div{padding:24px 22px 0 0}.flow div:before{counter-increment:s;content:"0" counter(s);font:12px var(--mono);color:var(--orange);display:block;margin-bottom:10px}.flow h3{margin:0 0 6px;font-size:18px}.flow p{margin:0;color:var(--muted);font-size:15px}
-.dark{background:var(--forest);color:#e7efe9}.dark .sub,.dark .eyebrow{color:#9ab8a8}.dark .eyebrow i{background:var(--lime)}
-.fin{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}.fin ul{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px}.fin li{padding-left:28px;position:relative;color:#cfe0d6}.fin li:before{content:"";position:absolute;left:0;top:8px;width:12px;height:2px;background:var(--lime)}
-.final{text-align:center;padding:96px 0}.final .cta{justify-content:center}
-footer{border-top:1px solid var(--line);padding:26px 0;font-size:13px;color:var(--muted)}footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-@media(max-width:860px){nav{display:none}.hero,.fin{grid-template-columns:1fr;gap:32px;padding-top:44px}.grid{grid-template-columns:1fr}.flow{grid-template-columns:1fr 1fr}.flow div{padding-bottom:22px}section.s{padding:60px 0}.final{padding:64px 0}}
-@media(max-width:480px){.flow{grid-template-columns:1fr}.brand{font-size:21px}.btn{padding:12px 18px}}
+nav.main{display:flex;gap:28px;font-size:14px;color:#b9cfc1}nav.main a{padding:6px 0;position:relative}nav.main a:hover{color:#fff}
+nav.main a:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--lime);transform:scaleX(0);transform-origin:left;transition:transform .25s var(--ease)}nav.main a:hover:after{transform:scaleX(1)}
+.acts{display:flex;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 24px;border-radius:999px;font-weight:600;font-size:15px;line-height:1;border:1.5px solid transparent;transition:transform .2s var(--ease),background .2s,box-shadow .2s,color .2s;cursor:pointer;white-space:nowrap}.btn:hover{transform:translateY(-2px)}
+.lime{background:var(--lime);color:var(--deep);box-shadow:0 10px 30px -10px rgba(201,243,107,.55)}.lime:hover{box-shadow:0 14px 34px -8px rgba(201,243,107,.7)}
+.line{border-color:rgba(231,239,233,.35);color:#e7efe9;background:transparent}.line:hover{background:rgba(255,255,255,.08)}
+.forest{background:var(--forest);color:var(--white)}.outline{border-color:var(--forest);color:var(--forest)}.sm{padding:10px 18px;font-size:13px}
+.mnav{display:none;position:relative}.mnav summary{list-style:none;cursor:pointer;width:42px;height:42px;display:grid;place-content:center;gap:5px;border-radius:12px;border:1px solid var(--lineD)}.mnav summary::-webkit-details-marker{display:none}.mnav summary i{display:block;width:18px;height:2px;background:#e7efe9;border-radius:2px}
+.mnav div{position:absolute;right:0;top:50px;width:220px;background:var(--forest);border:1px solid var(--lineD);border-radius:16px;padding:8px;display:grid;box-shadow:0 24px 50px -20px rgba(0,0,0,.6)}.mnav div a{padding:12px 14px;border-radius:10px;color:#d4e4da}.mnav div a:hover{background:rgba(255,255,255,.07)}
+
+/* hero + 3D */
+.hero{position:relative;background:radial-gradient(1100px 620px at 78% 38%,#134b34 0%,rgba(19,75,52,0) 70%),linear-gradient(180deg,var(--deep),var(--forest) 100%);color:#e7efe9;overflow:hidden;min-height:min(100svh,880px);display:flex;align-items:center}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(201,243,107,.045) 1px,transparent 1px) 0 0/56px 56px,linear-gradient(90deg,rgba(201,243,107,.045) 1px,transparent 1px) 0 0/56px 56px;mask-image:radial-gradient(70% 70% at 70% 45%,#000 20%,transparent 75%);-webkit-mask-image:radial-gradient(70% 70% at 70% 45%,#000 20%,transparent 75%)}
+#scene{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.2s var(--ease)}.has3d #scene{opacity:1}
+.hero:after{content:"";position:absolute;inset:auto 0 0 0;height:140px;background:linear-gradient(180deg,transparent,var(--paper));pointer-events:none}
+.hero .wrap{position:relative;z-index:2;padding:132px 0 150px;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:40px;align-items:center}
+h1{font:500 clamp(44px,6.8vw,88px)/1 var(--serif);letter-spacing:-.025em;margin:22px 0 20px;color:#fff}h1 em{color:var(--lime);font-style:italic}
+.lead{font-size:clamp(17px,1.5vw,20px);color:#b9cfc1;max-width:31em;margin:0 0 32px}.cta{display:flex;gap:12px;flex-wrap:wrap}.note{font-size:13px;color:#8fb3a0;margin:18px 0 0}.note a{text-decoration:underline;text-underline-offset:3px;color:#cfe0d6}
+.glass{position:relative;justify-self:end;width:min(360px,100%);display:grid;gap:10px;pointer-events:none}
+.gc{background:rgba(11,42,29,.55);border:1px solid rgba(201,243,107,.2);border-radius:16px;padding:14px 16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 24px 50px -24px rgba(0,0,0,.7);font-size:14px}
+.gc small{display:block;color:#8fb3a0;font-size:12px}.gc b{font-weight:600}.gc .r{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.gc:nth-child(1){transform:translateX(-18px)}.gc:nth-child(3){transform:translateX(14px)}
+.chip{font:11px/1 var(--mono);padding:5px 9px;border-radius:99px;background:rgba(201,243,107,.16);color:var(--lime);white-space:nowrap}.chip.o{background:rgba(216,103,67,.2);color:#ffb59d}
+.bar{height:7px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#2fb872,#c9f36b);border-radius:9px}
+.sample{font:10px var(--mono);letter-spacing:.12em;color:#8fb3a0;text-align:right;margin-top:6px}
+.scrollcue{position:absolute;z-index:2;left:50%;bottom:34px;transform:translateX(-50%);font:10px var(--mono);letter-spacing:.2em;color:#8fb3a0;display:flex;flex-direction:column;align-items:center;gap:8px}.scrollcue i{width:1px;height:34px;background:linear-gradient(var(--lime),transparent);animation:cue 2s var(--ease) infinite}
+@keyframes cue{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+.strip{background:var(--paper2);border-block:1px solid var(--line);position:relative;z-index:3}.strip .wrap{display:flex;flex-wrap:wrap;gap:12px 40px;justify-content:center;padding:18px 0;font:12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+section.s{padding:104px 0}h2{font:500 clamp(30px,4.4vw,52px)/1.08 var(--serif);margin:14px 0 16px;letter-spacing:-.018em}.sub{color:var(--muted);max-width:38em;font-size:18px;margin:0}.dark .sub{color:#9ab8a8}
+.head{max-width:760px}
+
+/* feature cards */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:52px;perspective:1200px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:20px;padding:28px;transition:transform .35s var(--ease),box-shadow .35s var(--ease),border-color .35s;transform-style:preserve-3d;position:relative;overflow:hidden}
+.card:before{content:"";position:absolute;inset:0;background:radial-gradient(260px 160px at var(--mx,80%) var(--my,0%),rgba(201,243,107,.28),transparent 70%);opacity:0;transition:opacity .3s}.card:hover:before{opacity:1}
+.card:hover{transform:rotateX(2.5deg) rotateY(-2.5deg) translateY(-6px);box-shadow:0 30px 50px -28px rgba(11,42,29,.45);border-color:rgba(14,122,74,.4)}
+.card .ic{width:46px;height:46px;border-radius:14px;background:var(--forest);display:grid;place-items:center;margin-bottom:20px;transform:translateZ(30px)}.card .ic svg{width:22px;height:22px;stroke:var(--lime);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.card b{display:block;font:11px var(--mono);letter-spacing:.16em;color:var(--green);margin-bottom:10px}.card h3{margin:0 0 8px;font-size:20px;letter-spacing:-.01em}.card p{margin:0;color:var(--muted);font-size:15px}
+
+/* day flow */
+.flow{counter-reset:s;display:grid;grid-template-columns:repeat(4,1fr);margin-top:56px;position:relative}
+.flow:before{content:"";position:absolute;left:0;right:0;top:19px;height:1px;background:linear-gradient(90deg,var(--green),var(--line) 60%)}
+.flow div{padding:0 28px 0 0;position:relative}.flow div:before{counter-increment:s;content:counter(s);width:38px;height:38px;border-radius:50%;background:var(--paper);border:1px solid var(--green);color:var(--green);display:grid;place-items:center;font:500 13px var(--mono);margin-bottom:22px;position:relative}
+.flow h3{margin:0 0 8px;font-size:19px}.flow p{margin:0;color:var(--muted);font-size:15px}
+
+/* 3D console */
+.consolewrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:64px;align-items:center}
+.ticks{list-style:none;padding:0;margin:30px 0 0;display:grid;gap:14px}.ticks li{padding-left:30px;position:relative;color:var(--ink)}.ticks li:before{content:"";position:absolute;left:0;top:9px;width:14px;height:2px;background:var(--green)}.dark .ticks li{color:#cfe0d6}.dark .ticks li:before{background:var(--lime)}
+.stage{perspective:1500px;padding:30px 10px}
+.deck{position:relative;transform-style:preserve-3d;transform:rotateX(14deg) rotateY(-20deg) rotateZ(2deg);transition:transform .25s ease-out;height:430px}
+.layer{position:absolute;border-radius:20px;border:1px solid rgba(201,243,107,.22);background:linear-gradient(160deg,rgba(18,58,42,.96),rgba(8,32,21,.96));box-shadow:0 40px 60px -30px rgba(0,0,0,.65);padding:20px;color:#e7efe9}
+.layer h4{margin:0 0 14px;font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#8fb3a0;display:flex;justify-content:space-between}
+.l1{inset:30px 0 0 14%;height:330px;padding-top:150px;transform:translateZ(0)}.l2{left:0;top:0;width:62%;transform:translateZ(70px)}.l3{right:0;bottom:-18px;width:44%;transform:translateZ(130px);background:linear-gradient(160deg,#1c5a3f,#0e3a28)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,.06);margin-bottom:8px;font-size:14px}.row small{display:block;color:#8fb3a0;font-size:12px}
+.seats{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.seats i{aspect-ratio:1;border-radius:6px;background:rgba(201,243,107,.75)}.seats i.a{background:rgba(255,255,255,.14)}.seats i.l{background:var(--orange)}
+.big{font:500 38px/1 var(--serif);color:#fff;margin:2px 0 4px}.big span{font-size:18px;color:#9ab8a8}
+
+/* roles */
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:52px}
+.role{border:1px solid var(--line);border-radius:20px;padding:28px;background:var(--white);position:relative}.role.hl{background:var(--forest);color:#e7efe9;border-color:var(--forest)}
+.role h3{margin:0;font-size:22px;letter-spacing:-.01em}.role .tag{font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--green);margin-bottom:12px;display:block}.role.hl .tag{color:var(--lime)}
+.role p{margin:8px 0 18px;color:var(--muted);font-size:15px}.role.hl p{color:#9ab8a8}
+.role ul{list-style:none;padding:0;margin:0;display:grid;gap:10px;font-size:15px}.role li{padding-left:24px;position:relative}.role li:before{content:"";position:absolute;left:0;top:10px;width:10px;height:2px;background:var(--green)}.role.hl li:before{background:var(--lime)}
+
+/* dark fee section */
+.dark{background:linear-gradient(180deg,var(--forest),var(--deep));color:#e7efe9;position:relative;overflow:hidden}
+.dark:before{content:"";position:absolute;right:-12%;top:-20%;width:640px;height:640px;border-radius:50%;background:radial-gradient(circle,rgba(47,184,114,.22),transparent 65%)}.dark .wrap{position:relative}
+.panel{background:rgba(255,255,255,.05);border:1px solid var(--lineD);border-radius:22px;padding:22px}.panel h4{margin:0 0 14px;font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#8fb3a0;display:flex;justify-content:space-between}
+
+/* faq */
+.faq{max-width:860px;margin:48px auto 0;border-top:1px solid var(--line)}
+.faq details{border-bottom:1px solid var(--line)}.faq summary{list-style:none;cursor:pointer;padding:22px 44px 22px 0;font-weight:600;font-size:18px;position:relative}.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"";position:absolute;right:6px;top:50%;width:10px;height:10px;border-right:2px solid var(--green);border-bottom:2px solid var(--green);transform:translateY(-70%) rotate(45deg);transition:transform .25s var(--ease)}.faq details[open] summary:after{transform:translateY(-30%) rotate(-135deg)}
+.faq p{margin:0 0 24px;color:var(--muted);max-width:44em}
+
+.final{position:relative;background:var(--forest);color:#e7efe9;text-align:center;padding:112px 0;overflow:hidden}.final:before{content:"";position:absolute;left:50%;top:-40%;width:900px;height:900px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(201,243,107,.13),transparent 62%)}
+.final .wrap{position:relative}.final .sub{margin:0 auto 34px;color:#9ab8a8}.final .eyebrow{justify-content:center}.final .cta{justify-content:center}
+footer{background:var(--deep);color:#8fb3a0;padding:28px 0;font-size:13px}footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}footer a{color:#cfe0d6}footer a:hover{text-decoration:underline}
+
+/* reveal */
+.js .rv{opacity:0;transform:translateY(22px);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0s)}.js .rv.in{opacity:1;transform:none}
+
+@media(max-width:980px){nav.main{display:none}.mnav{display:block}.acts .btn.line{display:none}
+.hero .wrap{grid-template-columns:1fr;padding:116px 0 140px}.glass{display:none}.hero{min-height:auto}.grid,.roles{grid-template-columns:1fr 1fr}.consolewrap{grid-template-columns:1fr;gap:40px}.flow{grid-template-columns:1fr 1fr;row-gap:34px}.flow:before{display:none}section.s{padding:80px 0}}
+@media(max-width:640px){.grid,.roles,.flow{grid-template-columns:1fr}.deck{transform:none;height:auto;display:grid;gap:12px}.layer{position:static;width:auto;height:auto;transform:none}.stage{padding:0}.scrollcue{display:none}.final{padding:80px 0}.btn{padding:13px 20px}.brand{font-size:21px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.rv,.js .rv{opacity:1!important;transform:none!important;transition:none!important}.card,.card:hover{transform:none}.scrollcue i{animation:none}.deck{transition:none}#scene{transition:none}}
 </style></head><body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0E7A4A"/><stop offset="1" stop-color="#064E32"/></linearGradient><linearGradient id="a" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5FCF2E"/><stop offset="1" stop-color="#B8F23C"/></linearGradient><symbol id="m" viewBox="20 30 160 150"><g fill="none" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"><path d="M38 50V138C72 138 90 145 100 162 110 145 128 138 162 138V114M38 50L100 102" stroke="url(#g)"/><path d="M100 102L158 54M130 50H162V82" stroke="url(#a)"/></g></symbol></defs></svg>
-<header class="top"><div class="wrap"><a class="brand" href="/" aria-label="okass home"><svg><use href="#m"/></svg>okass</a>
-<nav><a href="#features">Features</a><a href="#day">A day with okass</a><a href="#fees">Fees</a></nav>
-<div style="display:flex;gap:10px"><a class="btn ghost sm" href="/login">Sign in</a><a class="btn solid sm" href="/login?tab=signup">Create account</a></div></div></header>
-<main>
-<section class="wrap hero"><div><div class="eyebrow"><i></i>Coaching workspace · AYZEN</div>
-<h1>Run the whole <em>batch.</em></h1>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2FB872"/><stop offset="1" stop-color="#0E7A4A"/></linearGradient><linearGradient id="a" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5FCF2E"/><stop offset="1" stop-color="#B8F23C"/></linearGradient><symbol id="m" viewBox="20 30 160 150"><g fill="none" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"><path d="M38 50V138C72 138 90 145 100 162 110 145 128 138 162 138V114M38 50L100 102" stroke="url(#g)"/><path d="M100 102L158 54M130 50H162V82" stroke="url(#a)"/></g></symbol></defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top" id="top"><div class="wrap"><a class="brand" href="/" aria-label="okass home"><svg aria-hidden="true"><use href="#m"/></svg>okass</a>
+<nav class="main" aria-label="Primary"><a href="#features">Platform</a><a href="#day">Workflow</a><a href="#roles">Roles</a><a href="#fees">Fees</a><a href="#faq">FAQ</a></nav>
+<div class="acts"><a class="btn line sm" href="/login">Sign in</a><a class="btn lime sm" href="/login?tab=signup">Create account</a>
+<details class="mnav"><summary aria-label="Menu"><span style="display:grid;gap:5px"><i></i><i></i><i></i></span></summary><div><a href="#features">Platform</a><a href="#day">Workflow</a><a href="#roles">Roles</a><a href="#fees">Fees</a><a href="#faq">FAQ</a><a href="/login">Sign in</a></div></details></div></div></header>
+
+<main id="main">
+<section class="hero" id="hero" aria-labelledby="h1">
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="wrap"><div>
+<div class="eyebrow"><i></i>Coaching workspace · AYZEN</div>
+<h1 id="h1">Run the whole <em>batch.</em></h1>
 <p class="lead">okass keeps your coaching centre in one place: batches, students and guardians, daily attendance, syllabus progress, tests and monthly fees.</p>
-<div class="cta"><a class="btn solid" href="/login?tab=signup">Create account ↗</a><a class="btn ghost" href="#features">See what's inside</a></div>
+<div class="cta"><a class="btn lime" href="/login?tab=signup">Create account ↗</a><a class="btn line" href="#features">See what's inside</a></div>
 <p class="note">Already have an account? <a href="/login">Sign in</a></p></div>
-<div><div class="panel" aria-label="Sample console preview"><h4><span>Today</span><span>Sample</span></h4>
-<div class="row"><div>Batch A · Physics<small>4:00 pm · 24 students</small></div><span class="chip">22 present</span></div>
-<div class="row"><div>Batch B · Chemistry<small>6:00 pm · 18 students</small></div><span class="chip o">2 late</span></div>
-<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>This month's fees</span><span class="chip">18 / 25 paid</span></div><div class="bar"><i style="width:72%"></i></div></div>
-<div class="sample">ILLUSTRATIVE DATA</div></div></div></section>
+<div class="glass" aria-label="Sample console preview">
+<div class="gc"><div class="r"><div><b>Batch A · Physics</b><small>4:00 pm · 24 students</small></div><span class="chip">22 present</span></div></div>
+<div class="gc"><div class="r"><div><b>Batch B · Chemistry</b><small>6:00 pm · 18 students</small></div><span class="chip o">2 late</span></div></div>
+<div class="gc"><div class="r"><b>This month's fees</b><span class="chip">18 / 25 paid</span></div><div class="bar"><i style="width:72%"></i></div><div class="sample">ILLUSTRATIVE DATA</div></div></div></div>
+<div class="scrollcue" aria-hidden="true">SCROLL<i></i></div>
+</section>
 <div class="strip"><div class="wrap"><span>Batches</span><span>Students</span><span>Attendance</span><span>Syllabus</span><span>Tests &amp; marks</span><span>Fees</span></div></div>
 
-<section class="s wrap" id="features"><div class="eyebrow"><i></i>What's inside</div><h2>Everything a coaching centre runs on.</h2><p class="sub">One console for the front desk, teachers and owners, with permissions deciding who can see and change what.</p>
+<section class="s wrap" id="features"><div class="head rv"><div class="eyebrow"><i></i>Platform</div><h2>Everything a coaching centre runs on.</h2><p class="sub">One console for the front desk, teachers and owners, with permissions deciding who can see and change what.</p></div>
 <div class="grid">
-<div class="card"><b>01 / BATCHES</b><h3>Batches &amp; class calendar</h3><p>Create batches, schedule class sessions and see the day's classes at a glance.</p></div>
-<div class="card"><b>02 / PEOPLE</b><h3>Students &amp; guardians</h3><p>A student list with profile info and guardian details kept alongside each student.</p></div>
-<div class="card"><b>03 / REGISTER</b><h3>Attendance register</h3><p>Mark present, absent or late with minutes late. Absent and late alerts for guardians are queued automatically.</p></div>
-<div class="card"><b>04 / SYLLABUS</b><h3>Batch progress</h3><p>Break the syllabus into topics and track how far each batch has come.</p></div>
-<div class="card"><b>05 / TESTS</b><h3>Tests &amp; marks</h3><p>Record tests per batch, enter marks and watch student progress over time.</p></div>
-<div class="card"><b>06 / FEES</b><h3>Payments &amp; invoices</h3><p>Batch fees, a due list, payment requests to verify and invoices in one place.</p></div></div></section>
+<article class="card rv"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div><b>01 / BATCHES</b><h3>Batches &amp; class calendar</h3><p>Create batches with schedule and capacity, schedule class sessions and see the day's classes at a glance.</p></article>
+<article class="card rv" style="--d:.08s"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.5a3 3 0 010 5.5M18 14.5c1.8.7 3 2.5 3 5.5"/></svg></div><b>02 / PEOPLE</b><h3>Students &amp; guardians</h3><p>A student list with search and filters, a detail page per student and guardian details kept alongside.</p></article>
+<article class="card rv" style="--d:.16s"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg></div><b>03 / REGISTER</b><h3>Attendance register</h3><p>Mark present, absent or late with minutes late. Absent and late alerts for guardians are queued automatically.</p></article>
+<article class="card rv"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg></div><b>04 / SYLLABUS</b><h3>Syllabus &amp; batch progress</h3><p>Break the syllabus into topics with a daily target and track how far each batch is against the schedule.</p></article>
+<article class="card rv" style="--d:.08s"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></div><b>05 / TESTS</b><h3>Tests &amp; marks</h3><p>Record tests per batch, enter marks and follow student progress over time.</p></article>
+<article class="card rv" style="--d:.16s"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M7 15h4"/></svg></div><b>06 / FEES</b><h3>Payments &amp; invoices</h3><p>Monthly invoices, a due list, cash claims to verify and presence reports by batch and date range.</p></article>
+</div></section>
 
-<section class="s wrap" id="day" style="padding-top:20px"><div class="eyebrow"><i></i>A day with okass</div><h2>From first bell to month-end.</h2>
-<div class="flow"><div><h3>Set up</h3><p>Add batches, schedule classes and enrol students with their guardians.</p></div><div><h3>Take the register</h3><p>Mark attendance from your phone. Late and absent students trigger guardian alerts.</p></div><div><h3>Track progress</h3><p>Tick off syllabus topics, run tests and record marks as you go.</p></div><div><h3>Collect fees</h3><p>See who is due, verify payment requests and issue invoices.</p></div></div></section>
+<section class="s" id="day" style="background:var(--paper2);border-block:1px solid var(--line)"><div class="wrap"><div class="head rv"><div class="eyebrow"><i></i>Workflow</div><h2>From first bell to month-end.</h2><p class="sub">The same four steps, every day and every month.</p></div>
+<div class="flow">
+<div class="rv"><h3>Set up</h3><p>Create your workspace and batches, schedule classes and enrol students with their guardians.</p></div>
+<div class="rv" style="--d:.08s"><h3>Take the register</h3><p>Mark attendance from your phone. Late and absent students queue guardian alerts.</p></div>
+<div class="rv" style="--d:.16s"><h3>Track progress</h3><p>Tick off syllabus topics, run tests and record marks as you go.</p></div>
+<div class="rv" style="--d:.24s"><h3>Collect fees</h3><p>Review invoices and the due list, and verify cash claims.</p></div></div></div></section>
 
-<section class="s dark" id="fees"><div class="wrap fin"><div><div class="eyebrow"><i></i>Fees, without the notebook</div><h2>Know who has paid, and who hasn't.</h2><p class="sub">The due list shows outstanding fees per batch. Payment requests wait for a staff member to verify them, and each payment can be backed by an invoice.</p>
-<ul><li>Due list by batch and month</li><li>Verify payment requests before they count</li><li>Invoices and subscription in the same console</li></ul></div>
-<div class="panel" style="background:rgba(255,255,255,.06)"><h4><span>Due list</span><span>Sample</span></h4>
+<section class="s dark" aria-labelledby="c-h"><div class="wrap consolewrap">
+<div class="rv"><div class="eyebrow"><i></i>The console</div><h2 id="c-h">Every batch, one view.</h2><p class="sub">The day's register, syllabus progress and fee status sit side by side, so nothing lives in a notebook or a separate sheet.</p>
+<ul class="ticks"><li>Daily attendance sheet with late minutes</li><li>Guardian alert queue for absent and late students</li><li>Presence reports by batch and date range</li></ul></div>
+<div class="stage rv" id="stage" aria-label="Sample console preview" style="--d:.1s"><div class="deck" id="deck">
+<div class="layer l1"><h4><span>Batch A · Physics</span><span>Sample</span></h4><div class="row"><div>Syllabus progress<small>Topic 14 of 20</small></div><span class="chip">On schedule</span></div><div class="bar" style="margin:0 0 14px"><i style="width:70%"></i></div><div class="row"><div>Next test<small>Friday · Mechanics</small></div><span class="chip o">3 days</span></div></div>
+<div class="layer l2"><h4><span>Register · Today</span><span>Sample</span></h4><div class="seats" aria-hidden="true"><i></i><i></i><i></i><i class="l"></i><i></i><i></i><i class="a"></i><i></i><i></i><i></i><i></i><i class="l"></i><i></i><i></i><i></i><i></i></div></div>
+<div class="layer l3"><h4><span>Fees</span><span>Sample</span></h4><div class="big">18<span> / 25 paid</span></div><div class="bar"><i style="width:72%"></i></div><div class="sample">ILLUSTRATIVE DATA</div></div>
+</div></div></div></section>
+
+<section class="s wrap" id="roles"><div class="head rv"><div class="eyebrow"><i></i>Roles</div><h2>The right access for every person.</h2><p class="sub">Owners, assistants and students each see what they need, and nothing they shouldn't.</p></div>
+<div class="roles">
+<div class="role hl rv"><span class="tag">Owner</span><h3>Run the centre</h3><p>Full view of the centre, including money.</p><ul><li>Batches, syllabus and schedule</li><li>Fees and invoices (owner-only)</li><li>Verify cash claims</li><li>Presence reports</li></ul></div>
+<div class="role rv" style="--d:.08s"><span class="tag">Assistant</span><h3>Run the day</h3><p>Front desk work without access to fees.</p><ul><li>Take daily attendance</li><li>Manage students and guardians</li><li>Follow batch progress</li></ul></div>
+<div class="role rv" style="--d:.16s"><span class="tag">Student</span><h3>Their own app</h3><p>A student sees only their own record.</p><ul><li>Home and class schedule</li><li>Syllabus, notes and tests</li><li>Attendance and fees</li></ul></div></div></section>
+
+<section class="s dark" id="fees"><div class="wrap consolewrap">
+<div class="rv"><div class="eyebrow"><i></i>Fees, without the notebook</div><h2>Know who has paid, and who hasn't.</h2><p class="sub">Monthly invoices are generated nightly. The due list shows who owes, and cash claims wait for the owner to verify them before they count.</p>
+<ul class="ticks"><li>Due list by batch and month</li><li>Cash claims verified by the owner</li><li>Invoices and subscription in the same console</li></ul></div>
+<div class="panel rv" style="--d:.1s"><h4><span>Due list</span><span>Sample</span></h4>
 <div class="row"><div>Student A<small>Batch A · Month fee</small></div><span class="chip o">Due</span></div>
 <div class="row"><div>Student B<small>Batch B · Month fee</small></div><span class="chip">Verified</span></div>
 <div class="row"><div>Student C<small>Batch A · Month fee</small></div><span class="chip">Verified</span></div><div class="sample">ILLUSTRATIVE DATA</div></div></div></section>
 
-<section class="final wrap"><div class="eyebrow" style="justify-content:center"><i></i>Ready when you are</div><h2>Bring your centre into focus.</h2><p class="sub" style="margin:0 auto 28px">Create your okass account and set up your first batch.</p><div class="cta"><a class="btn solid" href="/login?tab=signup">Create account ↗</a><a class="btn ghost" href="/login">Sign in</a></div></section>
+<section class="s wrap" id="faq"><div class="head rv" style="margin:auto;text-align:center"><div class="eyebrow" style="justify-content:center"><i></i>FAQ</div><h2>Questions, answered.</h2></div>
+<div class="faq rv">
+<details><summary>What is okass?</summary><p>okass is the coaching-centre module of AYZEN: batches, students, daily attendance, syllabus progress, tests and monthly fees in one workspace.</p></details>
+<details><summary>Who can see fees?</summary><p>Fees and invoices are owner-only; assistants handle attendance and students.</p></details>
+<details><summary>Does it message guardians?</summary><p>Guardian alerts are queued; WhatsApp delivery is a later phase.</p></details>
+<details><summary>How do I add students?</summary><p>Create a batch, then enrol students into it; the capacity of the batch is checked for you.</p></details>
+<details><summary>How is attendance taken?</summary><p>Open the batch for the day and mark each student present, absent or late, with minutes for late.</p></details>
+<details><summary>Can I track the syllabus?</summary><p>Yes. Add topics with a daily target and see batch progress against the schedule.</p></details>
+<details><summary>How are fees handled?</summary><p>Monthly invoices are generated nightly; the due list shows who owes, and cash claims are verified by the owner.</p></details>
+<details><summary>Is okass connected to other AYZEN modules?</summary><p>okass is one of the AYZEN modules, with its own account and session.</p></details>
+</div></section>
+
+<section class="final"><div class="wrap rv"><div class="eyebrow"><i></i>Ready when you are</div><h2>Bring your centre into focus.</h2><p class="sub">Create your okass account and set up your first batch.</p><div class="cta"><a class="btn lime" href="/login?tab=signup">Create account ↗</a><a class="btn line" href="/login">Sign in</a></div></div></section>
 </main>
-<footer><div class="wrap"><span>© 2026 okass · a module of AYZEN</span><a href="https://ayzen.tech">ayzen.tech</a></div></footer>
-<script>if(location.hash==="#signin"||location.hash==="#signup")location.replace(location.hash==="#signup"?"/login?tab=signup":"/login")</script>
+<footer><div class="wrap"><span>© 2026 okass · a module of AYZEN · Values shown on this page are illustrative.</span><a href="https://ayzen.tech">ayzen.tech</a></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+<script>
+(function(){
+  var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var hdr=document.getElementById("top"),hero=document.getElementById("hero");
+
+  /* header: transparent over the hero, glass after it */
+  function onScroll(){hdr.classList.toggle("solid",window.scrollY>40)}
+  addEventListener("scroll",onScroll,{passive:true});onScroll();
+
+  /* scroll reveal (content is visible without JS and under reduced motion) */
+  var rv=[].slice.call(document.querySelectorAll(".rv"));
+  if(reduce||!("IntersectionObserver" in window)){rv.forEach(function(e){e.classList.add("in")})}
+  else{var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{threshold:.12,rootMargin:"0px 0px -6% 0px"});rv.forEach(function(e){io.observe(e)})}
+
+  /* card spotlight + 3D console tilt (fine pointers only, never under reduced motion) */
+  var fine=matchMedia("(pointer: fine)").matches;
+  if(fine&&!reduce){
+    [].forEach.call(document.querySelectorAll(".card"),function(c){c.addEventListener("pointermove",function(e){var r=c.getBoundingClientRect();c.style.setProperty("--mx",(e.clientX-r.left)+"px");c.style.setProperty("--my",(e.clientY-r.top)+"px")})});
+    var st=document.getElementById("stage"),dk=document.getElementById("deck");
+    if(st&&dk){st.addEventListener("pointermove",function(e){var r=st.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;dk.style.transform="rotateX("+(14-y*10)+"deg) rotateY("+(-20+x*14)+"deg) rotateZ(2deg)"});st.addEventListener("pointerleave",function(){dk.style.transform=""})}
+  }
+
+  /* 3D hero: a campus of batches. Decorative; the page works without WebGL or the CDN script. */
+  function init(){
+    var cv=document.getElementById("scene");if(!cv||!window.THREE)return;
+    var T=window.THREE,R;
+    try{R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:"high-performance"})}catch(e){return}
+    var low=(navigator.hardwareConcurrency||4)<=4||innerWidth<700;
+    R.setPixelRatio(Math.min(devicePixelRatio||1,low?1.5:2));
+    var scene=new T.Scene();scene.fog=new T.FogExp2(0x06180f,.034);
+    var cam=new T.PerspectiveCamera(36,1,.1,100),root=new T.Group();scene.add(root);
+    scene.add(new T.AmbientLight(0x9fd8b8,.6));
+    var key=new T.DirectionalLight(0xc9f36b,.95);key.position.set(5,9,6);scene.add(key);
+    var rim=new T.PointLight(0x2fb872,1.5,32);rim.position.set(-7,4,-3);scene.add(rim);
+    var grid=new T.GridHelper(44,44,0x2fb872,0x14452f);grid.material.transparent=true;grid.material.opacity=.3;grid.position.y=-.01;root.add(grid);
+
+    var COLS=6,ROWS=5,GAP=1.25,cols=[];
+    var body=new T.MeshStandardMaterial({color:0x0e7a4a,roughness:.4,metalness:.25,transparent:true,opacity:.92});
+    var capM=new T.MeshStandardMaterial({color:0xc9f36b,emissive:0x9bd22e,emissiveIntensity:.55,roughness:.3});
+    var edgeM=new T.LineBasicMaterial({color:0x7fe3b0,transparent:true,opacity:.35});
+    var unit=new T.BoxGeometry(.9,1,.9),capG=new T.BoxGeometry(.9,.08,.9),edges=new T.EdgesGeometry(unit);
+    for(var i=0;i<COLS;i++)for(var j=0;j<ROWS;j++){
+      var g=new T.Group();g.position.set((i-(COLS-1)/2)*GAP,0,(j-(ROWS-1)/2)*GAP);
+      var b=new T.Mesh(unit,body);b.add(new T.LineSegments(edges,edgeM));
+      var c=new T.Mesh(capG,capM);g.add(b);g.add(c);root.add(g);
+      cols.push({b:b,c:c,h:.7+2.4*(.5+.5*Math.sin(i*1.7+j*.9+.6))*(.55+.45*Math.cos(j*1.3)),ph:i*.7+j*.5,d:(i+j)*.07});
+    }
+    var ring=new T.Mesh(new T.TorusGeometry(6.2,.018,8,160),new T.MeshBasicMaterial({color:0xc9f36b,transparent:true,opacity:.5}));ring.rotation.x=Math.PI/2;ring.position.y=3.6;root.add(ring);
+    var dots=[],dg=new T.SphereGeometry(.11,12,12),dm=new T.MeshBasicMaterial({color:0xeaffc2}),dl=new T.MeshBasicMaterial({color:0xd86743});
+    for(var k=0;k<9;k++){var m=new T.Mesh(dg,k===6?dl:dm);root.add(m);dots.push(m)}
+
+    var N=low?220:520,pos=new Float32Array(N*3),spd=new Float32Array(N),s=7;
+    function rnd(){s=(s*16807)%2147483647;return(s-1)/2147483646}
+    for(var p=0;p<N;p++){pos[p*3]=(rnd()-.5)*18;pos[p*3+1]=rnd()*8;pos[p*3+2]=(rnd()-.5)*18;spd[p]=.15+rnd()*.35}
+    var pg=new T.BufferGeometry();pg.setAttribute("position",new T.BufferAttribute(pos,3));
+    root.add(new T.Points(pg,new T.PointsMaterial({color:0x9ff0bf,size:.05,transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending})));
+
+    var px=0,py=0,tx=0,ty=0,sp=0,running=false,raf=0,last=0,t0=performance.now();
+    function size(){var w=hero.clientWidth,h=hero.clientHeight,a=w/h;R.setSize(w,h,false);cam.aspect=a;cam.updateProjectionMatrix();root.position.x=a>1.25?3.4:0;root.scale.setScalar(a>1.25?1:.78)}
+    function update(t,dt){
+      for(var n=0;n<cols.length;n++){var o=cols[n],r=Math.min(Math.max((t-o.d)/1.1,0),1),e=1-Math.pow(1-r,3),h=Math.max(o.h*e*(1+.05*Math.sin(t*.9+o.ph)),.001);o.b.scale.y=h;o.b.position.y=h/2;o.c.position.y=h+.04}
+      for(var q=0;q<dots.length;q++){var a=t*.35+q*Math.PI*2/dots.length;dots[q].position.set(Math.cos(a)*6.2,3.6,Math.sin(a)*6.2)}
+      var P=pg.attributes.position.array;for(var u=0;u<N;u++){P[u*3+1]+=spd[u]*dt;if(P[u*3+1]>8)P[u*3+1]=0}pg.attributes.position.needsUpdate=true;
+      px+=(tx-px)*.05;py+=(ty-py)*.05;
+      root.rotation.y=.35+sp*.9+(reduce?0:t*.05);
+      cam.position.set(8.5+px*1.3,7-py*.9,10.5);cam.lookAt(0,1.6,0);
+    }
+    function frame(ts){raf=0;if(!running)return;var dt=Math.min((ts-last)/1000,.05);last=ts;update((ts-t0)/1000,dt);R.render(scene,cam);raf=requestAnimationFrame(frame)}
+    function start(){if(running||reduce)return;running=true;last=performance.now();raf=requestAnimationFrame(frame)}
+    function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0}
+    function still(){update(6,0);R.render(scene,cam)}
+    size();if(reduce)still();else update(0,0);R.render(scene,cam);hero.classList.add("has3d");
+    if("ResizeObserver" in window)new ResizeObserver(function(){size();if(reduce)still()}).observe(hero);else addEventListener("resize",function(){size();if(reduce)still()});
+    if(fine&&!reduce)hero.addEventListener("pointermove",function(e){var r=hero.getBoundingClientRect();tx=(e.clientX-r.left)/r.width*2-1;ty=(e.clientY-r.top)/r.height*2-1});
+    addEventListener("scroll",function(){sp=Math.min(Math.max(scrollY/Math.max(hero.clientHeight,1),0),1)},{passive:true});
+    if("IntersectionObserver" in window)new IntersectionObserver(function(es){es[0].isIntersecting&&!document.hidden?start():stop()},{threshold:0}).observe(hero);else start();
+    document.addEventListener("visibilitychange",function(){document.hidden?stop():start()});
+    cv.addEventListener("webglcontextlost",function(e){e.preventDefault();stop();hero.classList.remove("has3d")});
+  }
+  if(document.readyState==="complete")init();else addEventListener("load",init);
+})();
+if(location.hash==="#signin"||location.hash==="#signup")location.replace(location.hash==="#signup"?"/login?tab=signup":"/login")
+</script>
 </body></html>
