@@ -327,8 +327,9 @@ function Router() {
         {() => { window.location.replace("/marketplace?tab=nft"); return null; }}
       </Route>
 
-      {/* Bare /admin has no page of its own; send it to the admin home (auth + role are enforced there by ProtectedRoute). */}
-      <Route path="/admin"><Redirect to="/admin/dashboard" /></Route>
+      {/* Bare /admin has no page of its own. On the Okass host it means Okass's own Admin portal (/coaching/admin);
+          everywhere else it is the platform admin home. Auth + permission are enforced at the destination. */}
+      <Route path="/admin"><Redirect to={subdomainApp?.id === "okas" ? "/coaching/admin" : "/admin/dashboard"} /></Route>
 
       {/* Admin + Dev routes — from config */}
       {ADMIN_ROUTES.filter((r) => isRouteInBuild(r.path)).map(({ path, component, adminOnly, allowedRoles }) => (
