@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Banknote, BookOpen, Inbox, LifeBuoy, Users, Wallet } from "lucide-react";
 import { useCoachingMe } from "@/components/coaching/coaching-shell";
@@ -15,7 +15,7 @@ const countOf = (rows: { status: string; n: number }[] | undefined, statuses: st
  * Revenue is invoice-sum only. Costs have no table yet, so the page says so rather
  * than inventing a net number.
  */
-export default function AdminPortal() {
+export default function AdminPortal({ initialTab = "overview" }: { initialTab?: "overview" | "money" | "support" } = {}) {
   const me = useCoachingMe().data;
   const role = me && "role" in me ? me.role : null;
   const [range, setRange] = useState<"30" | "90">("30");
@@ -24,7 +24,9 @@ export default function AdminPortal() {
   const costList = useCosts(days);
   const addCost = useAddCost();
   const delCost = useDeleteCost();
-  const [tab, setTab] = useState<"overview" | "money" | "support">("overview");
+  const [tab, setTab] = useState<"overview" | "money" | "support">(initialTab);
+  // The /admin route owns the tab in its URL (/admin/money); follow it.
+  useEffect(() => { setTab(initialTab); }, [initialTab]);
   const [cost, setCost] = useState({ incurredOn: new Date().toISOString().slice(0, 10), category: "other", amount: "", note: "" });
   const tickets = useSupportTickets();
   const decide = useUpdateSupportTicket();
