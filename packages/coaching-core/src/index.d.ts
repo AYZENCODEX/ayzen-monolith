@@ -192,6 +192,8 @@ export function periodStart(period: string): string;
 export function periodEnd(period: string): string;
 export function recentPeriods(todayIso: string, n?: number): string[];
 export function dueDateFor(a: { period: string; dueDay: number; joinedAt?: string | null }): string;
+export function dueDateIso(dueAt: string | Date | null | undefined): string;
+export function isOverdue(dueAt: string | Date | null | undefined, todayIso: string): boolean;
 export function daysLate(dueIso: string, todayIso: string): number;
 export function invoiceNumber(period: string, id: number): string;
 export function displayStatus(inv: { status: string; dueAt: string }, todayIso: string): InvoiceDisplayStatus;
@@ -213,6 +215,7 @@ export function claimSettlement(input: {
   verifiedSoFar?: number;
   claimAmount?: number;
 }): { settled: boolean; total: number; remaining: number; overpaid: number };
+export function outstandingAmount(invoiceAmount: number, verifiedSoFar?: number): number;
 export function summarizeInvoices(rows: readonly { amount: number; status: string; dueAt: string }[], todayIso: string): InvoiceSummary;
 
 // --- Phase 5: guardian messaging -----------------------------------------------------------------------------------

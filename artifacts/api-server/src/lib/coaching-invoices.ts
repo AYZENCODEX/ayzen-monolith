@@ -45,7 +45,7 @@ export async function generateInvoices(opts: { period: string; workspaceId?: num
       AND e.joined_at <= ${periodEnd(period)}::date
       AND COALESCE(e.fee_override, b.monthly_fee) - disc.off > 0
       ${only}
-    ON CONFLICT (batch_id, student_id, period) DO NOTHING
+    ON CONFLICT (batch_id, student_id, period) WHERE status <> 'void' DO NOTHING
     RETURNING id
   `);
   return { created: Number(result?.rowCount ?? result?.rows?.length ?? 0) };
@@ -67,7 +67,7 @@ export async function invoiceGaps(workspaceId: number, period: string): Promise<
     SELECT
       count(*) FILTER (WHERE COALESCE(e.fee_override, b.monthly_fee) <= 0)::int AS "noFee",
       count(*) FILTER (WHERE COALESCE(e.fee_override, b.monthly_fee) > 0)::int AS "billable",
-      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM coaching_invoices i WHERE i.batch_id = e.batch_id AND i.student_id = e.student_id AND i.period = ${period}))::int AS "invoiced"
+      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM coaching_invoices i WHERE i.batch_id = e.batch_id AND i.student_id = e.student_id AND i.period = ${period} AND i.status <> 'void'))::int AS "invoiced"
     FROM coaching_enrollments e
     JOIN coaching_batches b ON b.id = e.batch_id
     WHERE e.workspace_id = ${workspaceId}::int AND e.status = 'active' AND b.status = 'active'

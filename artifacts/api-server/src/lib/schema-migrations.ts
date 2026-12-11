@@ -3589,7 +3589,9 @@ ON CONFLICT (service_key, table_name) DO NOTHING`,
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
   CHECK ((status = 'paid') = (paid_at IS NOT NULL))
 )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_invoices_batch_student_period_idx ON coaching_invoices(batch_id, student_id, period)`,
+  // (151_coaching_invoice_void_reissue) One live invoice per (batch, student, period); void rows no longer occupy the slot.
+  `DROP INDEX IF EXISTS coaching_invoices_batch_student_period_idx`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_invoices_batch_student_period_active_idx ON coaching_invoices(batch_id, student_id, period) WHERE status <> 'void'`,
   `CREATE INDEX IF NOT EXISTS coaching_invoices_workspace_status_due_idx ON coaching_invoices(workspace_id, status, due_at)`,
   `CREATE INDEX IF NOT EXISTS coaching_invoices_workspace_period_idx ON coaching_invoices(workspace_id, period)`,
   `CREATE INDEX IF NOT EXISTS coaching_invoices_student_idx ON coaching_invoices(workspace_id, student_id)`,

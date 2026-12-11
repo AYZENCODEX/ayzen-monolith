@@ -1,7 +1,8 @@
 import { pgTable, serial, text, integer, timestamp, date, index } from "drizzle-orm/pg-core";
 
 /**
- * Phase 4A. CHECKs, the unique (batch_id, student_id, period) index, the one-open-claim partial unique index and the
+ * Phase 4A. CHECKs, the unique (batch_id, student_id, period) index over live invoices only (status <> 'void', so a
+ * voided invoice never blocks the corrected one - see migration 151), the one-open-claim partial unique index and the
  * gateway_ref idempotency index live in migration 137; the API relies on them (ON CONFLICT DO NOTHING).
  */
 export const coachingPaymentSettingsTable = pgTable("coaching_payment_settings", {

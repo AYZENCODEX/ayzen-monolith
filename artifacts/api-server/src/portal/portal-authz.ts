@@ -17,6 +17,8 @@
  *      into the response shape, so a serialization bug cannot leak one.
  */
 
+import { dueDateIso, isOverdue, todayInDhaka } from "@ayzen/coaching-core";
+
 export type NoteVisibility = "private" | "student";
 
 export interface TeacherNoteRecord {
@@ -261,17 +263,21 @@ export interface ShapedInvoice extends Omit<InvoiceRecord, "issuedAt" | "dueAt">
 
 /** Balance is computed from the paid amount, never trusted from the row's
  *  status column alone (a stale status must not hide money still owed). */
-export function shapeInvoice(invoice: InvoiceRecord, today = new Date()): ShapedInvoice {
+export function shapeInvoice(invoice: InvoiceRecord, today: Date | string = new Date()): ShapedInvoice {
   const total = Number(invoice.total) || 0;
   const paid = Math.min(Number(invoice.amountPaid) || 0, total);
   const balance = Math.round((total - paid) * 100) / 100;
-  const due = new Date(invoice.dueAt);
-  const overdue = balance > 0 && invoice.status !== "void" && invoice.status !== "draft" && due.getTime() < today.getTime();
+  // `due_at` is a DATE, not an instant. Comparing it as UTC midnight against the current clock made an invoice due
+  // TODAY read as overdue for the whole Dhaka morning (00:00Z is already past). Compare calendar dates in the
+  // business timezone instead: due today is due, and it turns overdue the next local day.
+  const dueIso = dueDateIso(invoice.dueAt);
+  const todayIso = dueDateIso(today instanceof Date ? todayInDhaka(today) : today);
+  const overdue = balance > 0 && invoice.status !== "void" && invoice.status !== "draft" && isOverdue(dueIso, todayIso);
   return {
     id: invoice.id,
     invoiceNumber: invoice.invoiceNumber,
     issuedAt: new Date(invoice.issuedAt).toISOString().slice(0, 10),
-    dueAt: due.toISOString().slice(0, 10),
+    dueAt: dueIso,
     currency: invoice.currency || "BDT",
     total,
     amountPaid: paid,

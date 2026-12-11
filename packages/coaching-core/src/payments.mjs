@@ -64,7 +64,10 @@ export function dueDateFor({ period, dueDay, joinedAt }) {
 
 /** Whole days past the due date (0 when not late yet). */
 export function daysLate(dueIso, todayIso) {
-  return Math.max(0, daysBetween(dueIso, todayIso));
+  const due = dueDateIso(dueIso);
+  const today = dueDateIso(todayIso);
+  if (!due || !today) return 0;
+  return Math.max(0, daysBetween(due, today));
 }
 
 /** "INV-202612-000123": stable, human-readable invoice number from the period and row id. */
@@ -72,9 +75,35 @@ export function invoiceNumber(period, id) {
   return `INV-${period.replace("-", "")}-${String(id).padStart(6, "0")}`;
 }
 
+/**
+ * A stored due date as the calendar date it means: "YYYY-MM-DD".
+ * `coaching_invoices.due_at` is a DATE, so a driver that hands back a Date gives UTC midnight of that day - never
+ * shift it into a local timezone, or the due date moves a day for anyone east of UTC (Dhaka is UTC+6).
+ */
+export function dueDateIso(dueAt) {
+  if (dueAt instanceof Date) return Number.isNaN(dueAt.getTime()) ? "" : dueAt.toISOString().slice(0, 10);
+  const s = String(dueAt ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (!s) return "";
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+}
+
+/**
+ * Is an invoice past its due date *by calendar day*? Due today is not overdue: both sides are compared as
+ * date-only strings in the business timezone (Dhaka), never as an instant, so a due date is never "late" at
+ * 00:00 UTC while the teacher's day has barely started.
+ */
+export function isOverdue(dueAt, todayIso) {
+  const due = dueDateIso(dueAt);
+  const today = dueDateIso(todayIso);
+  if (!due || !today) return false;
+  return due < today;
+}
+
 /** What the screens show: paid / claimed / rejected / void as stored, otherwise overdue or pending by date. */
 export function displayStatus(inv, todayIso) {
-  if (inv.status === "pending") return inv.dueAt < todayIso ? "overdue" : "pending";
+  if (inv.status === "pending") return isOverdue(inv.dueAt, todayIso) ? "overdue" : "pending";
   return inv.status;
 }
 
@@ -162,7 +191,7 @@ export function summarizeInvoices(rows, todayIso) {
     if (r.status === "paid") { s.paidCount++; s.paid += r.amount; continue; }
     s.outstandingCount++; s.outstanding += r.amount;
     if (r.status === "claimed") { s.claimedCount++; s.claimed += r.amount; continue; }
-    if (r.dueAt < todayIso) { s.overdueCount++; s.overdue += r.amount; }
+    if (isOverdue(r.dueAt, todayIso)) { s.overdueCount++; s.overdue += r.amount; }
   }
   s.collectionPct = s.billed ? Math.round((s.paid * 100) / s.billed) : 0;
   return s;
@@ -180,4 +209,14 @@ export function claimSettlement({ invoiceAmount, verifiedSoFar = 0, claimAmount 
   const total = before + claim;
   const remaining = Math.max(0, invoice - total);
   return { settled: remaining === 0, total, remaining, overpaid: Math.max(0, total - invoice) };
+}
+
+/**
+ * What is still owed on an invoice given the money already verified in the ledger. Never negative: an invoice that
+ * was over-collected owes 0, and a caller writing a new payment must not add anything on top of it.
+ */
+export function outstandingAmount(invoiceAmount, verifiedSoFar = 0) {
+  const invoice = Math.max(0, Math.trunc(Number(invoiceAmount) || 0));
+  const before = Math.max(0, Math.trunc(Number(verifiedSoFar) || 0));
+  return Math.max(0, invoice - before);
 }
