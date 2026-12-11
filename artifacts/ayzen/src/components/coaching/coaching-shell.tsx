@@ -10,6 +10,7 @@ import { can, type NavItem } from "@ayzen/coaching-core";
 import { getApiBase } from "@/lib/api-base";
 import { boundedFetch } from "@/lib/coaching-http";
 import { useConsoleSummary } from "@/lib/coaching-extras-api";
+import { isOkassMe, summaryCounts } from "@/lib/okass-payload";
 import { Av } from "@/components/coaching/okas/ui";
 import { OkassMark } from "@/components/coaching/okas/logo";
 import "@/styles/okas.css";
@@ -40,7 +41,13 @@ export function useCoachingMe() {
       const r = await api("/me");
       if (r.status === 404) return { needsSetup: true as const };
       if (!r.ok) throw new Error("Failed to load workspace");
-      return r.json();
+      // A 2xx body that is not a workspace (empty body, gateway page, a stale
+      // `{"error":...}`) used to reach the shell and throw on `data.workspace.name`,
+      // which killed every Okass route with the generic "Reference ..." page.
+      // Fail here instead so the shell shows its own retry card.
+      const body: unknown = await r.json().catch(() => null);
+      if (!isOkassMe(body)) throw new Error("Workspace response was malformed");
+      return body as MeResponse;
     },
   });
 }
@@ -348,13 +355,18 @@ export function CoachingShell({ title, children }: { title: string; children?: R
   const ready = !isLoading && !!data && !("needsSetup" in data);
   const { data: summary } = useConsoleSummary(14, ready);
 
-  const badges = useMemo<Record<string, { count: number; tone?: "warn" | "danger" }>>(() => ({
-    "/coaching/payments/due": { count: summary?.money.overdueCount ?? 0, tone: "danger" },
-    "/coaching/payments/verify": { count: summary?.money.pendingClaims ?? 0, tone: "warn" },
-    "/coaching/payments": { count: summary?.money.pendingClaims ?? 0, tone: "warn" },
-    "/coaching/inbox": { count: (summary?.money.overdueCount ?? 0) + (summary?.money.pendingClaims ?? 0), tone: (summary?.money.overdueCount ?? 0) > 0 ? "danger" : "warn" },
-    "/coaching/messages": { count: summary?.messages.failed ?? 0, tone: "danger" },
-  }), [summary]);
+  const badges = useMemo<Record<string, { count: number; tone?: "warn" | "danger" }>>(() => {
+    // Never read `summary.money.x` directly: a partial summary used to throw here
+    // and take the whole shell down with it.
+    const a = summaryCounts(summary);
+    return {
+      "/coaching/payments/due": { count: a.overdue, tone: "danger" },
+      "/coaching/payments/verify": { count: a.pendingClaims, tone: "warn" },
+      "/coaching/payments": { count: a.pendingClaims, tone: "warn" },
+      "/coaching/inbox": { count: a.overdue + a.pendingClaims, tone: a.overdue > 0 ? "danger" : "warn" },
+      "/coaching/messages": { count: a.failedMessages, tone: "danger" },
+    };
+  }, [summary]);
 
   if (isLoading) {
     return (
@@ -384,8 +396,8 @@ export function CoachingShell({ title, children }: { title: string; children?: R
   const role = data.role;
   const today = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
   const month = new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "Asia/Dhaka" });
-  const alerts = (summary?.money.pendingClaims ?? 0) + (summary?.messages.failed ?? 0) + (summary?.money.overdueCount ?? 0);
-  const initials = data.workspace.name.slice(0, 2).toUpperCase();
+  const alerts = summaryCounts(summary).total;
+  const initials = (data.workspace?.name ?? "OK").slice(0, 2).toUpperCase();
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
