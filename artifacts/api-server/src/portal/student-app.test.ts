@@ -157,6 +157,53 @@ test("staff accounts are refused the student surface (role guard)", async () => 
   }
 });
 
+/**
+ * The role guard must be applied by EVERY handler, not just the one a reviewer
+ * happens to open. This walks the whole student surface so a future route that
+ * forgets `scopeFor` fails the suite instead of shipping an admin-readable door.
+ */
+const STUDENT_ROUTES: { method: "GET" | "POST"; path: string }[] = [
+  { method: "GET", path: "/portal/student/schedule" },
+  { method: "GET", path: "/portal/student/classes/1" },
+  { method: "GET", path: "/portal/student/requests" },
+  { method: "POST", path: "/portal/student/requests" },
+  { method: "GET", path: "/portal/student/inbox" },
+  { method: "POST", path: "/portal/student/invoices/100/claim" },
+];
+
+for (const route of STUDENT_ROUTES) {
+  test(`staff role is refused on ${route.method} ${route.path}`, async () => {
+    const { repo } = buildRepo();
+    const env = await start(41, "admin", repo);
+    try {
+      const res = await fetch(`${env.url}${route.path}`, {
+        method: route.method,
+        headers: { "Content-Type": "application/json" },
+        body: route.method === "POST" ? JSON.stringify({ kind: "absence", missedDate: "2026-12-01", reason: "x" }) : undefined,
+      });
+      assert.equal(res.status, 403);
+      assert.equal(((await res.json()) as { code: string }).code, "STAFF_ACCOUNT_NOT_STUDENT");
+    } finally {
+      await env.close();
+    }
+  });
+
+  test(`unauthenticated ${route.method} ${route.path} gets 401`, async () => {
+    const { repo } = buildRepo();
+    const env = await start(null, "user", repo);
+    try {
+      const res = await fetch(`${env.url}${route.path}`, {
+        method: route.method,
+        headers: { "Content-Type": "application/json" },
+        body: route.method === "POST" ? JSON.stringify({}) : undefined,
+      });
+      assert.equal(res.status, 401);
+    } finally {
+      await env.close();
+    }
+  });
+}
+
 test("an account with no linked student record gets 403, not a broader view", async () => {
   const { repo } = buildRepo();
   const env = await start(999, "user", repo);

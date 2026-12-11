@@ -7,15 +7,18 @@
  * no nav item a student could click into.
  *
  * The role gate lives on the SERVER (`assertStudentSurfaceRole` in
- * portal/student-app.ts answers 403 for staff roles). This shell only renders
- * the two server refusals it can receive:
+ * portal/student-app.ts answers 403 for staff roles). This shell renders the
+ * four states `GET /api/portal/student/overview` can actually produce:
  *   - NO_STUDENT_RECORD: the account exists but is not linked to a student.
- *   - STAFF_ACCOUNT_NOT_STUDENT: an admin/teacher opened /student.
+ *   - STAFF_ACCOUNT_NOT_STUDENT / ROLE_UNRESOLVED: a staff or roleless login.
+ *   - NO_TOKEN: no/expired session, so we say so and point at sign-in instead
+ *     of painting an empty dashboard that looks like "you have no data".
+ *   - anything else (5xx, network): a real error panel with a retry.
  */
 
 import { type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Bell, CalendarDays, CreditCard, Home, LayoutGrid, BookOpen, LogOut, ShieldAlert } from "lucide-react";
+import { Bell, CalendarDays, CreditCard, Home, LayoutGrid, BookOpen, LogOut, ShieldAlert, RefreshCw, WifiOff } from "lucide-react";
 import { OkassMark } from "@/components/coaching/okas/logo";
 import { useOverview, useInbox, StudentApiError } from "@/lib/student-app-api";
 import { Loading } from "@/components/coaching/okas/ui";
@@ -30,39 +33,68 @@ const TABS = [
   { href: "/student/more", label: "More", icon: LayoutGrid, match: (p: string) => !["/student", "/student/schedule", "/student/learn", "/student/fees"].includes(p) && !p.startsWith("/student/classes") },
 ];
 
-function Gate({ code }: { code: string }) {
-  const staff = code === "STAFF_ACCOUNT_NOT_STUDENT" || code === "ROLE_UNRESOLVED";
+type GateKind = "staff" | "unlinked" | "signed_out" | "error";
+
+const GATE_COPY: Record<GateKind, { title: string; body: string; tone: string }> = {
+  staff: {
+    title: "This is the student app",
+    tone: "var(--ok-warn)",
+    body: "Staff accounts use the Okass console. Open /coaching for the admin and teacher screens.",
+  },
+  unlinked: {
+    title: "Account not linked yet",
+    tone: "var(--ok-accent)",
+    body: "Your login works, but no student record is attached to it. Ask your coaching office to link this account, then reload.",
+  },
+  signed_out: {
+    title: "Sign in to continue",
+    tone: "var(--ok-accent)",
+    body: "This student app reads only your own records, so it needs a signed-in session. Sign in with the account your coaching gave you.",
+  },
+  error: {
+    title: "Could not load your records",
+    tone: "var(--ok-warn)",
+    body: "The Okass API did not answer just now. Your data is safe; this is only the app failing to read it. Try again in a moment.",
+  },
+};
+
+function Gate({ kind, detail, onRetry }: { kind: GateKind; detail?: string; onRetry?: () => void }) {
+  const copy = GATE_COPY[kind];
+  const staff = kind === "staff";
   return (
     <div className="okas student-app">
       <div className="student-app-frame">
         <div className="student-app-main" style={{ justifyContent: "center", paddingBottom: 16 }}>
           <div className="student-profile-head" style={{ flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
-            <span className="student-avatar" style={{ background: staff ? "var(--ok-warn)" : "var(--ok-accent)" }}>
-              <ShieldAlert size={20} />
+            <span className="student-avatar" style={{ background: copy.tone }}>
+              {kind === "error" ? <WifiOff size={20} /> : kind === "signed_out" ? <LogOut size={20} /> : <ShieldAlert size={20} />}
             </span>
             <div>
-              <div style={{ fontSize: 16, fontWeight: 700 }}>
-                {staff ? "This is the student app" : "Account not linked yet"}
-              </div>
-              <p style={{ fontSize: 13, color: "var(--ok-text-2)", marginTop: 6, lineHeight: 1.5 }}>
-                {staff
-                  ? "Staff accounts use the Okass console. Open /coaching for the admin and teacher screens."
-                  : "Your login works, but no student record is attached to it. Ask your coaching office to link this account, then reload."}
-              </p>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>{copy.title}</div>
+              <p style={{ fontSize: 13, color: "var(--ok-text-2)", marginTop: 6, lineHeight: 1.5 }}>{copy.body}</p>
+              {detail && kind === "error" && (
+                <p style={{ fontSize: 11, color: "var(--ok-muted)", marginTop: 4 }}>{detail}</p>
+              )}
             </div>
             <div style={{ display: "flex", gap: 8, width: "100%" }}>
-              {staff ? (
+              {staff && (
                 <Link href="/coaching" className="student-btn-light" style={{ background: "var(--ok-accent)", color: "#fff", textDecoration: "none" }}>
                   Open Okass console
                 </Link>
-              ) : (
+              )}
+              {kind === "signed_out" && (
+                <Link href="/login" className="student-btn-light" style={{ background: "var(--ok-accent)", color: "#fff", textDecoration: "none" }}>
+                  Sign in
+                </Link>
+              )}
+              {(kind === "error" || kind === "unlinked") && (
                 <button
                   type="button"
                   className="student-btn-light"
-                  style={{ background: "var(--ok-accent)", color: "#fff" }}
-                  onClick={() => window.location.reload()}
+                  style={{ background: "var(--ok-accent)", color: "#fff", display: "inline-flex", alignItems: "center", gap: 6 }}
+                  onClick={onRetry ?? (() => window.location.reload())}
                 >
-                  Reload
+                  <RefreshCw size={14} /> {kind === "error" ? "Try again" : "Reload"}
                 </button>
               )}
               <Link href="/login" className="student-btn-ghost" style={{ borderColor: "var(--ok-line-2)", color: "var(--ok-text-2)", textDecoration: "none" }}>
@@ -81,11 +113,18 @@ export function StudentShell({ children }: { children: ReactNode }) {
   const overview = useOverview();
   const inbox = useInbox();
   const err = overview.error as StudentApiError | null;
-  const gateCode = err && (err.code === "NO_STUDENT_RECORD" || err.code === "STAFF_ACCOUNT_NOT_STUDENT" || err.code === "ROLE_UNRESOLVED")
-    ? err.code
-    : null;
 
-  if (gateCode) return <Gate code={gateCode} />;
+  if (err) {
+    const kind: GateKind =
+      err.code === "STAFF_ACCOUNT_NOT_STUDENT" || err.code === "ROLE_UNRESOLVED"
+        ? "staff"
+        : err.code === "NO_STUDENT_RECORD"
+          ? "unlinked"
+          : err.code === "NO_TOKEN"
+            ? "signed_out"
+            : "error";
+    return <Gate kind={kind} detail={err.status ? `${err.code} (HTTP ${err.status})` : err.code} onRetry={() => void overview.refetch()} />;
+  }
 
   const name = overview.data?.profile.fullName ?? "";
   const code = overview.data?.profile.studentCode ?? "";

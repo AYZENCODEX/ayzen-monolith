@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { StudentPageHead } from "@/components/student/student-shell";
 import { useNotes, useOverview, useSyllabus, prettyDay } from "@/lib/student-app-api";
+import { Search } from "lucide-react";
 import { BarRow, Empty } from "@/components/coaching/okas/ui";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -14,7 +15,10 @@ export default function StudentLearnPage() {
   const syllabus = useSyllabus();
   const notes = useNotes();
 
-  const subjects = useMemo(() => {
+  const [query, setQuery] = useState("");
+  const [subject, setSubject] = useState<string>("all");
+
+  const allSubjects = useMemo(() => {
     const rows = syllabus.data?.syllabus ?? [];
     const map = new Map<string, typeof rows>();
     for (const row of rows) {
@@ -24,6 +28,21 @@ export default function StudentLearnPage() {
     }
     return [...map.entries()];
   }, [syllabus.data]);
+
+  /** Class filters and the search box both run on the data we already hold,
+   *  so typing never fires a request and never shows a stale chapter. */
+  const subjects = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return allSubjects
+      .filter(([name]) => subject === "all" || name === subject)
+      .map(([name, rows]) => {
+        const kept = needle
+          ? rows.filter((row) => `${row.chapter} ${row.subject}`.toLowerCase().includes(needle))
+          : rows;
+        return [name, kept] as const;
+      })
+      .filter(([, rows]) => rows.length > 0);
+  }, [allSubjects, query, subject]);
 
   const progress = overview.data?.syllabus;
 
@@ -50,10 +69,41 @@ export default function StudentLearnPage() {
         <div className="student-label" style={{ marginBottom: 7 }}>
           Syllabus
         </div>
+        {allSubjects.length > 0 && (
+          <>
+            <label className="okas-search" style={{ marginBottom: 8 }}>
+              <Search size={14} />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search chapters"
+                aria-label="Search chapters"
+              />
+            </label>
+            <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8, marginBottom: 2 }}>
+              {[["all", "All"] as const, ...allSubjects.map(([name]) => [name, name] as const)].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="okas-pill"
+                  data-tone={subject === value ? "good" : "muted"}
+                  style={{ flex: "none", cursor: "pointer", border: subject === value ? "1px solid var(--ok-accent-line)" : "1px solid var(--ok-line)" }}
+                  onClick={() => setSubject(value)}
+                  aria-pressed={subject === value}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {syllabus.isLoading ? (
           <div className="student-list" style={{ padding: 14, fontSize: 12.5, color: "var(--ok-muted)" }}>Loading syllabus...</div>
-        ) : subjects.length === 0 ? (
+        ) : allSubjects.length === 0 ? (
           <Empty title="No topics yet">Your batch syllabus appears here once the office adds topics.</Empty>
+        ) : subjects.length === 0 ? (
+          <Empty title="Nothing matches">No chapter matches that search. Try a shorter word or pick All.</Empty>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {subjects.map(([subject, rows]) => {
