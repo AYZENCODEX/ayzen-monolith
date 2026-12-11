@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { coachingFetch } from "@/lib/coaching-api";
 import { getApiBase } from "@/lib/api-base";
+import { isOkassConsoleSummary } from "@/lib/okass-payload";
 
 /** Phase 6/7 client: tests, marks, progress, the message log and the console summary. */
 
@@ -211,7 +212,14 @@ export function useConsoleSummary(days = 14, enabled = true) {
   return useQuery({
     queryKey: [...KEY, "console", days],
     enabled,
-    queryFn: async () => coachingFetch<ConsoleSummary>(`/console/summary?days=${days}`),
+    // Validate before handing the body to render: a 2xx that is not the documented
+    // summary (empty body, gateway page, `{"error":...}`) used to crash the Okass
+    // shell on `summary.money.*` and show the generic "Reference ..." page.
+    queryFn: async () => {
+      const body = await coachingFetch<unknown>(`/console/summary?days=${days}`);
+      if (!isOkassConsoleSummary(body)) throw new Error("Console summary response was malformed");
+      return body as unknown as ConsoleSummary;
+    },
   });
 }
 
