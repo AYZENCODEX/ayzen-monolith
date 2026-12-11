@@ -3589,10 +3589,16 @@ ON CONFLICT (service_key, table_name) DO NOTHING`,
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
   CHECK ((status = 'paid') = (paid_at IS NOT NULL))
 )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_invoices_batch_student_period_idx ON coaching_invoices(batch_id, student_id, period)`,
+  // (151_coaching_invoice_void_reissue) One live invoice per (batch, student, period); void rows no longer occupy the slot.
+  `DROP INDEX IF EXISTS coaching_invoices_batch_student_period_idx`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS coaching_invoices_batch_student_period_active_idx ON coaching_invoices(batch_id, student_id, period) WHERE status <> 'void'`,
   `CREATE INDEX IF NOT EXISTS coaching_invoices_workspace_status_due_idx ON coaching_invoices(workspace_id, status, due_at)`,
   `CREATE INDEX IF NOT EXISTS coaching_invoices_workspace_period_idx ON coaching_invoices(workspace_id, period)`,
   `CREATE INDEX IF NOT EXISTS coaching_invoices_student_idx ON coaching_invoices(workspace_id, student_id)`,
+  // (152_okas_load_foundations) Sessions are queried by workspace + date on every Okas page load
+  // (console summary series/absence rollup, portal timetable). Without this the planner seq-scans
+  // every workspace's sessions and filters afterwards.
+  `CREATE INDEX IF NOT EXISTS coaching_class_sessions_workspace_date_idx ON coaching_class_sessions(workspace_id, session_date)`,
   `CREATE TABLE IF NOT EXISTS coaching_payments (
   id SERIAL PRIMARY KEY,
   workspace_id INTEGER NOT NULL REFERENCES coaching_workspaces(id) ON DELETE CASCADE,
@@ -4184,7 +4190,21 @@ ON CONFLICT (service_key, table_name) DO NOTHING;`,
   `INSERT INTO service_table_ownership (service_key, table_name) VALUES ('coaching', 'coaching_discounts'), ('coaching', 'coaching_expenses'), ('coaching', 'coaching_message_templates')
    ON CONFLICT (service_key, table_name) DO NOTHING`,
   // 147_okas_plan_catalog_unify: one plan table (coaching_plan_tiers), retired keys remapped, duplicate pending orders blocked.
-  `INSERT INTO coaching_plan_tiers (key, name, price_bdt, price_label, student_limit, basis, multiplier_hint, sort_order, active, note) VALUES
+  // The catalog correction runs exactly once (guarded by platform_data_migrations): the boot loop re-runs this whole
+  // array on every start, and an unguarded `ON CONFLICT DO UPDATE` would silently reset price_bdt / student_limit every
+  // time an admin edited a tier from the console.
+  `CREATE TABLE IF NOT EXISTS platform_data_migrations (
+    key TEXT PRIMARY KEY,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  // Corpo is a "contact us" plan, so its basis is 'contact'. 145's CHECK predates that value; widen it before the
+  // catalog upsert or 147 dies on the constraint (and blocks the deploy).
+  `ALTER TABLE coaching_plan_tiers DROP CONSTRAINT IF EXISTS coaching_plan_tiers_basis_chk`,
+  `ALTER TABLE coaching_plan_tiers ADD CONSTRAINT coaching_plan_tiers_basis_chk
+    CHECK (basis IN ('flat','ratio','per_student','contact'))`,
+  `DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM platform_data_migrations WHERE key = '147_okas_plan_catalog_unify') THEN
+  INSERT INTO coaching_plan_tiers (key, name, price_bdt, price_label, student_limit, basis, multiplier_hint, sort_order, active, note) VALUES
   ('lite',         'Okas Lite',          700,  '0.7K',  50,   'flat',    NULL, 1,  'true', 'Payment alert. 50 students.'),
   ('lite_plus',    'Okas Lite+',         1000, '1K',    50,   'flat',    NULL, 2,  'true', 'Test, schedule and payment alerts. 50 students.'),
   ('go',           'Okas Go',            1250, '1.25K', 100,  'flat',    NULL, 3,  'true', 'Payment alert. 100 students, then 20 BDT per extra student.'),
@@ -4207,7 +4227,10 @@ ON CONFLICT (key) DO UPDATE SET
   sort_order = EXCLUDED.sort_order,
   active = EXCLUDED.active,
   note = EXCLUDED.note,
-  updated_at = NOW()`,
+  updated_at = NOW();
+  INSERT INTO platform_data_migrations (key) VALUES ('147_okas_plan_catalog_unify');
+  END IF;
+END $$`,
   `DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'coaching_workspaces_plan_key_fkey'
              AND confrelid = 'coaching_plans'::regclass) THEN
@@ -4249,4 +4272,15 @@ END $$`,
   `CREATE UNIQUE INDEX IF NOT EXISTS coaching_sub_orders_pending_uq
   ON coaching_subscription_orders (workspace_id, COALESCE(teacher_id, 0), plan_key)
   WHERE status = 'pending'`,
+  // 150 — a message held by the monthly cap / a lapsed subscription is a status, not a failed insert. Without it the
+  // `held` write from enqueueMessage violated the 139 CHECK and the paused message was silently lost.
+  `DO $$
+BEGIN
+  ALTER TABLE coaching_messages DROP CONSTRAINT IF EXISTS coaching_messages_status_chk;
+  ALTER TABLE coaching_messages ADD CONSTRAINT coaching_messages_status_chk
+    CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'skipped', 'held'));
+END
+$$`,
+  `CREATE INDEX IF NOT EXISTS coaching_messages_held_idx
+  ON coaching_messages (workspace_id, dedupe_key) WHERE status = 'held'`
 ];

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { listDataRequests } from "../lib/coaching-privacy-queries";
 import { and, desc, eq, sql } from "drizzle-orm";
 import {
   db, coachingConsentsTable, coachingDataRequestsTable, coachingGuardiansTable, coachingStudentsTable,
@@ -87,16 +88,8 @@ router.get("/coaching/privacy/requests", async (req, res) => {
   const m = await requireCoachingPermission(req, res, "settings.manage");
   if (!m) return;
 
-  const rows = await db.execute(sql`
-    SELECT r.id, r.student_id, s.name AS student_name, r.kind, r.status, r.note,
-           r.requested_at, r.completed_at
-    FROM coaching_data_requests r
-    LEFT JOIN coaching_students s ON s.id = r.student_id
-    WHERE r.workspace_id = ${m.workspaceId}::int
-    ORDER BY r.requested_at DESC
-    LIMIT 200
-  `);
-  res.json({ requests: rows.rows ?? [] });
+  // `coaching_students` has `full_name`, not `name`: selecting `s.name` failed the whole list (see listDataRequests).
+  res.json({ requests: await listDataRequests(m.workspaceId) });
 });
 
 // POST /coaching/privacy/requests { studentId, kind, note? }

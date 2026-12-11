@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS coaching_plan_tiers (
   active TEXT NOT NULL DEFAULT 'true',
   note TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT coaching_plan_tiers_basis_chk CHECK (basis IN ('flat','ratio','per_student')),
+  CONSTRAINT coaching_plan_tiers_basis_chk CHECK (basis IN ('flat','ratio','per_student','contact')),
   CONSTRAINT coaching_plan_tiers_price_chk CHECK (price_bdt IS NULL OR price_bdt >= 0),
   CONSTRAINT coaching_plan_tiers_limit_chk CHECK (student_limit IS NULL OR student_limit > 0)
 );

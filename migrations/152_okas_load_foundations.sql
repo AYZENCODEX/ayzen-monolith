@@ -1,0 +1,21 @@
+-- 152_okas_load_foundations.sql — hot-path index for the Okas coaching console.
+--
+-- `coaching_class_sessions` only had (batch_id, session_date) and a partial
+-- index on taught_topic_id. Every console/portal query filters sessions by
+-- workspace and then by a date (or a date range), so each one had to read all
+-- sessions of every workspace and filter afterwards:
+--
+--   routes/coaching-console.ts:68  max(session_date) WHERE workspace_id = $1
+--   routes/coaching-console.ts:78  s.workspace_id = $1 AND s.session_date = d  (x14 days)
+--   routes/coaching-console.ts:80  same predicate, second correlated count
+--   routes/coaching-console.ts:90  cs.workspace_id = $1 AND cs.session_date >= current_date - 30
+--   portal/student-app.ts:523      cs.session_date BETWEEN $1 AND $2 (joined per student)
+--
+-- The console summary runs on every Okas page load, so those scans multiplied by
+-- the number of schools. This index makes them a range scan on
+-- (workspace_id, session_date).
+--
+-- Additive and idempotent: no column, constraint or data change. The same
+-- statement runs at boot from lib/schema-migrations.ts.
+CREATE INDEX IF NOT EXISTS coaching_class_sessions_workspace_date_idx
+  ON coaching_class_sessions(workspace_id, session_date);

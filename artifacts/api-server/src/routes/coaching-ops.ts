@@ -10,7 +10,7 @@ import {
   coachingPaymentsTable, coachingBatchTopicsTable, coachingTopicMasteryTable,
 } from "@workspace/db";
 import {
-  attendanceHeatmap, planBatchMerge, planStudentMigration, quickView,
+  attendanceHeatmap, backupScheduleProblems, planBatchMerge, planStudentMigration, quickView,
   OKAS_PLAN_CATALOG, normalizePlanKey, resolveOkasPlan, todayInDhaka, validateAbsenceRequest, validateBackupRequest,
   validatePlanOverride, canTransitionAbsenceRequest, canTransitionBackupRequest,
   isIsoDate, can, guardianRollup, normalizeGuardianPhone, teacherRollup,
@@ -513,6 +513,16 @@ router.post("/coaching/students/:id/migrate", requireAuth, async (req, res): Pro
     .limit(1);
   if (!target) { res.status(404).json({ error: "Target batch not found" }); return; }
 
+  // Tenant check on the STUDENT, not just the batch: the route takes the student id from the
+  // URL, so without this a caller could name another workspace's student and the enrollment
+  // insert below would copy their name/details into this workspace's roster.
+  const [student] = await db
+    .select({ id: S.id })
+    .from(S)
+    .where(and(eq(S.id, studentId), eq(S.workspaceId, m.workspaceId)))
+    .limit(1);
+  if (!student) { res.status(404).json({ error: "Student not found" }); return; }
+
   const already = await db
     .select({ id: E.id })
     .from(E)
@@ -810,6 +820,21 @@ async function studentInWorkspace(workspaceId: number, studentId: number) {
   return s ?? null;
 }
 
+/**
+ * A batch may only be referenced by a request when it lives in the caller's workspace AND the student is
+ * enrolled in it. Without this, an absence/backup request could point at another tenant's batch id (the
+ * request row is workspace-scoped but batch_id was taken on trust).
+ */
+async function batchForStudent(workspaceId: number, studentId: number, batchId: number) {
+  const [row] = await db
+    .select({ id: B.id })
+    .from(B)
+    .innerJoin(E, and(eq(E.batchId, B.id), eq(E.studentId, studentId)))
+    .where(and(eq(B.id, batchId), eq(B.workspaceId, workspaceId)))
+    .limit(1);
+  return row ?? null;
+}
+
 // GET /api/coaching/absence-requests?status=&studentId=&from=&to=
 router.get("/coaching/absence-requests", requireAuth, async (req, res): Promise<void> => {
   const m = await requireCoachingPermission(req, res, "requests.view");
@@ -849,6 +874,12 @@ router.post("/coaching/absence-requests", requireAuth, async (req, res): Promise
   if (!check.ok) { res.status(422).json({ error: "Invalid request", errors: check.errors }); return; }
 
   const batchId = parseId(req.body?.batchId);
+  // A batchId from the client is only accepted when that batch is in this workspace and the student is
+  // actually enrolled in it; otherwise it is rejected (not silently dropped), see batchForStudent.
+  if (batchId !== null && !(await batchForStudent(m.workspaceId, studentId, batchId))) {
+    res.status(422).json({ error: "batchId does not belong to this workspace or the student is not enrolled in it" });
+    return;
+  }
   const [row] = await db
     .insert(AR)
     .values({
@@ -919,6 +950,12 @@ router.post("/coaching/backup-requests", requireAuth, async (req, res): Promise<
   if (!check.ok) { res.status(422).json({ error: "Invalid request", errors: check.errors }); return; }
 
   const batchId = parseId(req.body?.batchId);
+  // Same guard as absence: a batchId is only honoured when the batch is in this workspace and the
+  // student is enrolled in it (a foreign batch id must not leak into the request row).
+  if (batchId !== null && !(await batchForStudent(m.workspaceId, studentId, batchId))) {
+    res.status(422).json({ error: "batchId does not belong to this workspace or the student is not enrolled in it" });
+    return;
+  }
   const [row] = await db
     .insert(BR)
     .values({
@@ -949,8 +986,33 @@ router.patch("/coaching/backup-requests/:id", requireAuth, async (req, res): Pro
   }
   const sessionId = parseId(req.body?.sessionId);
   if (sessionId) {
-    const [s] = await db.select({ id: CS.id }).from(CS).where(and(eq(CS.id, sessionId), eq(CS.workspaceId, m.workspaceId))).limit(1);
+    const [s] = await db
+      .select({
+        id: CS.id, workspaceId: CS.workspaceId, batchId: CS.batchId, sessionDate: CS.sessionDate,
+        status: CS.status, slotTime: B.startTime,
+      })
+      .from(CS)
+      .leftJoin(B, eq(B.id, CS.batchId))
+      .where(and(eq(CS.id, sessionId), eq(CS.workspaceId, m.workspaceId)))
+      .limit(1);
     if (!s) { res.status(404).json({ error: "Session not found" }); return; }
+    // Attaching the wrong class would quietly move the student into another batch's room: check the
+    // session is this workspace's, this request's batch, future-dated, live, and on the asked-for
+    // date/slot before the status moves to scheduled.
+    const problems = backupScheduleProblems({
+      request: {
+        workspaceId: row.workspaceId, batchId: row.batchId,
+        preferredDate: row.preferredDate ? String(row.preferredDate).slice(0, 10) : null,
+        preferredTime: row.preferredTime ?? null,
+      },
+      session: {
+        workspaceId: s.workspaceId, batchId: s.batchId,
+        sessionDate: s.sessionDate ? String(s.sessionDate).slice(0, 10) : null,
+        status: s.status, slotTime: s.slotTime ?? null,
+      },
+      todayIso: todayInDhaka(),
+    });
+    if (problems.length) { res.status(422).json({ error: "Invalid session for this backup", problems }); return; }
   }
   const [updated] = await db
     .update(BR)

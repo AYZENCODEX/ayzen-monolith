@@ -29,7 +29,10 @@
     "test:marketplace-kernel": "node --test --import tsx src/marketplace/kernel/domain/*.test.ts src/marketplace/kernel/infrastructure/*.test.ts src/marketplace/catalog/application/*.test.ts src/marketplace/analytics/application/*.test.ts src/marketplace/engagement/domain/*.test.ts src/marketplace/engagement/application/*.test.ts src/marketplace/engagement/security/*.test.ts src/marketplace/admin/domain/*.test.ts src/marketplace/admin/application/*.test.ts src/marketplace/analytics/domain/*.test.ts src/marketplace/catalog/domain/*.test.ts",
     "test:finance-static": "node --test --import tsx src/finance/domain/*.test.ts src/finance/route-security.test.ts src/finance/ledger-compat.test.ts src/finance/ai/finance-ai.test.ts src/lib/express-async-errors.test.ts src/lib/process-guards.test.ts",
     "repair:finance-wallet-journals": "node --import tsx src/finance/integrations/repair-wallet-journals.ts",
-    "test:finance-db": "DATABASE_URL_TARGET=replit-test node --import tsx src/lib/finance-accounting.db-runner.mjs"
+    "test:finance-db": "DATABASE_URL_TARGET=replit-test node --import tsx src/lib/finance-accounting.db-runner.mjs",
+    "test:coaching-gateway-db": "DATABASE_URL_TARGET=replit-test node --import tsx src/lib/coaching-gateway.db-runner.mjs",
+    "test:okas-regressions": "DATABASE_URL_TARGET=replit-test node --import tsx src/lib/okas-regressions.db-runner.mjs",
+    "test:okas-load": "node --test --import tsx src/lib/readiness.test.ts src/lib/okas-load-foundations.test.ts"
   },
   "dependencies": {
     "@ayzen/capabilities": "workspace:*",

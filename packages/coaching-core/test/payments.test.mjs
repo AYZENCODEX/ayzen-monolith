@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   PAYMENT_LIMITS, isPeriod, periodOf, periodStart, periodEnd, recentPeriods, dueDateFor, daysLate, invoiceNumber,
   displayStatus, nextInvoiceStatus, validateDueDay, validatePaymentNote, summarizeInvoices,
+  GATEWAY_PAYABLE_STATUSES, canApplyGatewayPayment, gatewayPaymentDecision,
 } from "../src/payments.mjs";
 import { can } from "../src/roles.mjs";
 import { navForRole } from "../src/nav.mjs";
@@ -114,4 +115,64 @@ test("payments stay owner-only: assistants have no payments.* permission", () =>
   }
   const keys = navForRole("assistant").map((i) => i.key);
   assert.equal(keys.includes("payments"), false);
+});
+
+test("gateway may only settle an invoice that is still payable", () => {
+  for (const s of ["pending", "claimed", "rejected"]) assert.equal(canApplyGatewayPayment(s), true, s);
+  for (const s of ["void", "paid", "", "VOID", "cancelled", "unknown", null, undefined]) {
+    assert.equal(canApplyGatewayPayment(s), false, String(s));
+  }
+  assert.deepEqual([...GATEWAY_PAYABLE_STATUSES], ["pending", "claimed", "rejected"]);
+  assert.equal(Object.isFrozen(GATEWAY_PAYABLE_STATUSES), true);
+  // void is reachable from pending/rejected only, and nothing moves out of void: it is terminal.
+  assert.equal(nextInvoiceStatus("pending", "void"), "void");
+  assert.equal(nextInvoiceStatus("void", "confirm"), null);
+  assert.equal(nextInvoiceStatus("void", "mark_paid"), null);
+});
+
+test("a delayed callback on a voided invoice is refused, not turned into paid", () => {
+  // Regression: the guardian paid on a checkout link minted before the teacher voided the invoice.
+  assert.equal(
+    gatewayPaymentDecision({ invoiceStatus: "void", invoiceAmount: 1500, paidAmount: 1500 }),
+    "invoice_closed",
+  );
+  // Status wins over the amount: a mismatched amount on a closed invoice is still closed, never amount_mismatch
+  // (which would invite the provider to retry).
+  assert.equal(
+    gatewayPaymentDecision({ invoiceStatus: "void", invoiceAmount: 1500, paidAmount: 999 }),
+    "invoice_closed",
+  );
+  // An unknown status is refused rather than guessed.
+  assert.equal(
+    gatewayPaymentDecision({ invoiceStatus: "cancelled", invoiceAmount: 1500, paidAmount: 1500 }),
+    "invoice_closed",
+  );
+});
+
+test("gateway decision is idempotent on paid and exact on amount", () => {
+  assert.equal(
+    gatewayPaymentDecision({ invoiceStatus: "paid", invoiceAmount: 1500, paidAmount: 1500 }),
+    "already_paid",
+  );
+  // already_paid wins over an amount mismatch so a redelivery is never retried or re-recorded.
+  assert.equal(
+    gatewayPaymentDecision({ invoiceStatus: "paid", invoiceAmount: 1500, paidAmount: 1 }),
+    "already_paid",
+  );
+  for (const s of ["pending", "claimed", "rejected"]) {
+    assert.equal(gatewayPaymentDecision({ invoiceStatus: s, invoiceAmount: 1500, paidAmount: 1500 }), "applied", s);
+  }
+  assert.equal(
+    gatewayPaymentDecision({ invoiceStatus: "pending", invoiceAmount: 1500, paidAmount: 1499 }),
+    "amount_mismatch",
+  );
+  // Postgres returns integer columns as strings; the comparison must not fall over on "1500" vs 1500.
+  assert.equal(
+    gatewayPaymentDecision({ invoiceStatus: "pending", invoiceAmount: "1500", paidAmount: 1500 }),
+    "applied",
+  );
+  assert.equal(
+    gatewayPaymentDecision({ invoiceStatus: "pending", invoiceAmount: 1500, paidAmount: "1500" }),
+    "applied",
+  );
 });

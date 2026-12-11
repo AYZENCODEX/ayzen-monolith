@@ -3,6 +3,7 @@ import { and, desc, eq, ilike, type SQL } from "drizzle-orm";
 import { db, coachingNotesTable } from "@workspace/db";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { writeAudit, clientIp } from "../lib/coaching-audit";
+import { assertNoteRefsOwnedByWorkspace } from "../lib/coaching-note-refs";
 
 /**
  * Sidebar "Notes" (roadmap §5.2) — free-form teacher notes, optionally pinned to a batch or student.
@@ -58,11 +59,23 @@ router.post("/coaching/notes", async (req, res) => {
     return;
   }
 
+  const batchId = optionalId(req.body?.batchId);
+  const studentId = optionalId(req.body?.studentId);
+  const foreign = await assertNoteRefsOwnedByWorkspace(m.workspaceId, batchId, studentId);
+  if (foreign) {
+    res.status(400).json({
+      error: foreign === "batch" ? "Unknown batch for this workspace" : "Unknown student for this workspace",
+      code: "BAD_REF",
+      errors: { [foreign]: "does not belong to this workspace" },
+    });
+    return;
+  }
+
   const [note] = await db.insert(coachingNotesTable).values({
     workspaceId: m.workspaceId,
     body,
-    batchId: optionalId(req.body?.batchId),
-    studentId: optionalId(req.body?.studentId),
+    batchId,
+    studentId,
     pinned: req.body?.pinned === true || req.body?.pinned === "yes" ? "yes" : "no",
     authorUserId: m.userId,
   }).returning();

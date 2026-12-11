@@ -235,6 +235,29 @@ describe("invoices and dues", () => {
     assert.equal(shaped.overdue, true);
   });
 
+  it("does not flag an invoice as overdue on its due date, even early in the Dhaka morning", () => {
+    // 09:00 in Dhaka on the 5th is 03:00Z: the due date's UTC midnight is already in the past, but the local
+    // calendar date is still the due date, so the student is not late yet.
+    const morning = new Date("2026-12-05T03:00:00.000Z");
+    const dueToday = shapeInvoice(invoice({ dueAt: "2026-12-05" }), morning);
+    assert.equal(dueToday.overdue, false);
+    assert.equal(dueToday.dueAt, "2026-12-05");
+    // ...and it turns overdue the next local day.
+    const tomorrow = new Date("2026-12-06T03:00:00.000Z");
+    assert.equal(shapeInvoice(invoice({ dueAt: "2026-12-05" }), tomorrow).overdue, true);
+  });
+
+  it("keeps a date-only due date on the same calendar day when the driver returns a Date", () => {
+    const shaped = shapeInvoice(invoice({ dueAt: new Date("2026-12-05T00:00:00.000Z") }), today);
+    assert.equal(shaped.dueAt, "2026-12-05");
+  });
+
+  it("accepts a today string from the caller", () => {
+    const shaped = shapeInvoice(invoice({ dueAt: "2026-12-04" }), "2026-12-05");
+    assert.equal(shaped.overdue, true);
+    assert.equal(shapeInvoice(invoice({ dueAt: "2026-12-05" }), "2026-12-05").overdue, false);
+  });
+
   it("does not flag a paid invoice as overdue", () => {
     const shaped = shapeInvoice(invoice({ amountPaid: 5000, status: "paid", dueAt: "2026-11-15" }), today);
     assert.equal(shaped.balance, 0);

@@ -31,6 +31,7 @@
 import { Router, type Request, type RequestHandler, type Response } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { todayInDhaka } from "@ayzen/coaching-core";
 // Type-only import: it is what pulls the Express.Request.user augmentation in.
 import type {} from "../middlewares/auth";
 
@@ -399,7 +400,7 @@ export function createStudentAppRouter({ auth, repo }: StudentAppDeps): Router {
 
   // GET /portal/student/schedule?from&to
   router.get("/portal/student/schedule", auth, handler(async (req, res, scope) => {
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = todayInDhaka();
     const from = req.query.from === undefined ? todayIso : parseIsoDate(req.query.from);
     const to = req.query.to === undefined ? null : parseIsoDate(req.query.to);
     if (!from) throw new StudentAppError("invalid_from_date", 400);
@@ -433,7 +434,7 @@ export function createStudentAppRouter({ auth, repo }: StudentAppDeps): Router {
     const body = (req.body ?? {}) as Record<string, unknown>;
     // A studentId in the body is ignored, not honoured: identity is the session.
     const kind = typeof body.kind === "string" ? body.kind.trim().toLowerCase() : "";
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = todayInDhaka();
     const userId = req.user?.userId as number;
     if (kind === "absence") {
       const input = validateAbsenceRequest(body, todayIso);
@@ -467,8 +468,10 @@ export function createStudentAppRouter({ auth, repo }: StudentAppDeps): Router {
     const balance = Math.max(0, invoice.amount - invoice.paid);
     if (balance <= 0) throw new StudentAppError("invoice_already_settled", 409);
     if (input.amount > balance) throw new StudentAppError("amount_exceeds_balance", 400);
+    // The amount the student typed is what gets claimed; the invoice status move happens in the same
+    // statement (see createPaymentClaim) so the teacher review queue and the one-open-claim index see it.
     const created = await repo.createPaymentClaim(scope, { id: invoice.id, amount: balance }, input, req.user?.userId as number);
-    res.status(201).json({ ok: true, claimId: created.id, status: created.status });
+    res.status(201).json({ ok: true, claimId: created.id, status: created.status, amount: input.amount });
   }));
 
   return router;
@@ -701,7 +704,7 @@ export const sqlStudentAppRepo: StudentAppRepo = {
                COALESCE(m.marks, 0) AS obtained,
                t.max_marks AS total,
                t.test_date AS at
-          FROM coaching_test_marks m
+          FROM coaching_test_results m
           JOIN coaching_tests t ON t.id = m.test_id
          WHERE m.student_id = ${scope.studentId}
          ORDER BY t.test_date DESC, t.id DESC
@@ -756,17 +759,38 @@ export const sqlStudentAppRepo: StudentAppRepo = {
   },
 
   async createPaymentClaim(scope, invoice, input, userId) {
+    // One statement: the payment row and the invoice->claimed move either both land or neither does. The
+    // insert only matches an invoice that is still collectable for this student, so a duplicate claim
+    // (or a concurrent one) gets 0 rows instead of a second open payment; the partial unique index
+    // (invoice_id WHERE status='claimed') is the backstop under real concurrency.
+    // claim_source stays 'manual': migration 137's CHECK allows manual|whatsapp|gateway only, and the
+    // portal claim is identifiable by claimed_by + this route.
     const data = await rows<{ id: number; status: string }>(sql`
-      INSERT INTO coaching_payments
-        (workspace_id, invoice_id, method, amount, status, claim_source, gateway_ref, claimed_by)
-      SELECT i.workspace_id, i.id, ${toLedgerMethod(input).method}, ${input.amount}, 'claimed', 'student_portal',
-             ${toLedgerMethod(input).gatewayRef}, ${userId}
-        FROM coaching_invoices i
-       WHERE i.id = ${invoice.id}
-         AND i.student_id = ${scope.studentId}
-      RETURNING id, status
+      WITH claimable AS (
+        SELECT i.id, i.workspace_id
+          FROM coaching_invoices i
+         WHERE i.id = ${invoice.id}
+           AND i.student_id = ${scope.studentId}
+           AND i.status IN ('pending', 'rejected')
+         FOR UPDATE
+      ), ins AS (
+        INSERT INTO coaching_payments
+          (workspace_id, invoice_id, method, amount, status, claim_source, gateway_ref, claimed_by)
+        SELECT c.workspace_id, c.id, ${toLedgerMethod(input).method}, ${input.amount}, 'claimed', 'manual',
+               ${toLedgerMethod(input).gatewayRef}, ${userId}
+          FROM claimable c
+        RETURNING id
+      ), upd AS (
+        UPDATE coaching_invoices i
+           SET status = 'claimed'
+          FROM ins
+         WHERE i.id = ${invoice.id}
+           AND i.status IN ('pending', 'rejected')
+        RETURNING i.id
+      )
+      SELECT ins.id, 'claimed'::text AS status FROM ins
     `);
-    if (data.length !== 1) throw new StudentAppError("invoice_not_found", 404);
+    if (data.length !== 1) throw new StudentAppError("claim_already_pending", 409);
     return { id: data[0].id, status: data[0].status };
   },
 };

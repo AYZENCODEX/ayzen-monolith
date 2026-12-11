@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { selectDatabaseUrl } from "@ayzen/config";
 import * as schema from "./schema";
+import { appPoolTuning } from "./pool-tuning";
 
 const { Pool } = pg;
 
@@ -46,7 +47,27 @@ export function buildPoolConfig(): pg.PoolConfig {
   return config;
 }
 
-export const pool = new Pool(buildPoolConfig());
+export { appPoolTuning, intFromEnv, type PoolTuning } from "./pool-tuning";
+
+export const pool = new Pool({ ...buildPoolConfig(), ...appPoolTuning() });
+
+/**
+ * pg emits `error` on the pool when an IDLE client's socket dies (network
+ * blip, DB restart, pgbouncer timeout). An EventEmitter with no `error`
+ * listener rethrows, which kills the whole Node process — the classic
+ * "everything works, then the API vanishes during a database failover" crash.
+ * Keeping a listener turns that into a logged, recoverable event: the broken
+ * client is evicted and the next request opens a fresh one.
+ */
+let idleClientErrors = 0;
+export function getIdleClientErrorCount(): number {
+  return idleClientErrors;
+}
+pool.on("error", (err: Error) => {
+  idleClientErrors += 1;
+  console.error("[db] idle client error (connection evicted, pool stays up):", err?.message ?? err);
+});
+
 export const db = drizzle(pool, { schema });
 
 export * from "./schema";

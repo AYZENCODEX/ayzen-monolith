@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { parseInboundIntent, summarizeMessages } from "@ayzen/coaching-core";
+import { summarizeMessages } from "@ayzen/coaching-core";
 import { requireCoachingPermission } from "../lib/coaching-access";
-import { messageSummary, notifyStudent, runMessageSweep } from "../lib/coaching-messaging";
+import { handleInboundMessage } from "../lib/coaching-inbound";
+import { messageSummary, runMessageSweep } from "../lib/coaching-messaging";
 import { verifyWhatsappSignature, whatsappConfigured } from "../lib/coaching-wa";
 
 /**
@@ -156,11 +157,6 @@ function inboxOf(payload: unknown): InboundMessage[] {
   return out;
 }
 
-/** Phone numbers arrive as "8801..." with no plus; compare on the last 10 digits. */
-function tailDigits(value: string): string {
-  return value.replace(/\D/g, "").slice(-10);
-}
-
 coachingWhatsappWebhookRouter.post("/whatsapp", async (req, res) => {
   const raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : typeof req.body === "string" ? req.body : "";
   if (!raw) return res.status(400).json({ error: "Empty body" });
@@ -180,94 +176,18 @@ coachingWhatsappWebhookRouter.post("/whatsapp", async (req, res) => {
   const handled: Array<{ id: string; intent: string; outcome: string }> = [];
 
   for (const msg of messages) {
-    const intent = parseInboundIntent(msg.text);
-    const tail = tailDigits(msg.from);
-
-    const guardian = await db.execute(sql`
-      SELECT g.id, g.workspace_id, g.student_id, s.full_name
-      FROM coaching_guardians g
-      JOIN coaching_students s ON s.id = g.student_id
-      WHERE right(regexp_replace(coalesce(g.phone, ''), '\\D', '', 'g'), 10) = ${tail}
-      ORDER BY g.id ASC
-      LIMIT 1
-    `);
-    const g = guardian.rows[0] as
-      | { id: number; workspace_id: number; student_id: number; full_name: string }
-      | undefined;
-
-    let outcome = "logged";
-
-    if (g) {
-      if (intent === "stop") {
-        await db.execute(sql`
-          UPDATE coaching_guardians SET whatsapp_opt_in = false, updated_at = now() WHERE id = ${g.id}::int
-        `);
-        outcome = "opted_out";
-      } else if (intent === "paid") {
-        // A guardian saying "paid" opens a cash claim a teacher still has to verify; it never marks an invoice paid.
-        const open = await db.execute(sql`
-          SELECT i.id, i.amount, i.period
-          FROM coaching_invoices i
-          WHERE i.workspace_id = ${g.workspace_id}::int AND i.student_id = ${g.student_id}::int
-            AND i.status <> 'paid' AND i.status <> 'void'
-          ORDER BY i.due_at ASC LIMIT 1
-        `);
-        const inv = open.rows[0] as { id: number; amount: number; period: string } | undefined;
-        if (inv) {
-          const existing = await db.execute(sql`
-            SELECT id FROM coaching_payments
-            WHERE invoice_id = ${inv.id}::int AND status = 'claimed' LIMIT 1
-          `);
-          if (existing.rows.length === 0) {
-            await db.execute(sql`
-              INSERT INTO coaching_payments (workspace_id, invoice_id, method, amount, status, claim_source, note, claimed_at)
-              VALUES (${g.workspace_id}::int, ${inv.id}::int, 'cash', ${inv.amount}::int, 'claimed', 'whatsapp',
-                      ${`Guardian replied "paid" on WhatsApp`}, now())
-            `);
-            outcome = "claim_opened";
-          } else {
-            outcome = "claim_exists";
-          }
-        } else {
-          outcome = "nothing_due";
-        }
-      } else if (intent === "balance") {
-        const open = await db.execute(sql`
-          SELECT i.id, i.amount, i.period, i.due_at
-          FROM coaching_invoices i
-          WHERE i.workspace_id = ${g.workspace_id}::int AND i.student_id = ${g.student_id}::int
-            AND i.status <> 'paid' AND i.status <> 'void'
-          ORDER BY i.due_at ASC LIMIT 1
-        `);
-        const inv = open.rows[0] as { id: number; amount: number; period: string; due_at: string } | undefined;
-        if (inv) {
-          await notifyStudent({
-            workspaceId: g.workspace_id,
-            studentId: g.student_id,
-            template: "payment_due",
-            invoiceId: inv.id,
-            dedupeKey: `balance-${inv.id}-${new Date().toISOString().slice(0, 10)}`,
-            ctx: {
-              student: g.full_name,
-              amount: inv.amount,
-              period: inv.period,
-              due: inv.due_at,
-            },
-          });
-          outcome = "balance_sent";
-        } else {
-          outcome = "nothing_due";
-        }
-      }
-    }
+    // The phone number decides the workspace, and ambiguity is a refusal: a "paid" or a STOP that lands in another
+    // teacher's workspace hits the wrong student. See lib/coaching-inbound.ts.
+    const result = await handleInboundMessage({ from: msg.from, text: msg.text });
 
     await db.execute(sql`
       INSERT INTO coaching_whatsapp_inbound (workspace_id, from_phone, body, intent, outcome, provider_message_id, guardian_id)
-      VALUES (${g?.workspace_id ?? null}, ${msg.from}, ${msg.text}, ${intent}, ${outcome}, ${msg.id || null}, ${g?.id ?? null})
+      VALUES (${result.workspaceId}::int, ${msg.from}, ${msg.text}, ${result.intent}, ${result.outcome},
+              ${msg.id || null}, ${result.guardianId}::int)
       ON CONFLICT (provider_message_id) DO NOTHING
     `);
 
-    handled.push({ id: msg.id, intent, outcome });
+    handled.push({ id: msg.id, intent: result.intent, outcome: result.outcome });
   }
 
   return res.status(200).json({ ok: true, handled });

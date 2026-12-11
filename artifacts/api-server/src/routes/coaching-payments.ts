@@ -6,7 +6,8 @@ import {
 } from "@workspace/db";
 import {
   PAYMENT_LIMITS, daysLate, displayStatus, invoiceNumber, isPeriod, nextInvoiceStatus, periodOf, recentPeriods,
-  summarizeInvoices, todayInDhaka, validateDueDay, validatePaymentNote, type InvoiceAction,
+  claimSettlement, outstandingAmount, summarizeInvoices, todayInDhaka, validateDueDay, validatePaymentNote,
+  type InvoiceAction,
 } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission, type CoachingMembership } from "../lib/coaching-access";
@@ -243,17 +244,36 @@ router.get("/coaching/payments/revenue", requireAuth, async (req, res): Promise<
   if (!m) return;
   const months = Math.min(24, Math.max(1, parseInt(String(req.query.months ?? "6"), 10) || 6));
   const from = sql`to_char(date_trunc('month', current_date) - ((${months}::int - 1) * interval '1 month'), 'YYYY-MM')`;
+  // Collected money and its method breakdown are ONE number seen two ways: both are summed from the verified payment
+  // rows (`coaching_payments`, status = 'verified'), which is the ledger the business actually holds. Reading `collected`
+  // off invoices with status = 'paid' used to disagree with the breakdown the moment a student paid part of an invoice
+  // (500 taka verified: total said 0, cash said 500). A paid invoice is now always covered by its verified rows, and a
+  // partially paid one contributes exactly what was paid.
   const [monthly, methods, batches] = await Promise.all([
-    db.execute(sql`SELECT period,
-        COALESCE(sum(amount) FILTER (WHERE status <> 'void'), 0)::int AS billed,
-        COALESCE(sum(amount) FILTER (WHERE status = 'paid'), 0)::int AS collected
-      FROM coaching_invoices WHERE workspace_id = ${m.workspaceId} AND period >= ${from} GROUP BY period ORDER BY period`),
+    db.execute(sql`SELECT i.period,
+        COALESCE(sum(i.amount) FILTER (WHERE i.status <> 'void'), 0)::int AS billed,
+        COALESCE(sum(v.paid), 0)::int AS collected
+      FROM coaching_invoices i
+      LEFT JOIN (
+        SELECT p.invoice_id, COALESCE(sum(p.amount), 0)::int AS paid
+        FROM coaching_payments p
+        WHERE p.workspace_id = ${m.workspaceId} AND p.status = 'verified'
+        GROUP BY p.invoice_id
+      ) v ON v.invoice_id = i.id
+      WHERE i.workspace_id = ${m.workspaceId} AND i.period >= ${from}
+      GROUP BY i.period ORDER BY i.period`),
     db.execute(sql`SELECT p.method, count(*)::int AS n, COALESCE(sum(p.amount), 0)::int AS amount
       FROM coaching_payments p JOIN coaching_invoices i ON i.id = p.invoice_id
       WHERE p.workspace_id = ${m.workspaceId} AND p.status = 'verified' AND i.period >= ${from} GROUP BY p.method ORDER BY amount DESC`),
-    db.execute(sql`SELECT b.id, b.name, COALESCE(sum(i.amount) FILTER (WHERE i.status = 'paid'), 0)::int AS collected,
+    db.execute(sql`SELECT b.id, b.name, COALESCE(sum(v.paid), 0)::int AS collected,
         COALESCE(sum(i.amount) FILTER (WHERE i.status <> 'void'), 0)::int AS billed
       FROM coaching_invoices i JOIN coaching_batches b ON b.id = i.batch_id
+      LEFT JOIN (
+        SELECT p.invoice_id, COALESCE(sum(p.amount), 0)::int AS paid
+        FROM coaching_payments p
+        WHERE p.workspace_id = ${m.workspaceId} AND p.status = 'verified'
+        GROUP BY p.invoice_id
+      ) v ON v.invoice_id = i.id
       WHERE i.workspace_id = ${m.workspaceId} AND i.period >= ${from} GROUP BY b.id, b.name ORDER BY collected DESC LIMIT 12`),
   ]);
   res.json({ months, monthly: (monthly as any).rows ?? [], methods: (methods as any).rows ?? [], batches: (batches as any).rows ?? [] });
@@ -312,7 +332,7 @@ router.post("/coaching/invoices", requireAuth, (req, res) => mutate(req, res, as
   const dueAt = typeof b.dueAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.dueAt) ? b.dueAt : `${period}-${String(day).padStart(2, "0")}`;
   const r: any = await db.execute(sql`INSERT INTO coaching_invoices (workspace_id, batch_id, student_id, enrollment_id, period, amount, due_at)
     VALUES (${m.workspaceId}, ${batchId}, ${studentId}, ${enrollmentId}, ${period}, ${amount}, ${dueAt}::date)
-    ON CONFLICT (batch_id, student_id, period) DO NOTHING RETURNING id`);
+    ON CONFLICT (batch_id, student_id, period) WHERE status <> 'void' DO NOTHING RETURNING id`);
   const id = (r?.rows ?? [])[0]?.id;
   if (!id) throw new HttpError(409, { error: "That student already has an invoice for this month in this batch" });
   return { id };
@@ -341,6 +361,38 @@ async function lockInvoice(tx: Tx, ws: number, id: number) {
   const [inv] = await tx.select().from(I).where(and(eq(I.id, id), eq(I.workspaceId, ws))).for("update");
   if (!inv) throw new HttpError(404, { error: "Invoice not found" });
   return inv;
+}
+
+/**
+ * Taka still owed on `inv`, from the verified ledger rows (the only money the business actually holds). Anything
+ * written against the invoice must be this remainder, so a second record of the same invoice can never over-collect
+ * it. Throws 409 when there is nothing left to collect.
+ */
+async function outstandingFor(tx: Tx, inv: { id: number; amount: number }): Promise<number> {
+  const [sum] = await tx
+    .select({ total: sql<number>`COALESCE(SUM(${P.amount}), 0)::int` })
+    .from(P)
+    .where(and(eq(P.invoiceId, inv.id), eq(P.status, "verified")));
+  const outstanding = outstandingAmount(inv.amount, Number(sum?.total ?? 0));
+  if (outstanding <= 0) {
+    throw new HttpError(409, {
+      error: "This invoice is already fully collected.", code: "ALREADY_SETTLED", status: "paid",
+    });
+  }
+  return outstanding;
+}
+
+/**
+ * Repair an invoice that a claim left behind. A WhatsApp claim used to write the `claimed` payment without moving the
+ * invoice, so confirm/reject hit INVALID_STATE on a `pending` invoice and the claim could never be reviewed. Under the
+ * invoice lock the invoice is moved to `claimed` (the transition `claim` allows from pending/rejected), and paid/void
+ * invoices are returned untouched so `targetStatus` can answer with its usual 409.
+ */
+async function claimDriftedInvoice(tx: Tx, inv: { id: number; status: string }) {
+  const claimed = nextInvoiceStatus(inv.status, "claim");
+  if (!claimed) return inv;
+  await tx.update(I).set({ status: claimed, updatedAt: new Date() }).where(eq(I.id, inv.id));
+  return { ...inv, status: claimed };
 }
 
 /** The status `action` moves `inv` to, or a 409 that says why not. */
@@ -382,12 +434,13 @@ router.post("/coaching/invoices/:id/claim", requireAuth, (req, res) => mutate(re
     const inv = await lockInvoice(tx, m.workspaceId, id);
     const next = targetStatus(inv, "claim");
     const now = new Date();
+    const outstanding = await outstandingFor(tx, inv);
     const [pay] = await tx.insert(P).values({
-      workspaceId: m.workspaceId, invoiceId: inv.id, method: "cash", amount: inv.amount, status: "claimed",
+      workspaceId: m.workspaceId, invoiceId: inv.id, method: "cash", amount: outstanding, status: "claimed",
       claimSource: "manual", note, claimedBy: m.userId, claimedAt: now,
     }).returning({ id: P.id });
     await tx.update(I).set({ status: next, updatedAt: now }).where(eq(I.id, inv.id));
-    return { invoice: { id: inv.id, status: next }, paymentId: pay.id };
+    return { invoice: { id: inv.id, status: next, amount: inv.amount, claimed: outstanding }, paymentId: pay.id };
   });
 }));
 
@@ -399,12 +452,16 @@ router.post("/coaching/invoices/:id/mark-paid", requireAuth, (req, res) => mutat
     const inv = await lockInvoice(tx, m.workspaceId, id);
     const next = targetStatus(inv, "mark_paid");
     const now = new Date();
+    // A student may already have paid part of this invoice (500 of 2,000 taka, verified). "Mark paid" collects the
+    // REST, not the full amount again: writing the invoice amount on top of the verified 500 would claim 2,500 taka
+    // of ledger for a 2,000 taka invoice and make every collected total disagree with the payment rows.
+    const outstanding = await outstandingFor(tx, inv);
     const [pay] = await tx.insert(P).values({
-      workspaceId: m.workspaceId, invoiceId: inv.id, method: "cash", amount: inv.amount, status: "verified",
+      workspaceId: m.workspaceId, invoiceId: inv.id, method: "cash", amount: outstanding, status: "verified",
       claimSource: "manual", note, claimedBy: m.userId, claimedAt: now, verifiedBy: m.userId, verifiedAt: now,
     }).returning({ id: P.id });
     await tx.update(I).set({ status: next, paidAt: now, updatedAt: now }).where(eq(I.id, inv.id));
-    return { invoice: { id: inv.id, status: next }, paymentId: pay.id };
+    return { invoice: { id: inv.id, status: next, amount: inv.amount, remaining: 0 }, paymentId: pay.id, collected: outstanding };
   });
 }));
 
@@ -426,20 +483,46 @@ async function reviewClaim(m: CoachingMembership, paymentId: number, action: "co
     const [first] = await tx.select({ invoiceId: P.invoiceId }).from(P)
       .where(and(eq(P.id, paymentId), eq(P.workspaceId, m.workspaceId))).limit(1);
     if (!first) throw new HttpError(404, { error: "Payment claim not found" });
-    const inv = await lockInvoice(tx, m.workspaceId, first.invoiceId);
+    const locked = await lockInvoice(tx, m.workspaceId, first.invoiceId);
     const [pay] = await tx.select().from(P).where(eq(P.id, paymentId)).for("update");
     if (!pay || pay.status !== "claimed") {
       throw new HttpError(409, { error: "This claim was already handled.", code: "CLAIM_ALREADY_HANDLED" });
     }
-    const next = targetStatus(inv, action);
+    // A claimed payment means the invoice belongs in `claimed`; older WhatsApp claims never moved it, so repair first.
+    const inv = locked.status === "claimed" ? locked : await claimDriftedInvoice(tx, locked);
     const now = new Date();
     await tx.update(P).set({
       status: action === "confirm" ? "verified" : "rejected",
       rejectReason: action === "reject" ? reason : null,
       verifiedBy: m.userId, verifiedAt: now, updatedAt: now,
     }).where(eq(P.id, paymentId));
-    await tx.update(I).set({ status: next, paidAt: action === "confirm" ? now : null, updatedAt: now }).where(eq(I.id, inv.id));
-    return { invoice: { id: inv.id, status: next }, paymentId };
+    // A student may legitimately have paid part of the invoice (500 of a 2,000 taka invoice). Confirming
+    // that claim must not settle the invoice: count what is actually verified on this invoice and only go
+    // to `paid` when it covers the total. A short payment goes back to `pending` (confirm_partial) so the
+    // rest stays collectible and keeps being reminded — the ledger keeps the verified 500 either way.
+    let next: string;
+    let invoiceAmount = 0;
+    let settlement: { total: number; remaining: number; overpaid: number; settled: boolean } | null = null;
+    if (action === "confirm") {
+      const [sum] = await tx
+        .select({ total: sql<number>`COALESCE(SUM(${P.amount}), 0)::int` })
+        .from(P)
+        .where(and(eq(P.invoiceId, inv.id), eq(P.status, "verified")));
+      const [amountRow] = await tx.select({ amount: I.amount }).from(I).where(eq(I.id, inv.id));
+      invoiceAmount = Number(amountRow?.amount ?? 0);
+      const settled = claimSettlement({ invoiceAmount, claimAmount: Number(sum?.total ?? 0) });
+      settlement = settled;
+      const decision = nextInvoiceStatus(inv.status, settled.settled ? "confirm" : "confirm_partial");
+      if (!decision) throw new HttpError(409, { error: "Invoice cannot move from its current state", code: "INVOICE_STATE_CONFLICT" });
+      next = decision;
+    } else {
+      next = targetStatus(inv, action);
+    }
+    await tx.update(I).set({ status: next, paidAt: next === "paid" ? now : null, updatedAt: now }).where(eq(I.id, inv.id));
+    return {
+      invoice: { id: inv.id, status: next, amount: invoiceAmount, remaining: settlement?.remaining ?? 0 },
+      paymentId,
+    };
   });
 }
 
