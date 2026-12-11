@@ -327,6 +327,9 @@ function Router() {
         {() => { window.location.replace("/marketplace?tab=nft"); return null; }}
       </Route>
 
+      {/* Bare /admin has no page of its own; send it to the admin home (auth + role are enforced there by ProtectedRoute). */}
+      <Route path="/admin"><Redirect to="/admin/dashboard" /></Route>
+
       {/* Admin + Dev routes — from config */}
       {ADMIN_ROUTES.filter((r) => isRouteInBuild(r.path)).map(({ path, component, adminOnly, allowedRoles }) => (
         <Route key={path} path={path}>
