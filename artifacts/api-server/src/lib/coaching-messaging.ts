@@ -206,8 +206,8 @@ export async function queueInvoiceMessages(limit = MESSAGE_LIMITS.batchSize): Pr
            s.full_name, b.name AS batch_title
     FROM coaching_invoices i
     JOIN coaching_students s ON s.id = i.student_id
-    JOIN coaching_batches b ON b.id = i.batch_id
-    WHERE i.status <> 'void'
+    LEFT JOIN coaching_batches b ON b.id = i.batch_id
+    WHERE i.status NOT IN ('void', 'paid', 'claimed')
       AND i.created_at > NOW() - INTERVAL '2 days'
       AND NOT EXISTS (
         SELECT 1 FROM coaching_messages m

@@ -6,7 +6,7 @@ import {
 } from "@workspace/db";
 import {
   PAYMENT_LIMITS, daysLate, displayStatus, invoiceNumber, isPeriod, nextInvoiceStatus, periodOf, recentPeriods,
-  summarizeInvoices, todayInDhaka, validateDueDay, validatePaymentNote, type InvoiceAction,
+  claimSettlement, summarizeInvoices, todayInDhaka, validateDueDay, validatePaymentNote, type InvoiceAction,
 } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission, type CoachingMembership } from "../lib/coaching-access";
@@ -446,15 +446,39 @@ async function reviewClaim(m: CoachingMembership, paymentId: number, action: "co
     }
     // A claimed payment means the invoice belongs in `claimed`; older WhatsApp claims never moved it, so repair first.
     const inv = locked.status === "claimed" ? locked : await claimDriftedInvoice(tx, locked);
-    const next = targetStatus(inv, action);
     const now = new Date();
     await tx.update(P).set({
       status: action === "confirm" ? "verified" : "rejected",
       rejectReason: action === "reject" ? reason : null,
       verifiedBy: m.userId, verifiedAt: now, updatedAt: now,
     }).where(eq(P.id, paymentId));
-    await tx.update(I).set({ status: next, paidAt: action === "confirm" ? now : null, updatedAt: now }).where(eq(I.id, inv.id));
-    return { invoice: { id: inv.id, status: next }, paymentId };
+    // A student may legitimately have paid part of the invoice (500 of a 2,000 taka invoice). Confirming
+    // that claim must not settle the invoice: count what is actually verified on this invoice and only go
+    // to `paid` when it covers the total. A short payment goes back to `pending` (confirm_partial) so the
+    // rest stays collectible and keeps being reminded — the ledger keeps the verified 500 either way.
+    let next: string;
+    let invoiceAmount = 0;
+    let settlement: { total: number; remaining: number; overpaid: number; settled: boolean } | null = null;
+    if (action === "confirm") {
+      const [sum] = await tx
+        .select({ total: sql<number>`COALESCE(SUM(${P.amount}), 0)::int` })
+        .from(P)
+        .where(and(eq(P.invoiceId, inv.id), eq(P.status, "verified")));
+      const [amountRow] = await tx.select({ amount: I.amount }).from(I).where(eq(I.id, inv.id));
+      invoiceAmount = Number(amountRow?.amount ?? 0);
+      const settled = claimSettlement({ invoiceAmount, claimAmount: Number(sum?.total ?? 0) });
+      settlement = settled;
+      const decision = nextInvoiceStatus(inv.status, settled.settled ? "confirm" : "confirm_partial");
+      if (!decision) throw new HttpError(409, { error: "Invoice cannot move from its current state", code: "INVOICE_STATE_CONFLICT" });
+      next = decision;
+    } else {
+      next = targetStatus(inv, action);
+    }
+    await tx.update(I).set({ status: next, paidAt: next === "paid" ? now : null, updatedAt: now }).where(eq(I.id, inv.id));
+    return {
+      invoice: { id: inv.id, status: next, amount: invoiceAmount, remaining: settlement?.remaining ?? 0 },
+      paymentId,
+    };
   });
 }
 

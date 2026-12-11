@@ -208,6 +208,11 @@ export interface InvoiceSummary {
   count: number; billed: number; paidCount: number; paid: number; claimedCount: number; claimed: number;
   outstandingCount: number; outstanding: number; overdueCount: number; overdue: number; collectionPct: number;
 }
+export function claimSettlement(input: {
+  invoiceAmount: number;
+  verifiedSoFar?: number;
+  claimAmount?: number;
+}): { settled: boolean; total: number; remaining: number; overpaid: number };
 export function summarizeInvoices(rows: readonly { amount: number; status: string; dueAt: string }[], todayIso: string): InvoiceSummary;
 
 // --- Phase 5: guardian messaging -----------------------------------------------------------------------------------
@@ -350,6 +355,11 @@ export const ABSENCE_REQUEST_STATUSES: readonly AbsenceRequestStatus[];
 export const BACKUP_CLASS_STATUSES: readonly BackupRequestStatus[];
 export function canTransitionAbsenceRequest(from: string, to: string): boolean;
 export function canTransitionBackupRequest(from: string, to: string): boolean;
+export function backupScheduleProblems(input: {
+  request: { workspaceId: number; batchId?: number | null; preferredDate?: string | null; preferredTime?: string | null };
+  session: { workspaceId: number; batchId?: number | null; sessionDate?: string | null; slotTime?: string | null; status?: string | null } | null;
+  todayIso: string;
+}): string[];
 export function validateAbsenceRequest(input: unknown): { ok: true; value: { fromDate: string; toDate: string; reason: string } } | { ok: false; errors: Record<string, string> };
 export function validateBackupRequest(input: unknown): { ok: true; value: { missedDate: string; preferredDate: string; preferredTime: string; reason: string } } | { ok: false; errors: Record<string, string> };
 

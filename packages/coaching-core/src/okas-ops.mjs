@@ -129,6 +129,42 @@ export function canTransitionBackupRequest(from, to) {
   return Array.isArray(allowed) && allowed.includes(String(to));
 }
 
+/**
+ * Why a specific class session may NOT be attached to a backup request. A backup request is a student's ask
+ * ("I missed Tuesday 5pm, give me another slot"); pointing it at a session from another workspace, another batch,
+ * a cancelled class, a past date or a different slot would silently hand the student someone else's class.
+ * Returns [] when the session is a legal target; the first code is the reason to report.
+ */
+export function backupScheduleProblems({ request, session, todayIso }) {
+  const problems = [];
+  if (!session) return ["session_not_found"];
+  const reqWorkspace = Number(request?.workspaceId);
+  const reqBatch = request?.batchId === null || request?.batchId === undefined ? null : Number(request.batchId);
+  const sessionWorkspace = Number(session.workspaceId);
+  const sessionBatch = session.batchId === null || session.batchId === undefined ? null : Number(session.batchId);
+
+  if (!Number.isInteger(reqWorkspace) || sessionWorkspace !== reqWorkspace) problems.push("session_workspace_mismatch");
+  if (reqBatch !== null && sessionBatch !== reqBatch) problems.push("session_batch_mismatch");
+  if (String(session.status ?? "") === "cancelled") problems.push("session_cancelled");
+
+  const day = String(session.sessionDate ?? "").slice(0, 10);
+  const today = String(todayIso ?? "").slice(0, 10);
+  if (!ISO_DATE.test(day)) problems.push("session_date_invalid");
+  else if (ISO_DATE.test(today) && day < today) problems.push("session_in_past");
+
+  const preferred = String(request?.preferredDate ?? "").slice(0, 10);
+  // Only a readable session date can be compared to the asked-for one; an unparseable date is already
+  // reported as invalid above and must not also be called a mismatch.
+  if (ISO_DATE.test(day) && ISO_DATE.test(preferred) && day !== preferred) problems.push("session_date_mismatch");
+
+  // The slot the student asked for must be the slot of the class being attached (batch start time, HH:MM).
+  const wanted = String(request?.preferredTime ?? "").trim();
+  const slot = String(session.slotTime ?? "").trim();
+  if (/^\d{2}:\d{2}$/.test(wanted) && slot && wanted.slice(0, 5) !== slot.slice(0, 5)) problems.push("session_slot_mismatch");
+
+  return problems;
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function validateAbsenceRequest(input) {

@@ -83,6 +83,9 @@ const TRANSITIONS = Object.freeze({
   claim: { from: ["pending", "rejected"], to: "claimed" },
   mark_paid: { from: ["pending", "rejected"], to: "paid" },
   confirm: { from: ["claimed"], to: "paid" },
+  // Confirming a claim that only covers part of the invoice: the money is verified, but the invoice is NOT settled,
+  // so it goes back to `pending` and the remaining balance stays collectible (and reminders keep a reason to exist).
+  confirm_partial: { from: ["claimed"], to: "pending" },
   reject: { from: ["claimed"], to: "rejected" },
   void: { from: ["pending", "rejected"], to: "void" },
 });
@@ -163,4 +166,18 @@ export function summarizeInvoices(rows, todayIso) {
   }
   s.collectionPct = s.billed ? Math.round((s.paid * 100) / s.billed) : 0;
   return s;
+}
+
+/**
+ * What confirming one claim should do to its invoice. A student may claim less than the invoice asks (they paid
+ * 500 of 2000 taka), so "confirm" must not settle the invoice on the strength of any claim: the verified sum
+ * decides. `settled` false means the invoice stays collectible and `remaining` is what is still owed.
+ */
+export function claimSettlement({ invoiceAmount, verifiedSoFar = 0, claimAmount }) {
+  const invoice = Math.max(0, Math.trunc(Number(invoiceAmount) || 0));
+  const before = Math.max(0, Math.trunc(Number(verifiedSoFar) || 0));
+  const claim = Math.max(0, Math.trunc(Number(claimAmount) || 0));
+  const total = before + claim;
+  const remaining = Math.max(0, invoice - total);
+  return { settled: remaining === 0, total, remaining, overpaid: Math.max(0, total - invoice) };
 }
