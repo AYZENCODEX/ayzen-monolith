@@ -22,6 +22,7 @@
 import { Router, type Request, type Response } from "express";
 import { requireAdmin, requireAuth, getRequestUserId } from "../middlewares/auth";
 import { PortalAccessError } from "../portal/portal-authz";
+import { assertStudentSurfaceRole, StudentAppError } from "../portal/student-app";
 import {
   buildOverview,
   createTeacherNote,
@@ -57,6 +58,17 @@ async function requireOwnStudent(req: Request, res: Response): Promise<StudentId
   const userId = getRequestUserId(req);
   if (!userId) {
     res.status(401).json({ error: "Unauthorized", code: "NO_TOKEN" });
+    return null;
+  }
+  // Same role gate as the /student app router: a staff login (admin, dev,
+  // moderator, team_leader) must use the audited console, even if the account
+  // happens to be linked to a student record. Without this the older reads
+  // would answer a staff session with a student's data.
+  try {
+    assertStudentSurfaceRole(req.user?.role);
+  } catch (error) {
+    const code = error instanceof StudentAppError ? error.code.toUpperCase() : "ROLE_UNRESOLVED";
+    res.status(403).json({ error: code.toLowerCase(), code });
     return null;
   }
   const identity = await findStudentForUser(userId);
