@@ -32,7 +32,7 @@ test("the sidebar keeps the specced order: Academic groups first, then Workspace
   );
   assert.deepEqual(
     OKAS_ADMIN_NAV[1].entries.map((e) => e.label),
-    ["Overview"],
+    ["Overview", "Money", "Support"],
   );
   assert.deepEqual(OKAS_ADMIN_RECORD_GROUPS, ["batch", "teacher", "student", "guardian"]);
 });
