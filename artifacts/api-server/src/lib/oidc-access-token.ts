@@ -54,6 +54,19 @@ import jwt from "jsonwebtoken";
 import { getActiveKeypair } from "./jwt-keys";
 import { resolveIssuer } from "./oidc-discovery";
 
+/**
+ * JOSE `typ` header value every OIDC access token this provider mints carries
+ * (RFC 9068 §2.1, "JWT Profile for OAuth 2.0 Access Tokens"). It is the
+ * discriminator that tells an access token apart from the OTHER tokens signed
+ * with the same RS256 key and the same `iss`: ID tokens (`lib/oidc-id-token.ts`)
+ * and back-channel logout tokens (`lib/oidc-logout-propagation.ts`). All three
+ * carry `sub`/`aud`/`iss`/`iat`/`exp`, so without this header an ID or logout
+ * token handed to a Bearer-authenticated route would pass as an access token
+ * (OKASS Android Phase 1A, finding F1). `lib/oidc-access-token-verification.ts`
+ * requires it AFTER the signature check.
+ */
+export const ACCESS_TOKEN_JWT_TYP = "at+jwt";
+
 /** 60 minutes, in seconds — `jsonwebtoken`'s `expiresIn` option and the OAuth `expires_in` response field are both conventionally seconds, unlike `AUTHORIZATION_CODE_TTL_MS`'s milliseconds (`lib/oidc-authorization-codes.ts`, a plain `Date` arithmetic constant, not a `jsonwebtoken` option). */
 export const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 
@@ -102,6 +115,8 @@ export function issueOidcAccessToken(binding: OidcAccessTokenBinding): IssuedOid
     {
       algorithm: "RS256",
       keyid: kid,
+      // RFC 9068 §2.1 — marks this JWT as an access token (see ACCESS_TOKEN_JWT_TYP).
+      header: { alg: "RS256", typ: ACCESS_TOKEN_JWT_TYP, kid },
       issuer: resolveIssuer(),
       audience: binding.clientId,
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,

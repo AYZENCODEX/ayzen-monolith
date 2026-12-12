@@ -250,10 +250,12 @@ export async function getUserFromToken(
   // cryptographically but extractPayload() rejected it because it lacks the
   // session shape (`userId`/`role`) — which is exactly what an OIDC access
   // token's shape looks like (`sub`/`scope`/`aud`, see
-  // lib/oidc-access-token.ts). No new discriminator flag/header was
-  // invented for this — verifyOidcAccessToken() (Phase 4c-a, already built)
-  // is itself the discriminator: it only succeeds for a token that is both
-  // RS256-valid AND carries the OIDC-shaped claims, so trying it here can
+  // lib/oidc-access-token.ts). verifyOidcAccessToken() (Phase 4c-a) is the
+  // discriminator: it only succeeds for a token that is RS256-valid, carries
+  // the OIDC-shaped claims AND has the JOSE header `typ: at+jwt` (RFC 9068,
+  // added in OKASS Android Phase 1A). That last check matters: ID tokens and
+  // back-channel logout tokens share this key, issuer and claim shape, and
+  // were previously accepted here as full user sessions. Trying it here can
   // never misclassify a legacy/Supabase/base64 token as OIDC.
   //
   // Revocation: an OIDC access token is a stateless JWT (no session-table
