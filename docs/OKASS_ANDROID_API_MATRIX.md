@@ -12,7 +12,7 @@ Source-derived from the supplied ZIP on 2026-12-12. **No endpoint was called.** 
 ## 2. Auth column
 
 - **E** = the route declares `requireAuth`.
-- Formerly **I** (implicit): 29 routes had no `requireAuth` and relied on a pathless `router.use(requireAuth)` in `new-engines.ts` / `acie.ts` (finding F2). **Phase 1B gave all 29 their own `requireAuth` (now **E**) and scoped those two calls to `/new-engines` and `/acie`.** Every one of the 117 routes below is now **E**.
+- Formerly **I** (implicit): 29 routes had no `requireAuth` and relied on a pathless `router.use(requireAuth)` in `new-engines.ts` / `acie.ts` (finding F2). **Phase 1B gave all 29 their own `requireAuth` (now **E**) and scoped those two calls to `/new-engines` and `/acie`.** Every one of those 117 routes is now **E**; Phase 1D added one more (`/coaching/guardians/link/:id`), 118 in total.
 - All routes except `/coaching/plans`, `/me`, `/workspace` then call `requireCoachingPermission`.
 - "Who" comes from `packages/coaching-core/src/roles.mjs`. The Android app additionally admits only `role === "owner"`.
 

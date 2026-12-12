@@ -30,7 +30,7 @@ The roadmap's Phase 1 is too large for one bounded session, so it is run as four
 
 ## Android project check and decision
 
-- No Android project: no `AndroidManifest.xml`, `gradlew`, `*.gradle*` or `*.kt` in the ZIP.
+- **Superseded by Part 2A:** `okass-android/` now exists. At Phase 0 time there was no Android project: no `AndroidManifest.xml`, `gradlew`, `*.gradle*` or `*.kt` in the ZIP.
 - Kotlin + Jetpack Compose is compatible: the app is a plain HTTPS/JSON client.
 - Location: `okass-android/` at the root. It is outside the `pnpm-workspace.yaml` globs.
 - Application ID: `tech.ayzen.okass` (**provisional**, owner to confirm).
@@ -77,13 +77,13 @@ Check on a deployment: `curl -i https://<api-host>/api/webhooks/coaching/whatsap
 
 **Fix order matters:** first add explicit `requireAuth` to the 29 routes (marked **I** in the matrix), then scope the two `router.use` calls. Doing it the other way round makes those routes return 401 to everyone. Then review every other router mounted after line `router.use(newEnginesRouter)` for the same dependency.
 
-### F3 — No refresh-token grant (affects Phase 3)
+### F3 — No refresh-token grant (affects Phase 3) — **FIXED in 1D-Y**
 `/oidc/token` returns a `refresh_token` but accepts only `grant_type=authorization_code`. Access tokens last 60 minutes. Without a change, the app re-runs the browser authorization each hour (possibly silent while the 7-day web session cookie lives; UNVERIFIED). Smallest change: add a `refresh_token` grant with rotation and revocation. Owner decision for Phase 1.
 
-### F4 — Guardian phone numbers in URL paths (privacy)
+### F4 — Guardian phone numbers in URL paths (privacy) — **PARTLY FIXED in 1D-X** (by-link route added for Android; web still uses the phone route)
 `GET /api/coaching/guardians/:phone` puts the phone in the path. `app.ts` logs the path and stores it in `request_metrics.route`.
 
-### F5 — No audit-log entry for money and roster mutations
+### F5 — No audit-log entry for money and roster mutations — **PARTLY FIXED in 1D-Y** (gaps listed in "Phase 0 refresh")
 `coaching-payments`, `-students`, `-batches` and `-ops` never call `writeAudit`. Payments keep `claimedBy`/`verifiedBy` columns only; void keeps a note. Needed before Phase 10.
 
 ### F6 — Other notes
@@ -421,3 +421,13 @@ Added `okass-android/`: `settings.gradle.kts`, empty root `build.gradle.kts`, `g
 No Android plugin is applied yet, so no Android SDK was needed. Part 2B needs `dl.google.com` (Google Maven) and an Android SDK. JDK used: 21.
 
 Next part: 2B — Kotlin, Compose, Hilt and modules.
+
+## Phase 0 refresh (2026-12-13)
+
+Source-only check of the branch with Phase 1 and 2A on `main` at `4fc29d7`. No endpoint was called.
+
+- API matrix: all 118 `coaching*.ts` route declarations (method and path) are listed.
+- F3: `POST /oidc/token` handles `grant_type=refresh_token`.
+- F4: `GET /coaching/guardians/link/:id` exists. `GET /coaching/guardians/:phone` remains and the web app calls it.
+- F5: payments, students, batches, billing, notes and privacy routes call `writeAudit`. `coaching-ops.ts` calls it nowhere, so these are still unaudited: batch merge, student migrate, plan tiers, teachers and assignments, absence and backup requests, admin costs, orders and support. Resolve before Parts 7B, 10 and 11 expose them.
+- Earlier "Tests run" and "UNVERIFIED" entries describe the original ZIP session.
