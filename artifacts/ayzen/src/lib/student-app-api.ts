@@ -353,6 +353,168 @@ export function useClaimPayment(invoiceId: number) {
   });
 }
 
+// ─── Academic pages: exam routine, marksheet, progress, faculty, questions ──
+
+export type ExamState = "upcoming" | "today" | "graded" | "absent" | "awaiting_marks";
+
+export interface ExamItem {
+  testId: number;
+  batchId: number;
+  batchName: string;
+  subject: string;
+  title: string;
+  testDate: string;
+  maxMarks: number;
+  topicTitle: string | null;
+  myMarks: number | null;
+  hasResult: boolean;
+  daysUntil: number;
+  state: ExamState;
+  myPercentage: number | null;
+}
+
+export interface ExamRoutine {
+  /** The Dhaka calendar day the server split upcoming/past against. */
+  today: string;
+  upcoming: ExamItem[];
+  past: ExamItem[];
+}
+
+export interface MarksheetResult {
+  id: number;
+  subject: string;
+  title: string;
+  testDate: string;
+  obtained: number;
+  total: number;
+  note: string | null;
+  percentage: number;
+  grade: string;
+}
+
+export interface SubjectSheet {
+  subject: string;
+  tests: number;
+  obtained: number;
+  total: number;
+  percentage: number;
+  grade: string;
+  best: number;
+  lowest: number;
+  lastTestDate: string;
+}
+
+export interface Marksheet {
+  overall: { tests: number; obtained: number; total: number; percentage: number; grade: string };
+  subjects: SubjectSheet[];
+  results: MarksheetResult[];
+}
+
+export type ProgressSignal = "on_track" | "watch" | "at_risk" | "no_data";
+
+export interface SubjectProgress {
+  subject: string;
+  classes: number;
+  present: number;
+  absent: number;
+  late: number;
+  attendanceRate: number;
+  tests: number;
+  testPercentage: number | null;
+  topics: number;
+  topicsDone: number;
+  syllabusPercentage: number;
+  signal: ProgressSignal;
+}
+
+export interface ProgressReport {
+  overall: Omit<SubjectProgress, "subject">;
+  subjects: SubjectProgress[];
+  strongest: string | null;
+  needsAttention: string | null;
+}
+
+export interface FacultyBatch {
+  batchId: number;
+  name: string;
+  subject: string;
+  classDays: string[];
+  startTime: string;
+  endTime: string;
+}
+
+export interface FacultyMember {
+  teacherId: number;
+  name: string;
+  subjects: string | null;
+  phone: string | null;
+  email: string | null;
+  batches: FacultyBatch[];
+}
+
+export interface StudyQuestion {
+  id: number;
+  subject: string;
+  body: string;
+  status: "open" | "pending" | "closed";
+  answer: string | null;
+  askedAt: string;
+  answeredAt: string | null;
+}
+
+export function useExamRoutine() {
+  return useQuery<ExamRoutine>({
+    queryKey: ["student-app", "exams"],
+    queryFn: () => call("/exams"),
+  });
+}
+
+export function useMarksheet() {
+  return useQuery<Marksheet>({
+    queryKey: ["student-app", "marksheet"],
+    queryFn: () => call("/marksheet"),
+  });
+}
+
+export function useProgressReport() {
+  return useQuery<ProgressReport>({
+    queryKey: ["student-app", "progress"],
+    queryFn: () => call("/progress"),
+  });
+}
+
+export function useFaculty() {
+  return useQuery<{ faculty: FacultyMember[] }>({
+    queryKey: ["student-app", "faculty"],
+    queryFn: () => call("/faculty"),
+  });
+}
+
+export function useQuestions() {
+  return useQuery<{ questions: StudyQuestion[] }>({
+    queryKey: ["student-app", "questions"],
+    queryFn: () => call("/questions"),
+  });
+}
+
+export interface StudyQuestionPayload {
+  subject: string;
+  body: string;
+  batchId?: number | null;
+}
+
+export function useAskQuestion() {
+  const qc = useQueryClient();
+  return useMutation<StudyQuestion, StudentApiError, StudyQuestionPayload>({
+    mutationFn: (payload) =>
+      call<StudyQuestion>("/questions", { method: "POST", body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["student-app", "questions"] });
+      void qc.invalidateQueries({ queryKey: ["student-app", "inbox"] });
+    },
+  });
+}
+
 // ─── Formatting helpers shared by the pages ──────────────────────────────────
 
 export function money(amount: number, currency = "BDT"): string {

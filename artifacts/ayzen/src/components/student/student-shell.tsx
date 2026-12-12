@@ -16,14 +16,15 @@
  *   - anything else (5xx, network): a real error panel with a retry.
  */
 
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Bell, CalendarDays, CreditCard, Home, LayoutGrid, BookOpen, LogOut, ShieldAlert, RefreshCw, WifiOff } from "lucide-react";
+import { Bell, CalendarDays, CreditCard, Home, LayoutGrid, BookOpen, LogOut, ShieldAlert, RefreshCw, WifiOff, CalendarCheck2, CalendarClock, ClipboardCheck, ClipboardList, Inbox, Menu, PanelLeftClose, PanelLeftOpen, MessageCircleQuestion, TrendingUp, UserRound, Users, X } from "lucide-react";
 import { OkassMark } from "@/components/coaching/okas/logo";
 import { useOverview, useInbox, StudentApiError } from "@/lib/student-app-api";
 import { Loading } from "@/components/coaching/okas/ui";
 import "@/styles/okas.css";
 import "@/styles/student-app.css";
+import "@/styles/student-rail.css";
 
 const TABS = [
   { href: "/student", label: "Home", icon: Home, match: (p: string) => p === "/student" },
@@ -32,6 +33,59 @@ const TABS = [
   { href: "/student/fees", label: "Fees", icon: CreditCard, match: (p: string) => p.startsWith("/student/fees") },
   { href: "/student/more", label: "More", icon: LayoutGrid, match: (p: string) => !["/student", "/student/schedule", "/student/learn", "/student/fees"].includes(p) && !p.startsWith("/student/classes") },
 ];
+
+/**
+ * Desktop rail / mobile drawer contents. Same five destinations as TABS plus the
+ * academic pages that have no tab of their own, grouped the way a student thinks
+ * about them. Nothing staff-facing is reachable from here.
+ */
+const NAV_GROUPS: { label: string; items: { href: string; label: string; icon: typeof Home }[] }[] = [
+  {
+    label: "Main",
+    items: [
+      { href: "/student", label: "Home", icon: Home },
+      { href: "/student/schedule", label: "Schedule", icon: CalendarDays },
+      { href: "/student/learn", label: "Learn", icon: BookOpen },
+      { href: "/student/fees", label: "Fees", icon: CreditCard },
+    ],
+  },
+  {
+    label: "Academics",
+    items: [
+      { href: "/student/exams", label: "Exam routine", icon: CalendarClock },
+      { href: "/student/marksheet", label: "Marksheet", icon: ClipboardList },
+      { href: "/student/progress", label: "Progress report", icon: TrendingUp },
+      { href: "/student/tests", label: "Test results", icon: ClipboardCheck },
+      { href: "/student/attendance", label: "Attendance", icon: CalendarCheck2 },
+    ],
+  },
+  {
+    label: "Support",
+    items: [
+      { href: "/student/faculty", label: "Faculty", icon: Users },
+      { href: "/student/ask-teacher", label: "Ask teacher", icon: MessageCircleQuestion },
+      { href: "/student/requests", label: "Requests", icon: ClipboardList },
+      { href: "/student/inbox", label: "Inbox", icon: Inbox },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { href: "/student/profile", label: "Profile", icon: UserRound },
+      { href: "/student/more", label: "More", icon: LayoutGrid },
+    ],
+  },
+];
+
+const RAIL_KEY = "okass.student.rail.collapsed";
+
+function isActive(path: string, href: string): boolean {
+  if (href === "/student") return path === "/student";
+  if (href === "/student/more") {
+    return !["/student", "/student/schedule", "/student/learn", "/student/fees"].includes(path) && !path.startsWith("/student/classes");
+  }
+  return path === href || path.startsWith(`${href}/`);
+}
 
 type GateKind = "staff" | "unlinked" | "signed_out" | "error";
 
@@ -110,6 +164,14 @@ function Gate({ kind, detail, onRetry }: { kind: GateKind; detail?: string; onRe
 
 export function StudentShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(RAIL_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [drawer, setDrawer] = useState(false);
   const overview = useOverview();
   const inbox = useInbox();
   const err = overview.error as StudentApiError | null;
@@ -137,9 +199,87 @@ export function StudentShell({ children }: { children: ReactNode }) {
   const unread = inbox.data?.items?.length ?? 0;
 
   return (
-    <div className="okas student-app">
+    <div className="okas student-app" data-rail={collapsed ? "collapsed" : "expanded"} data-drawer={drawer ? "open" : "closed"}>
+      <aside className="student-rail" aria-label="Student sections">
+        <div className="student-rail-head">
+          <OkassMark size={20} />
+          <span className="student-rail-label" style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "-0.01em" }}>
+            Okass student
+          </span>
+          <button
+            type="button"
+            className="student-icon-btn student-rail-close"
+            aria-label="Close menu"
+            onClick={() => setDrawer(false)}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <nav className="student-rail-nav">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="student-rail-group">
+              <div className="student-rail-group-label student-rail-label">{group.label}</div>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(location.replace(/\/+$/, "") || "/student", item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="student-rail-item"
+                    data-active={active ? "1" : "0"}
+                    aria-current={active ? "page" : undefined}
+                    title={item.label}
+                    onClick={() => setDrawer(false)}
+                  >
+                    <Icon size={16} />
+                    <span className="student-rail-label">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <button
+          type="button"
+          className="student-rail-collapse"
+          onClick={() => {
+            const next = !collapsed;
+            setCollapsed(next);
+            try {
+              window.localStorage.setItem(RAIL_KEY, next ? "1" : "0");
+            } catch {
+              /* private mode: collapse still works for this session */
+            }
+          }}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          <span className="student-rail-label">{collapsed ? "" : "Collapse"}</span>
+        </button>
+      </aside>
+
+      <button
+        type="button"
+        className="student-rail-backdrop"
+        aria-label="Close menu"
+        tabIndex={-1}
+        onClick={() => setDrawer(false)}
+      />
+
       <div className="student-app-frame">
         <header className="student-top">
+          <button
+            type="button"
+            className="student-icon-btn student-rail-burger"
+            aria-label="Open menu"
+            aria-expanded={drawer}
+            onClick={() => setDrawer(true)}
+          >
+            <Menu size={16} />
+          </button>
           <span className="student-avatar" style={{ width: 32, height: 32, borderRadius: 10, fontSize: 11 }} aria-hidden="true">
             {initials || "OK"}
           </span>

@@ -1,0 +1,180 @@
+/* Student app navigation: desktop rail (collapsible) + mobile drawer.
+   Scoped under .student-app / .student-rail so nothing else in AYZEN or the
+   coaching console is affected. Tokens come from okas.css. */
+
+.student-rail {
+  display: none;
+}
+
+.student-rail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 10px;
+  min-width: 0;
+}
+
+.student-rail-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.student-rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.student-rail-group-label {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ok-muted);
+  padding: 0 8px 4px;
+}
+
+.student-rail-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  color: var(--ok-text-2);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.student-rail-item:hover {
+  background: var(--ok-surface-2, rgba(12, 27, 22, 0.04));
+  color: var(--ok-text);
+}
+
+.student-rail-item[data-active="1"] {
+  background: color-mix(in srgb, var(--ok-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ok-accent) 28%, transparent);
+  color: var(--ok-accent);
+}
+
+.student-rail-collapse {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--ok-line-2);
+  background: transparent;
+  color: var(--ok-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.student-rail-close {
+  display: none;
+  margin-left: auto;
+}
+
+/* Desktop: rail sits beside the app card, collapsible, remembered per browser. */
+@media (min-width: 1000px) {
+  .student-app {
+    align-items: stretch;
+    gap: 18px;
+    padding: 28px 24px;
+  }
+
+  .student-rail {
+    display: flex;
+    flex-direction: column;
+    width: 216px;
+    flex: 0 0 216px;
+    position: sticky;
+    top: 28px;
+    align-self: flex-start;
+    max-height: calc(100dvh - 56px);
+    padding: 12px 10px;
+    border-radius: 22px;
+    border: 1px solid var(--ok-line-2);
+    background: var(--ok-surface);
+    box-shadow: 0 18px 40px rgba(12, 27, 22, 0.08);
+    transition: width 0.16s ease, flex-basis 0.16s ease;
+  }
+
+  .student-app[data-rail="collapsed"] .student-rail {
+    width: 68px;
+    flex-basis: 68px;
+    padding: 12px 8px;
+  }
+
+  .student-app[data-rail="collapsed"] .student-rail-label,
+  .student-app[data-rail="collapsed"] .student-rail-group-label {
+    display: none;
+  }
+
+  .student-app[data-rail="collapsed"] .student-rail-item,
+  .student-app[data-rail="collapsed"] .student-rail-collapse {
+    justify-content: center;
+    padding: 9px 0;
+  }
+
+  .student-rail-burger,
+  .student-rail-backdrop {
+    display: none;
+  }
+}
+
+/* Mobile / tablet: the same nav becomes an off-canvas drawer; the five bottom
+   tabs stay exactly as they were. */
+@media (max-width: 999px) {
+  .student-rail {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(78vw, 290px);
+    z-index: 60;
+    padding: 14px 10px;
+    background: var(--ok-surface);
+    border-right: 1px solid var(--ok-line-2);
+    box-shadow: 0 24px 60px rgba(12, 27, 22, 0.22);
+    transform: translateX(-102%);
+    transition: transform 0.18s ease;
+    overflow-y: auto;
+  }
+
+  .student-app[data-drawer="open"] .student-rail {
+    transform: none;
+  }
+
+  .student-rail-close {
+    display: inline-flex;
+  }
+
+  .student-rail-collapse {
+    display: none;
+  }
+
+  .student-rail-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    border: 0;
+    padding: 0;
+    background: rgba(12, 27, 22, 0.38);
+  }
+
+  .student-app[data-drawer="open"] .student-rail-backdrop {
+    display: block;
+  }
+}

@@ -32,6 +32,23 @@ import { Router, type Request, type RequestHandler, type Response } from "expres
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { todayInDhaka } from "@ayzen/coaching-core";
+// Read-model shaping for the academic pages (exam routine, marksheet, progress,
+// ask-teacher). Pure functions only, so the numbers are unit-testable and the
+// same everywhere they are shown.
+import {
+  buildMarksheet,
+  buildProgressReport,
+  shapeExams,
+  shapeQuestions,
+  validateStudyQuestion,
+  type RawAttendanceMark,
+  type RawExam,
+  type RawQuestion,
+  type RawResult,
+  type RawTopicProgress,
+  type StudyQuestionInput,
+  type StudyQuestionRow,
+} from "./student-records";
 // Type-only import: it is what pulls the Express.Request.user augmentation in.
 import type {} from "../middlewares/auth";
 
@@ -205,6 +222,10 @@ export interface StudentScope {
   studentId: number;
   workspaceId: number;
   studentCode: string;
+  /** The portal user behind this student record. Needed only where a row is
+   *  keyed by the user rather than the student (support tickets have no
+   *  student_id column). Still session-derived, never client-supplied. */
+  portalUserId: number;
 }
 
 export interface ScheduleItem {
@@ -329,6 +350,38 @@ export interface StudentAppRepo {
     input: PaymentClaimInput,
     userId: number,
   ): Promise<{ id: number; status: string }>;
+
+  // ── Academic pages (exam routine, marksheet, progress, faculty, questions) ──
+  // Every one of these is a plain "rows that belong to me" read: the scope's
+  // studentId is the only join key, so there is no id for a caller to swap.
+  listExams(scope: StudentScope): Promise<RawExam[]>;
+  listResults(scope: StudentScope): Promise<RawResult[]>;
+  listAttendanceMarks(scope: StudentScope): Promise<RawAttendanceMark[]>;
+  listTopicProgress(scope: StudentScope): Promise<RawTopicProgress[]>;
+  listFaculty(scope: StudentScope): Promise<FacultyRow[]>;
+  /** True only for a batch this student is actively enrolled in. Used before a
+   *  question is attached to a batch, so a foreign batch id answers 404. */
+  isEnrolledInBatch(scope: StudentScope, batchId: number): Promise<boolean>;
+  listQuestions(scope: StudentScope): Promise<RawQuestion[]>;
+  createQuestion(scope: StudentScope, input: StudyQuestionInput, userId: number): Promise<StudyQuestionRow>;
+}
+
+/** A teacher as the student sees them: name and the classes they take, nothing
+ *  about pay, status or the staff record behind it. */
+export interface FacultyRow {
+  teacherId: number;
+  name: string;
+  subjects: string | null;
+  phone: string | null;
+  email: string | null;
+  batches: {
+    batchId: number;
+    name: string;
+    subject: string;
+    classDays: string[];
+    startTime: string;
+    endTime: string;
+  }[];
 }
 
 // ── Router factory ───────────────────────────────────────────────────────────
@@ -474,6 +527,63 @@ export function createStudentAppRouter({ auth, repo }: StudentAppDeps): Router {
     res.status(201).json({ ok: true, claimId: created.id, status: created.status, amount: input.amount });
   }));
 
+  // GET /portal/student/exams — exam routine across my active batches.
+  // `today` is the Dhaka calendar day the split was computed against, so the app
+  // never has to guess a timezone to decide what "upcoming" means.
+  router.get("/portal/student/exams", auth, handler(async (_req, res, scope) => {
+    const today = todayInDhaka();
+    const exams = shapeExams(await repo.listExams(scope), today);
+    res.json({
+      today,
+      upcoming: exams.filter((e) => e.state === "upcoming" || e.state === "today"),
+      past: exams.filter((e) => e.state !== "upcoming" && e.state !== "today").reverse(),
+    });
+  }));
+
+  // GET /portal/student/marksheet — my graded papers, per subject and overall.
+  router.get("/portal/student/marksheet", auth, handler(async (_req, res, scope) => {
+    res.json(buildMarksheet(await repo.listResults(scope)));
+  }));
+
+  // GET /portal/student/progress — attendance + marks + syllabus in one roll-up.
+  router.get("/portal/student/progress", auth, handler(async (_req, res, scope) => {
+    const [attendance, results, topics] = await Promise.all([
+      repo.listAttendanceMarks(scope),
+      repo.listResults(scope),
+      repo.listTopicProgress(scope),
+    ]);
+    res.json(buildProgressReport({ attendance, results, topics }));
+  }));
+
+  // GET /portal/student/faculty — teachers of the batches I am enrolled in.
+  router.get("/portal/student/faculty", auth, handler(async (_req, res, scope) => {
+    res.json({ faculty: await repo.listFaculty(scope) });
+  }));
+
+  // GET /portal/student/questions — questions I asked, with the office's reply.
+  router.get("/portal/student/questions", auth, handler(async (_req, res, scope) => {
+    res.json({ questions: await repo.listQuestions(scope) });
+  }));
+
+  // POST /portal/student/questions { subject, body, batchId? }
+  // Lands in the workspace's existing support queue (coaching_support_tickets),
+  // created_by = the caller, so the office answers it where it already answers
+  // everything else and the student only ever reads their own rows back.
+  router.post("/portal/student/questions", auth, handler(async (req, res, scope) => {
+    let input: StudyQuestionInput;
+    try {
+      input = validateStudyQuestion(req.body);
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? "invalid_question";
+      throw new StudentAppError(code, 400);
+    }
+    if (input.batchId !== null && !(await repo.isEnrolledInBatch(scope, input.batchId))) {
+      throw new StudentAppError("batch_not_found", 404);
+    }
+    const created = await repo.createQuestion(scope, input, req.user?.userId as number);
+    res.status(201).json(created);
+  }));
+
   return router;
 }
 
@@ -497,7 +607,12 @@ export const sqlStudentAppRepo: StudentAppRepo = {
        LIMIT 2
     `);
     if (data.length !== 1) return null;
-    return { studentId: data[0].id, workspaceId: data[0].workspace_id, studentCode: code(data[0].id) };
+    return {
+      studentId: data[0].id,
+      workspaceId: data[0].workspace_id,
+      studentCode: code(data[0].id),
+      portalUserId: userId,
+    };
   },
 
   async listSchedule(scope, fromIso, toIso) {
@@ -792,5 +907,218 @@ export const sqlStudentAppRepo: StudentAppRepo = {
     `);
     if (data.length !== 1) throw new StudentAppError("claim_already_pending", 409);
     return { id: data[0].id, status: data[0].status };
+  },
+
+  // ── Academic pages ─────────────────────────────────────────────────────────
+  // Every query below filters on scope.studentId / an enrollment join, never on
+  // an id supplied by the caller. Workspace is carried along too so a student
+  // who was moved between workspaces cannot read the old one's rows.
+
+  async listExams(scope) {
+    const data = await rows<Record<string, unknown>>(sql`
+      SELECT t.id AS test_id,
+             t.batch_id,
+             b.name AS batch_name,
+             b.subject,
+             t.title,
+             t.test_date,
+             t.max_marks,
+             tp.title AS topic_title,
+             r.marks AS my_marks,
+             (r.id IS NOT NULL) AS has_result
+        FROM coaching_tests t
+        JOIN coaching_batches b ON b.id = t.batch_id
+        JOIN coaching_enrollments e
+          ON e.batch_id = t.batch_id AND e.student_id = ${scope.studentId} AND e.status = 'active'
+        LEFT JOIN coaching_batch_topics tp ON tp.id = t.topic_id
+        LEFT JOIN coaching_test_results r
+          ON r.test_id = t.id AND r.student_id = ${scope.studentId}
+       WHERE t.workspace_id = ${scope.workspaceId}
+       ORDER BY t.test_date DESC, t.id DESC
+       LIMIT 200
+    `);
+    return data.map((row) => ({
+      testId: Number(row.test_id),
+      batchId: Number(row.batch_id),
+      batchName: String(row.batch_name ?? ""),
+      subject: String(row.subject ?? ""),
+      title: String(row.title ?? ""),
+      testDate: String(row.test_date ?? "").slice(0, 10),
+      maxMarks: Number(row.max_marks ?? 0),
+      topicTitle: row.topic_title ? String(row.topic_title) : null,
+      myMarks: row.my_marks === null || row.my_marks === undefined ? null : Number(row.my_marks),
+      hasResult: Boolean(row.has_result),
+    }));
+  },
+
+  async listResults(scope) {
+    const data = await rows<Record<string, unknown>>(sql`
+      SELECT r.id,
+             b.subject,
+             t.title,
+             t.test_date,
+             r.marks AS obtained,
+             t.max_marks AS total,
+             r.note
+        FROM coaching_test_results r
+        JOIN coaching_tests t ON t.id = r.test_id
+        JOIN coaching_batches b ON b.id = t.batch_id
+       WHERE r.student_id = ${scope.studentId}
+         AND r.workspace_id = ${scope.workspaceId}
+         AND r.marks IS NOT NULL
+       ORDER BY t.test_date DESC, r.id DESC
+       LIMIT 300
+    `);
+    return data.map((row) => ({
+      id: Number(row.id),
+      subject: String(row.subject ?? ""),
+      title: String(row.title ?? ""),
+      testDate: String(row.test_date ?? "").slice(0, 10),
+      obtained: Number(row.obtained ?? 0),
+      total: Number(row.total ?? 0),
+      note: row.note ? String(row.note) : null,
+    }));
+  },
+
+  async listAttendanceMarks(scope) {
+    const data = await rows<Record<string, unknown>>(sql`
+      SELECT b.subject, a.status
+        FROM coaching_attendance a
+        JOIN coaching_class_sessions cs ON cs.id = a.session_id
+        JOIN coaching_batches b ON b.id = cs.batch_id
+       WHERE a.student_id = ${scope.studentId}
+         AND a.workspace_id = ${scope.workspaceId}
+       LIMIT 2000
+    `);
+    return data.map((row) => ({
+      subject: row.subject ? String(row.subject) : null,
+      status: String(row.status ?? ""),
+    }));
+  },
+
+  async listTopicProgress(scope) {
+    const data = await rows<Record<string, unknown>>(sql`
+      SELECT b.subject, tp.status
+        FROM coaching_batch_topics tp
+        JOIN coaching_batches b ON b.id = tp.batch_id
+        JOIN coaching_enrollments e
+          ON e.batch_id = tp.batch_id AND e.student_id = ${scope.studentId} AND e.status = 'active'
+       WHERE tp.workspace_id = ${scope.workspaceId}
+       LIMIT 1000
+    `);
+    return data.map((row) => ({
+      subject: row.subject ? String(row.subject) : null,
+      status: String(row.status ?? ""),
+    }));
+  },
+
+  async listFaculty(scope) {
+    const data = await rows<Record<string, unknown>>(sql`
+      SELECT t.id AS teacher_id,
+             t.full_name,
+             t.subjects,
+             t.phone,
+             t.email,
+             b.id AS batch_id,
+             b.name AS batch_name,
+             b.subject,
+             b.class_days,
+             b.start_time,
+             b.end_time
+        FROM coaching_enrollments e
+        JOIN coaching_batches b
+          ON b.id = e.batch_id AND e.student_id = ${scope.studentId} AND e.status = 'active'
+        JOIN coaching_teachers t
+          ON t.id = b.teacher_id AND t.workspace_id = ${scope.workspaceId} AND t.status = 'active'
+       WHERE b.workspace_id = ${scope.workspaceId}
+       ORDER BY b.name ASC
+       LIMIT 100
+    `);
+    const byTeacher = new Map<number, FacultyRow>();
+    for (const row of data) {
+      const teacherId = Number(row.teacher_id);
+      const existing = byTeacher.get(teacherId);
+      const batch = {
+        batchId: Number(row.batch_id),
+        name: String(row.batch_name ?? ""),
+        subject: String(row.subject ?? ""),
+        classDays: Array.isArray(row.class_days) ? (row.class_days as string[]).map(String) : [],
+        startTime: String(row.start_time ?? ""),
+        endTime: String(row.end_time ?? ""),
+      };
+      if (existing) {
+        existing.batches.push(batch);
+        continue;
+      }
+      byTeacher.set(teacherId, {
+        teacherId,
+        name: String(row.full_name ?? ""),
+        subjects: row.subjects ? String(row.subjects) : null,
+        phone: row.phone ? String(row.phone) : null,
+        email: row.email ? String(row.email) : null,
+        batches: [batch],
+      });
+    }
+    return [...byTeacher.values()];
+  },
+
+  async isEnrolledInBatch(scope, batchId) {
+    const data = await rows<{ ok: number }>(sql`
+      SELECT 1 AS ok
+        FROM coaching_enrollments e
+       WHERE e.student_id = ${scope.studentId}
+         AND e.workspace_id = ${scope.workspaceId}
+         AND e.batch_id = ${batchId}
+         AND e.status = 'active'
+       LIMIT 1
+    `);
+    return data.length === 1;
+  },
+
+  async listQuestions(scope) {
+    // coaching_support_tickets has no student_id column and adding one would be a
+    // migration, so a student question is scoped by created_by = the portal user.
+    // That is still self-scoped: the caller can only ever read rows they wrote.
+    const data = await rows<Record<string, unknown>>(sql`
+      SELECT id, subject, body, status, resolution,
+             created_at::text AS created_at, updated_at::text AS updated_at
+        FROM coaching_support_tickets
+       WHERE workspace_id = ${scope.workspaceId}
+         AND created_by = ${scope.portalUserId}
+       ORDER BY created_at DESC
+       LIMIT 100
+    `);
+    return data.map((row) => ({
+      id: Number(row.id),
+      subject: String(row.subject ?? ""),
+      body: String(row.body ?? ""),
+      status: String(row.status ?? "open"),
+      resolution: row.resolution ? String(row.resolution) : null,
+      createdAt: String(row.created_at ?? ""),
+      updatedAt: row.updated_at ? String(row.updated_at) : null,
+    }));
+  },
+
+  async createQuestion(scope, input, userId) {
+    const data = await rows<Record<string, unknown>>(sql`
+      INSERT INTO coaching_support_tickets
+        (workspace_id, subject, body, category, priority, status, created_by)
+      VALUES
+        (${scope.workspaceId}, ${input.subject}, ${input.body}, 'academic', 'normal', 'open', ${userId})
+      RETURNING id, subject, body, status, resolution,
+                created_at::text AS created_at, updated_at::text AS updated_at
+    `);
+    if (data.length !== 1) throw new StudentAppError("question_not_saved", 500);
+    return shapeQuestions([
+      {
+        id: Number(data[0].id),
+        subject: String(data[0].subject ?? ""),
+        body: String(data[0].body ?? ""),
+        status: String(data[0].status ?? "open"),
+        resolution: data[0].resolution ? String(data[0].resolution) : null,
+        createdAt: String(data[0].created_at ?? ""),
+        updatedAt: data[0].updated_at ? String(data[0].updated_at) : null,
+      },
+    ])[0];
   },
 };

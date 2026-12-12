@@ -25,7 +25,7 @@ interface Env {
   close: () => Promise<void>;
 }
 
-const STUDENT_A: StudentScope = { studentId: 7, workspaceId: 3, studentCode: "STU-0007" };
+const STUDENT_A: StudentScope = { studentId: 7, workspaceId: 3, studentCode: "STU-0007", portalUserId: 41 };
 const STUDENT_B_ID = 9;
 
 /** Two students, one invoice each (invoice 100 -> A, invoice 200 -> B). */
@@ -122,6 +122,40 @@ function buildRepo(overrides: Partial<StudentAppRepo> = {}) {
       calls.createPaymentClaim.push({ scope, invoice, input, userId });
       if (invoice.id !== 100) throw new Error("ownership check was bypassed before the write");
       return { id: 55, status: "claimed" };
+    },
+    // Academic pages: empty by default, tests override what they need.
+    async listExams() {
+      return [];
+    },
+    async listResults() {
+      return [];
+    },
+    async listAttendanceMarks() {
+      return [];
+    },
+    async listTopicProgress() {
+      return [];
+    },
+    async listFaculty() {
+      return [];
+    },
+    async isEnrolledInBatch(_scope, batchId) {
+      return batchId === 2;
+    },
+    async listQuestions() {
+      return [];
+    },
+    async createQuestion(scope, input) {
+      return {
+        id: 900,
+        subject: input.subject,
+        body: input.body,
+        status: "open" as const,
+        answer: null,
+        askedAt: "2026-12-12",
+        answeredAt: null,
+        scopeUserId: scope.portalUserId,
+      };
     },
   };
   return { repo: { ...base, ...overrides }, calls };
