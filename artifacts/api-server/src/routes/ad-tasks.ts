@@ -32,13 +32,20 @@ router.get("/admin/ad-tasks", requireAdmin, async (req, res): Promise<void> => {
 router.post("/admin/ad-tasks", requireAdmin, async (req, res): Promise<void> => {
     const { title, description, ad_url, ad_image_url, reward_amount, view_duration_seconds } = req.body;
   if (!title || !ad_url) { res.status(400).json({ error: "title and ad_url required" }); return; }
-  const result = await db.execute(sql.raw(
-    `INSERT INTO ad_tasks (title, description, ad_url, ad_image_url, reward_amount, view_duration_seconds)
-     VALUES ('${title.replace(/'/g, "''")}', ${description ? `'${description.replace(/'/g, "''")}'` : "NULL"},
-       '${ad_url.replace(/'/g, "''")}', ${ad_image_url ? `'${ad_image_url.replace(/'/g, "''")}'` : "NULL"},
-       ${parseFloat(reward_amount ?? "0")}, ${parseInt(view_duration_seconds ?? "15", 10)})
-     RETURNING *`
-  ));
+  // Bound parameters: statement text is constant, so admin-supplied strings can never be
+  // parsed as SQL (independent of the server's standard_conforming_strings setting).
+  const result = await db.execute(sql`
+    INSERT INTO ad_tasks (title, description, ad_url, ad_image_url, reward_amount, view_duration_seconds)
+    VALUES (
+      ${String(title)},
+      ${description ? String(description) : null},
+      ${String(ad_url)},
+      ${ad_image_url ? String(ad_image_url) : null},
+      ${parseFloat(reward_amount ?? "0")},
+      ${parseInt(view_duration_seconds ?? "15", 10)}
+    )
+    RETURNING *`
+  );
   res.status(201).json(result.rows[0]);
 });
 
@@ -88,11 +95,11 @@ router.post("/ad-tasks/:id/complete", requireAuth, async (req, res): Promise<voi
   ));
   const rewardAmount = parseFloat(adData.reward_amount) || 0;
   if (rewardAmount > 0) {
-    await db.execute(sql.raw(
-      `INSERT INTO credits (user_id, amount, azn_amount, source, description)
-       VALUES (${userId}, ${rewardAmount}, ${rewardAmount}, 'ad_task', 'Ad to Earn: ${adData.title.replace(/'/g, "''")}')
-       ON CONFLICT DO NOTHING`
-    )).catch(() => {});
+    await db.execute(sql`
+      INSERT INTO credits (user_id, amount, azn_amount, source, description)
+      VALUES (${userId}, ${rewardAmount}, ${rewardAmount}, ${"ad_task"}, ${`Ad to Earn: ${String(adData.title ?? "")}`})
+      ON CONFLICT DO NOTHING`
+    ).catch(() => {});
     await db.execute(sql.raw(
       `UPDATE users SET total_roi = total_roi + ${rewardAmount} WHERE id = ${userId}`
     )).catch(() => {});

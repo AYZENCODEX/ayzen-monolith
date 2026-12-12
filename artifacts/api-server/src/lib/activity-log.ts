@@ -14,14 +14,22 @@ export async function logSubjectActivity(
 ): Promise<void> {
   if (!subjectId) return;
   try {
-    const metaJson = opts.meta ? `'${JSON.stringify(opts.meta).replace(/'/g, "''")}'` : "NULL";
-    const actorVal = opts.actorUserId ? String(opts.actorUserId) : "NULL";
     const amountVal = opts.amount !== undefined && opts.amount !== null && !Number.isNaN(Number(opts.amount))
-      ? String(Number(opts.amount)) : "NULL";
-    await db.execute(sql.raw(
-      `INSERT INTO activity_log (subject_type, subject_id, action, actor_user_id, amount, meta, created_at)
-       VALUES ('${subjectType.replace(/'/g, "''")}', ${subjectId}, '${action.replace(/'/g, "''")}', ${actorVal}, ${amountVal}, ${metaJson}, NOW())`
-    ));
+      ? Number(opts.amount) : null;
+    // Bound parameters only: the statement text is a constant, so subject/action/meta can
+    // never be parsed as SQL regardless of the server's string-escaping settings.
+    await db.execute(sql`
+      INSERT INTO activity_log (subject_type, subject_id, action, actor_user_id, amount, meta, created_at)
+      VALUES (
+        ${String(subjectType)},
+        ${Number(subjectId)},
+        ${String(action)},
+        ${opts.actorUserId ? Number(opts.actorUserId) : null},
+        ${amountVal},
+        ${opts.meta ? JSON.stringify(opts.meta) : null},
+        NOW()
+      )
+    `);
   } catch {
     // Best-effort logging — never let a log-write failure break the caller's action.
   }
@@ -100,12 +108,12 @@ export async function getSubjectActivitySummary(
   subjectType: string,
   subjectId: number,
 ): Promise<SubjectActivitySummary> {
-  const rows = await db.execute(sql.raw(
-    `SELECT id, action, actor_user_id, amount, meta, created_at
-     FROM activity_log
-     WHERE subject_type = '${subjectType.replace(/'/g, "''")}' AND subject_id = ${subjectId}
-     ORDER BY created_at ASC`
-  ));
+  const rows = await db.execute(sql`
+    SELECT id, action, actor_user_id, amount, meta, created_at
+    FROM activity_log
+    WHERE subject_type = ${String(subjectType)} AND subject_id = ${Number(subjectId)}
+    ORDER BY created_at ASC
+  `);
 
   const entries: ActivityLogEntry[] = (rows.rows as any[]).map(r => ({
     id: Number(r.id),

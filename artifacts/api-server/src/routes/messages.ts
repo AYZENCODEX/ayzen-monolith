@@ -67,9 +67,11 @@ router.post("/messages/:toUserId", requireAuth, async (req, res): Promise<void> 
   if (!content?.trim()) { res.status(400).json({ error: "content is required" }); return; }
 
   try {
-    const result = await db.execute(sql.raw(
-      `INSERT INTO messages (from_user_id, to_user_id, content) VALUES (${userId}, ${toId}, '${content.replace(/'/g, "''")}') RETURNING *`
-    ));
+    const result = await db.execute(sql`
+      INSERT INTO messages (from_user_id, to_user_id, content)
+      VALUES (${userId}, ${toId}, ${String(content)})
+      RETURNING *`
+    );
     const msg = result.rows[0] as any;
 
     // Notify recipient via SSE
@@ -90,9 +92,12 @@ router.get("/messages/users/search", requireAuth, async (req, res): Promise<void
   if (!q) { res.json([]); return; }
 
   try {
-    const rows = await db.execute(sql.raw(
-      `SELECT id, username, avatar_url, role FROM users WHERE username ILIKE '%${q.replace(/'/g, "''")}%' AND id != ${userId} LIMIT 10`
-    ));
+    // Escape LIKE metacharacters, then bind: user input can never widen the match or inject SQL.
+    const likePattern = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    const rows = await db.execute(sql`
+      SELECT id, username, avatar_url, role FROM users
+      WHERE username ILIKE ${likePattern} AND id != ${userId} LIMIT 10`
+    );
     res.json(rows.rows);
   } catch (err: any) {
     res.status(500).json({ error: "DB error", detail: err?.message });

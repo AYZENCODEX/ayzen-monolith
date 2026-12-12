@@ -21,18 +21,24 @@ router.post("/ai/actions/create-vault", requireAuth, async (req, res): Promise<v
 
   try {
     const serial = generateSerial(userId);
-    const result = await db.execute(sql.raw(
-      `INSERT INTO vault_entries (user_id, entity_serial, category, project_name, email, twitter_username, discord_username, telegram_username, wallet_addresses, notes, created_at, updated_at)
-       VALUES (${userId}, '${serial}', '${(category || "Wallet").replace(/'/g, "''")}', '${projectName.replace(/'/g, "''")}',
-         ${email ? `'${email.replace(/'/g, "''")}'` : "NULL"},
-         ${twitterUsername ? `'${twitterUsername.replace(/'/g, "''")}'` : "NULL"},
-         ${discordUsername ? `'${discordUsername.replace(/'/g, "''")}'` : "NULL"},
-         ${telegramUsername ? `'${telegramUsername.replace(/'/g, "''")}'` : "NULL"},
-         ${walletAddresses ? `'${JSON.stringify(walletAddresses).replace(/'/g, "''")}'` : "NULL"},
-         ${notes ? `'${notes.replace(/'/g, "''")}'` : "NULL"},
-         NOW(), NOW())
-       RETURNING *`
-    ));
+    // Bound parameters: every request-body value is a parameter, never spliced into the text.
+    const result = await db.execute(sql`
+      INSERT INTO vault_entries (user_id, entity_serial, category, project_name, email, twitter_username, discord_username, telegram_username, wallet_addresses, notes, created_at, updated_at)
+      VALUES (
+        ${userId},
+        ${String(serial)},
+        ${String(category || "Wallet")},
+        ${String(projectName)},
+        ${email ? String(email) : null},
+        ${twitterUsername ? String(twitterUsername) : null},
+        ${discordUsername ? String(discordUsername) : null},
+        ${telegramUsername ? String(telegramUsername) : null},
+        ${walletAddresses ? JSON.stringify(walletAddresses) : null},
+        ${notes ? String(notes) : null},
+        NOW(), NOW()
+      )
+      RETURNING *`
+    );
     res.status(201).json({ success: true, vault: result.rows[0], message: `Vault entry created for ${projectName} with serial ${serial}` });
   } catch (err: any) {
     res.status(500).json({ error: "Failed to create vault entry", detail: err?.message });
@@ -61,14 +67,19 @@ router.post("/ai/actions/complete-task", requireAuth, async (req, res): Promise<
     }
 
     const status = task.verification_type === "auto" ? "approved" : "pending";
-    const subResult = await db.execute(sql.raw(
-      `INSERT INTO task_submissions (task_id, user_id, status, proof_url, notes, cost, profit)
-       VALUES (${Number(taskId)}, ${userId}, '${status}',
-         ${proofUrl ? `'${proofUrl.replace(/'/g, "''")}'` : "NULL"},
-         ${notes ? `'${notes.replace(/'/g, "''")}'` : "'Submitted via AI Assistant'"},
-         ${Number(task.cost ?? 0)}, ${Number(task.profit ?? 0)})
-       RETURNING *`
-    ));
+    const subResult = await db.execute(sql`
+      INSERT INTO task_submissions (task_id, user_id, status, proof_url, notes, cost, profit)
+      VALUES (
+        ${Number(taskId)},
+        ${userId},
+        ${String(status)},
+        ${proofUrl ? String(proofUrl) : null},
+        ${notes ? String(notes) : "Submitted via AI Assistant"},
+        ${Number(task.cost ?? 0)},
+        ${Number(task.profit ?? 0)}
+      )
+      RETURNING *`
+    );
 
     res.json({
       success: true,
@@ -105,9 +116,19 @@ router.get("/ai/actions/get-password", requireAuth, async (req, res): Promise<vo
   if (!projectName) { res.status(400).json({ error: "projectName is required" }); return; }
 
   try {
-    const rows = await db.execute(sql.raw(
-      `SELECT * FROM vault_entries WHERE user_id = ${userId} AND project_name ILIKE '%${projectName.replace(/'/g, "''")}%' LIMIT 1`
-    ));
+    // Bound parameter for the LIKE pattern (wildcards are escaped so user input cannot widen
+    // the match beyond a literal substring), plus a bound userId scope.
+    // Escape LIKE metacharacters so user input matches as a literal substring.
+    const likeEscaped = String(projectName)
+      .replace(/\\/g, "\\\\")
+      .replace(/%/g, "\\%")
+      .replace(/_/g, "\\_");
+    const likePattern = `%${likeEscaped}%`;
+    const rows = await db.execute(sql`
+      SELECT * FROM vault_entries
+      WHERE user_id = ${userId} AND project_name ILIKE ${likePattern}
+      LIMIT 1`
+    );
     const entry = rows.rows[0] as any;
     if (!entry) { res.json({ success: false, message: `No vault entry found for project "${projectName}"` }); return; }
 

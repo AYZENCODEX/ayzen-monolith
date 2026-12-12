@@ -31,6 +31,7 @@ import { applyRulesToExistingMail } from "../lib/mail-rules";
 import { encryptField, decryptField } from "../vault/crypto/field-encryption";
 import { buildZip, dedupeNames } from "../lib/zip-writer";
 import { resolveAttachmentContent } from "../lib/mail-attachment-content";
+import { attachmentDisposition } from "../lib/download-disposition";
 import { parseMailSearchQuery } from "../lib/mail-search-query";
 import { setSenderStatus, recordSpamReport, clearSenderSpamFlags, listSenders, extractEmail, extractAllEmails } from "../lib/mail-spam";
 import { listProblematicRecipients, clearRecipientFlag, checkOutboundRecipients } from "../lib/mail-recipient-reputation";
@@ -1614,8 +1615,14 @@ router.get("/ayzen-email/mailbox/:id/attachments/:attachmentId", requireAuth, re
   }
 
   if (req.query.raw === "1") {
-    res.setHeader("Content-Type", content.contentType);
-    res.setHeader("Content-Disposition", `attachment; filename="${content.filename.replace(/"/g, "")}"`);
+    // SECURITY: mail attachments are fully attacker-supplied (a sender controls
+    // both filename and content type). Force `attachment` for anything that can
+    // execute, and sanitize the filename out of the header. See
+    // lib/download-disposition.ts.
+    const disposition = attachmentDisposition(content.contentType, content.filename);
+    res.setHeader("Content-Type", disposition.contentType);
+    res.setHeader("Content-Disposition", disposition.header);
+    res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(Buffer.from(content.dataBase64, "base64"));
     return;
   }

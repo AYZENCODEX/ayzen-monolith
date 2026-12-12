@@ -169,6 +169,8 @@ export async function syncAllMailAccounts(): Promise<{ synced: number; failed: n
   return { synced, failed };
 }
 
+const ALLOWED_MAIL_SOURCE_TABLES = new Set(["vault_entries", "local_accounts", "kyc_entries", "game_entries"]);
+
 async function resolveMailSource(userId: number, email: string): Promise<{ category: string; id: number } | null> {
   if (!email) return null;
   const checks: Array<{ table: string; category: string }> = [
@@ -178,9 +180,12 @@ async function resolveMailSource(userId: number, email: string): Promise<{ categ
     { table: "game_entries", category: "game" },
   ];
   for (const { table, category } of checks) {
-    const r = await db.execute(sql.raw(
-      `SELECT id FROM ${table} WHERE user_id = ${userId} AND email = '${email.replace(/'/g, "''")}' LIMIT 1`
-    ));
+    // `table` is one of the four literals declared above (never caller-controlled) and is
+    // allow-listed again here; the email value is a bound parameter.
+    if (!ALLOWED_MAIL_SOURCE_TABLES.has(table)) continue;
+    const r = await db.execute(sql`
+      SELECT id FROM ${sql.raw(table)} WHERE user_id = ${Number(userId)} AND email = ${String(email)} LIMIT 1
+    `);
     if (r.rows.length > 0) return { category, id: (r.rows[0] as any).id };
   }
   return null;
