@@ -1,8 +1,8 @@
 import fs from "node:fs";
 
 const requiredFiles = [
-  "PHASES_10_25_IMPLEMENTATION.md",
-  "PHASES_26_40_IMPLEMENTATION.md",
+  "docs/changes/PHASES_10_25_IMPLEMENTATION.md",
+  "docs/changes/PHASES_26_40_IMPLEMENTATION.md",
   "docs/operations/staging-runbook.md",
   "docs/operations/production-runbook.md",
   "docs/operations/go-live-checklist.md",
