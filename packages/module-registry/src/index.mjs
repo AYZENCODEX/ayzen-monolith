@@ -77,7 +77,7 @@ export const MODULES = Object.freeze([
     homePath: "/teacher",
     // /student, /portal and /student-portal are the Okass student app + portal (route-config.tsx "OKAS (coaching)").
     // Without them the scope guard treated a student on the Okass host as out of scope and bounced them to the console.
-    routePrefixes: ["/teacher", "/coaching", "/student", "/student-portal", "/portal"],
+    routePrefixes: ["/teacher", "/student", "/student-portal", "/portal"],
     hostEnv: "OKAS_HOSTS", defaultHost: "okass.ayzen.tech",
     telegramBot: "okas", clerkApp: "okas", oidcClientId: "okas", mcpEndpoint: null,
   }),
