@@ -314,7 +314,7 @@ export function AdminShell({
             <button type="button" className="okas-btn" data-variant="primary" onClick={() => void refetch()}>
               Retry
             </button>
-            <Link href="/coaching" className="okas-btn">
+            <Link href="/teacher" className="okas-btn">
               Coaching console
             </Link>
           </div>
@@ -334,7 +334,7 @@ export function AdminShell({
           <div className="okas-sub" style={{ marginBottom: 12 }}>
             Admin portal kholte age coaching workspace create korte hobe. Setup ta coaching console theke hoy.
           </div>
-          <Link href="/coaching" className="okas-btn" data-variant="primary">
+          <Link href="/teacher" className="okas-btn" data-variant="primary">
             Coaching setup-e jao
           </Link>
         </div>
@@ -364,7 +364,7 @@ export function AdminShell({
           <div className="okas-sub" style={{ marginBottom: 12 }}>
             Ei workspace-e tomar role <b>{role}</b> — admin console khulte admin permission lagbe.
           </div>
-          <Link href="/coaching" className="okas-btn" data-variant="primary">
+          <Link href="/teacher" className="okas-btn" data-variant="primary">
             Coaching console
           </Link>
         </div>
@@ -403,7 +403,7 @@ export function AdminShell({
           <AdminNav role={role} view={view} recordLabel={recordLabel} open={open} onToggle={toggle} />
 
           <div className="okas-sidebar-foot">
-            <Link href="/coaching" className="okas-nav-item" data-depth="2">
+            <Link href="/teacher" className="okas-nav-item" data-depth="2">
               <LayoutGrid />
               <span>Coaching console</span>
             </Link>
@@ -442,7 +442,7 @@ export function AdminShell({
                 <span className="okas-kbd">↵</span>
               </form>
               <span className="okas-term okas-hide-sm">{today}</span>
-              <Link href="/coaching" className="okas-icon-btn" aria-label="Coaching console" title="Coaching console">
+              <Link href="/teacher" className="okas-icon-btn" aria-label="Coaching console" title="Coaching console">
                 <LayoutGrid />
               </Link>
             </div>
@@ -525,7 +525,7 @@ export function AdminShell({
               />
             </div>
             <div className="okas-drawer-foot">
-              <Link href="/coaching" className="okas-btn" data-block="true" onClick={() => setDrawer(false)}>
+              <Link href="/teacher" className="okas-btn" data-block="true" onClick={() => setDrawer(false)}>
                 <LayoutGrid /> Coaching console
               </Link>
             </div>

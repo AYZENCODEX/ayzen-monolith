@@ -66,7 +66,7 @@ export default function StudentList() {
               <Download /> {exporting ? "Exporting…" : "Export"}
             </button>
             {canEnroll && (
-              <Link href="/coaching/students/new" className="okas-btn" data-variant="primary">
+              <Link href="/teacher/students/new" className="okas-btn" data-variant="primary">
                 <Plus /> Enroll student
               </Link>
             )}
@@ -120,7 +120,7 @@ export default function StudentList() {
           title={filtered ? "No students match these filters" : "No students yet"}
           action={
             canEnroll ? (
-              <Link href="/coaching/students/new" className="okas-btn" data-size="sm" data-variant="primary">
+              <Link href="/teacher/students/new" className="okas-btn" data-size="sm" data-variant="primary">
                 <Plus /> {filtered ? "Enroll student" : "Enroll your first student"}
               </Link>
             ) : undefined
@@ -135,7 +135,7 @@ export default function StudentList() {
           </div>
           {rows.map((s) => (
             <div className="okas-slist-row" key={s.id}>
-              <Link href={`/coaching/students/view/${s.id}`} className="okas-person">
+              <Link href={`/teacher/students/view/${s.id}`} className="okas-person">
                 <Av name={s.fullName} id={s.id} size="sm" />
                 <span>
                   <span className="okas-name">{s.fullName}</span>
@@ -164,7 +164,7 @@ export default function StudentList() {
                   : <Pill tone="good">Clear</Pill>}
               </div>
               <div className="okas-inline" style={{ justifyContent: "flex-end" }}>
-                <Link href={`/coaching/students/view/${s.id}`} className="okas-btn" data-size="sm">Open <ArrowUpRight size={12} /></Link>
+                <Link href={`/teacher/students/view/${s.id}`} className="okas-btn" data-size="sm">Open <ArrowUpRight size={12} /></Link>
               </div>
             </div>
           ))}

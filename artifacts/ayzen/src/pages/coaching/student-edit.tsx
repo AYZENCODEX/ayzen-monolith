@@ -21,7 +21,7 @@ export default function StudentEdit({ id }: { id: number }) {
     return (
       <>
         <PageHead eyebrow="Students" title="Edit student" />
-        <ErrorNote>Student not found. <Link href="/coaching/students" className="okas-link">Back to students</Link></ErrorNote>
+        <ErrorNote>Student not found. <Link href="/teacher/students" className="okas-link">Back to students</Link></ErrorNote>
       </>
     );
   }
@@ -33,7 +33,7 @@ export default function StudentEdit({ id }: { id: number }) {
   };
   async function onSubmit(v: StudentInput) {
     await update.mutateAsync(v);
-    navigate(`/coaching/students/view/${id}`);
+    navigate(`/teacher/students/view/${id}`);
   }
   return (
     <>

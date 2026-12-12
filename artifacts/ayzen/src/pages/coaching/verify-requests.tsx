@@ -30,7 +30,7 @@ function ClaimCard({ c }: { c: ClaimItem }) {
           <Av name={c.fullName} id={c.studentId} />
           <div style={{ minWidth: 0 }}>
             <div className="okas-card-title">
-              <Link href={`/coaching/students/view/${c.studentId}`}>{c.fullName}</Link>
+              <Link href={`/teacher/students/view/${c.studentId}`}>{c.fullName}</Link>
               {c.nickname && <span className="okas-hint"> ({c.nickname})</span>}
             </div>
             <div className="okas-card-sub">{c.batchName} · {monthLabel(c.period)} · invoice {c.number}</div>
@@ -86,7 +86,7 @@ export default function VerifyRequests() {
         {isLoading && <Loading rows={2} />}
         {isError && <ErrorNote onRetry={() => refetch()}>Could not load requests.</ErrorNote>}
         {data && data.claims.length === 0 && (
-          <Empty title="No payment claims waiting" action={<Link href="/coaching/payments/due" className="okas-btn">Open the due list</Link>}>
+          <Empty title="No payment claims waiting" action={<Link href="/teacher/payments/due" className="okas-btn">Open the due list</Link>}>
             Claims show up here when a guardian says they paid cash.
           </Empty>
         )}

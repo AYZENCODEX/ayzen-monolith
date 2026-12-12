@@ -29,10 +29,10 @@ export function TabFrame({ label, tabs, children }: { label: string; tabs: Frame
 export function BatchFrame({ id, children }: { id: number; children: ReactNode }) {
   return (
     <TabFrame label="Batch sections" tabs={[
-      { path: `/coaching/batches/view/${id}`, label: "Students" },
-      { path: `/coaching/batches/syllabus/${id}`, label: "Syllabus" },
-      { path: `/coaching/presence/batch/${id}`, label: "Attendance" },
-      { path: `/coaching/batches/edit/${id}`, label: "Edit" },
+      { path: `/teacher/batches/view/${id}`, label: "Students" },
+      { path: `/teacher/batches/syllabus/${id}`, label: "Syllabus" },
+      { path: `/teacher/presence/batch/${id}`, label: "Attendance" },
+      { path: `/teacher/batches/edit/${id}`, label: "Edit" },
     ]}>{children}</TabFrame>
   );
 }
@@ -40,9 +40,9 @@ export function BatchFrame({ id, children }: { id: number; children: ReactNode }
 export function StudentFrame({ id, children }: { id: number; children: ReactNode }) {
   return (
     <TabFrame label="Student sections" tabs={[
-      { path: `/coaching/students/360/${id}`, label: "Overview" },
-      { path: `/coaching/students/view/${id}`, label: "Details" },
-      { path: `/coaching/students/edit/${id}`, label: "Edit" },
+      { path: `/teacher/students/360/${id}`, label: "Overview" },
+      { path: `/teacher/students/view/${id}`, label: "Details" },
+      { path: `/teacher/students/edit/${id}`, label: "Edit" },
     ]}>{children}</TabFrame>
   );
 }
@@ -50,9 +50,9 @@ export function StudentFrame({ id, children }: { id: number; children: ReactNode
 export function TeacherFrame({ id, children }: { id: number; children: ReactNode }) {
   return (
     <TabFrame label="Teacher sections" tabs={[
-      { path: `/coaching/teachers/${id}`, label: "Students" },
-      { path: `/coaching/teachers/${id}/info`, label: "Info" },
-      { path: `/coaching/teachers/${id}/pay`, label: "Pay" },
+      { path: `/teacher/teachers/${id}`, label: "Students" },
+      { path: `/teacher/teachers/${id}/info`, label: "Info" },
+      { path: `/teacher/teachers/${id}/pay`, label: "Pay" },
     ]}>{children}</TabFrame>
   );
 }
@@ -60,9 +60,9 @@ export function TeacherFrame({ id, children }: { id: number; children: ReactNode
 export function MessagesFrame({ children }: { children: ReactNode }) {
   return (
     <TabFrame label="Message sections" tabs={[
-      { path: "/coaching/messages", label: "Log" },
-      { path: "/coaching/messages/templates", label: "Templates" },
-      { path: "/coaching/messages/broadcast", label: "Broadcast" },
+      { path: "/teacher/messages", label: "Log" },
+      { path: "/teacher/messages/templates", label: "Templates" },
+      { path: "/teacher/messages/broadcast", label: "Broadcast" },
     ]}>{children}</TabFrame>
   );
 }
@@ -70,9 +70,9 @@ export function MessagesFrame({ children }: { children: ReactNode }) {
 export function TestsFrame({ children }: { children: ReactNode }) {
   return (
     <TabFrame label="Test sections" tabs={[
-      { path: "/coaching/students/tests", label: "Enter marks" },
-      { path: "/coaching/tests", label: "Schedule" },
-      { path: "/coaching/tests/results", label: "Results" },
+      { path: "/teacher/students/tests", label: "Enter marks" },
+      { path: "/teacher/tests", label: "Schedule" },
+      { path: "/teacher/tests/results", label: "Results" },
     ]}>{children}</TabFrame>
   );
 }

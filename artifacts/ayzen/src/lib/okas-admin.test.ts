@@ -20,7 +20,7 @@ test("isOkasAdminPath matches /admin and its children only", () => {
   for (const p of ["/admin", "/admin/", "/admin/dashboard", "/admin/money", "/admin/users?tab=1"]) {
     assert.equal(isOkasAdminPath(p), true, p);
   }
-  for (const p of ["/", "/administrator", "/adminfoo", "/coaching", "/coaching/admin", "/student/admin", ""]) {
+  for (const p of ["/", "/administrator", "/adminfoo", "/teacher", "/teacher/admin", "/student/admin", ""]) {
     assert.equal(isOkasAdminPath(p), false, p);
   }
 });
@@ -37,7 +37,7 @@ test("isOkasAdminContext claims /admin on the Okass host and nowhere else", () =
   assert.equal(isOkasAdminContext("okas", "/admin/dashboard"), true);
   assert.equal(isOkasAdminContext("sylo", "/admin"), false);
   assert.equal(isOkasAdminContext(null, "/admin"), false);
-  assert.equal(isOkasAdminContext("okas", "/coaching"), false);
+  assert.equal(isOkasAdminContext("okas", "/teacher"), false);
 });
 
 test("admin/dev login on the Okass host lands on /admin, not the platform admin", () => {

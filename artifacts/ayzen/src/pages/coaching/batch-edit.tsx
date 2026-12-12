@@ -21,7 +21,7 @@ export default function BatchEdit({ id }: { id: number }) {
     return (
       <>
         <PageHead eyebrow="Batches" title="Edit batch" />
-        <ErrorNote>Batch not found. <Link href="/coaching/batches" className="okas-link">Back to batches</Link></ErrorNote>
+        <ErrorNote>Batch not found. <Link href="/teacher/batches" className="okas-link">Back to batches</Link></ErrorNote>
       </>
     );
   }
@@ -31,7 +31,7 @@ export default function BatchEdit({ id }: { id: number }) {
         <PageHead eyebrow="Batches" title="Edit batch" sub={data.name} />
         <div className="okas-note" data-tone="warn">
           This batch is archived. Unarchive it from the batch list before editing.{" "}
-          <Link href="/coaching/batches" className="okas-link">Back to batches</Link>
+          <Link href="/teacher/batches" className="okas-link">Back to batches</Link>
         </div>
       </>
     );
@@ -39,7 +39,7 @@ export default function BatchEdit({ id }: { id: number }) {
 
   async function onSubmit(value: BatchInput) {
     await update.mutateAsync(value);
-    navigate("/coaching/batches");
+    navigate("/teacher/batches");
   }
   return (
     <>

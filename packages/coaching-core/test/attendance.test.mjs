@@ -70,5 +70,5 @@ test("permissions: assistant can take attendance, nav shows Presence", () => {
   assert.equal(can("assistant", "presence.mark"), true);
   assert.equal(can("assistant", "presence.view"), true);
   const presence = navForRole("assistant").find((n) => n.key === "presence");
-  assert.ok(presence?.children?.some((c) => c.path === "/coaching/presence"));
+  assert.ok(presence?.children?.some((c) => c.path === "/teacher/presence"));
 });

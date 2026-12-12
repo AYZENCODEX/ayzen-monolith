@@ -46,7 +46,7 @@ export default function AdminPortal({ initialTab = "overview" }: { initialTab?: 
         eyebrow="Admin"
         title="Coaching admin"
         sub={`Window ${d.window.from} → ${d.window.to} · plan ${d.plan?.name ?? "none"}`}
-        actions={<><Link href="/coaching/plans" className="okas-btn">Plans</Link><Link href="/coaching/requests" className="okas-btn">Requests</Link></>}
+        actions={<><Link href="/teacher/plans" className="okas-btn">Plans</Link><Link href="/teacher/requests" className="okas-btn">Requests</Link></>}
       />
 
       <div className="okas-toolbar">
@@ -140,7 +140,7 @@ export default function AdminPortal({ initialTab = "overview" }: { initialTab?: 
         </section>
 
         <section className="okas-card">
-          <div className="okas-card-head"><div className="okas-card-title">Plan &amp; capacity</div><Link href="/coaching/subscription" className="okas-btn" data-size="sm">Manage</Link></div>
+          <div className="okas-card-head"><div className="okas-card-title">Plan &amp; capacity</div><Link href="/teacher/subscription" className="okas-btn" data-size="sm">Manage</Link></div>
           <div className="okas-card-body">
             {d.plan ? (
               <>

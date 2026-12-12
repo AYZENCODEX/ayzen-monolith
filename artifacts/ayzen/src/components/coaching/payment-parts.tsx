@@ -73,7 +73,7 @@ export function InvoiceActions({ inv }: { inv: InvoiceItem }) {
 
   if (inv.status === "paid" || inv.status === "void") return null;
   if (inv.status === "claimed") {
-    return <Link href="/coaching/payments/verify" className={BTN} data-size="sm">Review claim</Link>;
+    return <Link href="/teacher/payments/verify" className={BTN} data-size="sm">Review claim</Link>;
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

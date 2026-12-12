@@ -32,12 +32,12 @@ export default function Student360({ id }: { id: number }) {
   return (
     <>
       <PageHead
-        eyebrow={<Link href="/coaching/students"><ArrowLeft size={12} /> Students</Link>}
+        eyebrow={<Link href="/teacher/students"><ArrowLeft size={12} /> Students</Link>}
         title={data.student.fullName}
         sub={[data.student.nickname && `“${data.student.nickname}”`, data.student.schoolCollege, data.student.curriculum].filter(Boolean).join(" · ") || "No school on file"}
         actions={
           <>
-            <Link href={`/coaching/students/edit/${id}`} className="okas-btn">Edit</Link>
+            <Link href={`/teacher/students/edit/${id}`} className="okas-btn">Edit</Link>
             {canMigrate && active.length > 0 && (
               active.length === 1
                 ? <button type="button" className="okas-btn" onClick={() => setMoveFrom(active[0].batchId)}><Repeat size={14} /> Move batch</button>

@@ -22,7 +22,7 @@ export default function TestsSchedule() {
   }, [tests.data, t0]);
   return (
     <>
-      <PageHead eyebrow="Classroom" title="Test schedule" sub="What is coming up and what has been held." actions={<Link href="/coaching/students/tests" className="okas-btn" data-variant="primary">Create / enter marks</Link>} />
+      <PageHead eyebrow="Classroom" title="Test schedule" sub="What is coming up and what has been held." actions={<Link href="/teacher/students/tests" className="okas-btn" data-variant="primary">Create / enter marks</Link>} />
       <div style={{ maxWidth: 260, marginBottom: 14 }}>
         <Select id="ts-batch" ariaLabel="Batch" value={batch} onChange={setBatch}>
           <option value="">All batches</option>

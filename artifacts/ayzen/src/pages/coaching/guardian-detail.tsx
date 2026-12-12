@@ -34,7 +34,7 @@ export default function GuardianDetail({ phone }: { phone: string }) {
   return (
     <>
       <PageHead
-        eyebrow={<Link href="/coaching/guardians"><ArrowLeft size={12} /> Guardians</Link>}
+        eyebrow={<Link href="/teacher/guardians"><ArrowLeft size={12} /> Guardians</Link>}
         title={name}
         sub={`${REL[g.relation] ?? g.relation} · ${g.phone} · ${roll.students} ${roll.students === 1 ? "student" : "students"}`}
         actions={
@@ -75,7 +75,7 @@ export default function GuardianDetail({ phone }: { phone: string }) {
             </div>
             {rows.map((s) => (
               <div className="okas-slist-row" key={s.studentId}>
-                <Link href={`/coaching/students/360/${s.studentId}`} className="okas-person">
+                <Link href={`/teacher/students/360/${s.studentId}`} className="okas-person">
                   <Av name={s.fullName} id={s.studentId} size="sm" />
                   <span>
                     <span className="okas-name">{s.fullName}</span>
@@ -92,7 +92,7 @@ export default function GuardianDetail({ phone }: { phone: string }) {
                   {s.dueBdt > 0 ? <Pill tone="danger" dot>{bdt(s.dueBdt)} due</Pill> : <Pill tone="good">Clear</Pill>}
                 </div>
                 <div className="okas-inline" style={{ justifyContent: "flex-end" }}>
-                  <Link href={`/coaching/students/360/${s.studentId}`} className="okas-btn" data-size="sm">Open <ArrowUpRight size={12} /></Link>
+                  <Link href={`/teacher/students/360/${s.studentId}`} className="okas-btn" data-size="sm">Open <ArrowUpRight size={12} /></Link>
                 </div>
               </div>
             ))}
@@ -117,7 +117,7 @@ export default function GuardianDetail({ phone }: { phone: string }) {
                 </div>
                 <span className="okas-listrow-r">
                   <Pill tone={p.verifiedAt ? "good" : "warn"}>{p.verifiedAt ? "Verified" : p.status}</Pill>
-                  <Link className="okas-btn" data-size="sm" href={`/coaching/students/360/${p.studentId}`}>Student</Link>
+                  <Link className="okas-btn" data-size="sm" href={`/teacher/students/360/${p.studentId}`}>Student</Link>
                 </span>
               </div>
             ))}

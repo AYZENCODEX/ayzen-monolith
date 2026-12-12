@@ -49,7 +49,7 @@ export default function BatchDetail({ id }: { id: number }) {
   return (
     <>
       <PageHead
-        eyebrow={<Link href="/coaching/batches">← Batches</Link>}
+        eyebrow={<Link href="/teacher/batches">← Batches</Link>}
         title={roster.data?.batch.name ?? batch.data?.name ?? "Batch"}
         sub={batch.data ? `${[batch.data.subject, batch.data.classLevel].filter(Boolean).join(" · ")} · ${formatSchedule(batch.data)}` : undefined}
       />
@@ -79,9 +79,9 @@ export default function BatchDetail({ id }: { id: number }) {
             <>
               <button type="button" className="okas-menu-scrim" aria-label="Close menu" onClick={() => setMenu(false)} />
               <div className="okas-menu okas-bd-menu" role="menu">
-                <Link role="menuitem" href={`/coaching/presence/batch/${id}`} onClick={() => setMenu(false)}><ClipboardCheck size={14} /> Take attendance</Link>
-                <Link role="menuitem" href={`/coaching/batches/syllabus/${id}`} onClick={() => setMenu(false)}><CalendarDays size={14} /> Syllabus</Link>
-                {canEnroll && <Link role="menuitem" href={`/coaching/students/new?batchId=${id}`} onClick={() => setMenu(false)}><Plus size={14} /> New student</Link>}
+                <Link role="menuitem" href={`/teacher/presence/batch/${id}`} onClick={() => setMenu(false)}><ClipboardCheck size={14} /> Take attendance</Link>
+                <Link role="menuitem" href={`/teacher/batches/syllabus/${id}`} onClick={() => setMenu(false)}><CalendarDays size={14} /> Syllabus</Link>
+                {canEnroll && <Link role="menuitem" href={`/teacher/students/new?batchId=${id}`} onClick={() => setMenu(false)}><Plus size={14} /> New student</Link>}
                 {rows.length > 0 && (
                   <button role="menuitem" type="button" onClick={() => { setPicked(picked.length === rows.length ? [] : rows.map((r) => r.studentId)); setMenu(false); }}>
                     <CheckSquare size={14} /> {picked.length === rows.length ? "Clear selection" : "Select all"}

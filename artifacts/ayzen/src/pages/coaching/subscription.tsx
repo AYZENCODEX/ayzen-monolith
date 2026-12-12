@@ -158,7 +158,7 @@ function PlanCard({ p, current, students, busy, onPick, onSaved }: {
 
       <footer className="okas-plancard-foot">
         {p.contactOnly ? (
-          <Link href="/coaching/admin" className="okas-btn" data-variant="primary" data-size="sm">
+          <Link href="/teacher/admin" className="okas-btn" data-variant="primary" data-size="sm">
             <Headphones size={13} /> Talk to us
           </Link>
         ) : current ? (
@@ -292,7 +292,7 @@ export default function Subscription() {
                 Switch to {upgradeTarget.name.replace(/^Okas /, "")}
               </button>
             ) : (
-              <Link href="/coaching/admin" className="okas-btn" data-variant="primary"><Headphones size={14} /> Talk to us</Link>
+              <Link href="/teacher/admin" className="okas-btn" data-variant="primary"><Headphones size={14} /> Talk to us</Link>
             )}
           </div>
         </Card>

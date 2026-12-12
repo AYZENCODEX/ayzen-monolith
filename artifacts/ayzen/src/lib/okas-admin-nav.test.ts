@@ -116,8 +116,8 @@ test("unknown or foreign URLs are not admin pages", () => {
     "/admin/users",
     "/admin/dashboard/extra",
     "/admin/batches/1/edit",
-    "/coaching/students",
-    "/coaching/admin",
+    "/teacher/students",
+    "/teacher/admin",
     "/admin/individual/9",
     "/admin/students/individual/9",
   ]) {

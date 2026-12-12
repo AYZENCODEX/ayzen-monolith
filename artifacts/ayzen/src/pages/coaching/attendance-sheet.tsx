@@ -189,7 +189,7 @@ export default function AttendanceSheet({ id }: { id: number }) {
         action={
           <div className="okas-empty-actions">
             {!notFound && <button className="okas-btn" onClick={() => refetch()}>Retry</button>}
-            <Link href="/coaching/presence" className="okas-btn" data-variant="ghost">Back to today</Link>
+            <Link href="/teacher/presence" className="okas-btn" data-variant="ghost">Back to today</Link>
           </div>
         }
       >

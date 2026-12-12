@@ -8,14 +8,14 @@ test("platform admin and dev land on /admin", () => {
   }
 });
 
-test("coaching members land on /coaching", () => {
-  assert.equal(okasHomePath({ role: "user", isMember: true, isStudent: false }), "/coaching");
+test("coaching members land on /teacher", () => {
+  assert.equal(okasHomePath({ role: "user", isMember: true, isStudent: false }), "/teacher");
 });
 
 test("a linked student without a workspace lands on /student", () => {
   assert.equal(okasHomePath({ role: "user", isMember: false, isStudent: true }), "/student");
 });
 
-test("a brand new account lands on /coaching for setup", () => {
-  assert.equal(okasHomePath({ role: "user", isMember: false, isStudent: false }), "/coaching");
+test("a brand new account lands on /teacher for setup", () => {
+  assert.equal(okasHomePath({ role: "user", isMember: false, isStudent: false }), "/teacher");
 });

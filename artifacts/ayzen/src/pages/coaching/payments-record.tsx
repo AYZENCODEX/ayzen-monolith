@@ -132,13 +132,13 @@ export default function PaymentsRecord() {
         eyebrow="Money"
         title="Take a payment"
         sub="Batch, student, then how the money came in. Cash settles the invoice straight away."
-        actions={<Link href="/coaching/payments/due" className="okas-btn" data-variant="ghost">Due list</Link>}
+        actions={<Link href="/teacher/payments/due" className="okas-btn" data-variant="ghost">Due list</Link>}
       />
 
       {done && (
         <FormNote tone="good">
           {done.name} {done.action}.{" "}
-          <Link href="/coaching/payments/due" className="okas-link">Back to dues</Link>
+          <Link href="/teacher/payments/due" className="okas-link">Back to dues</Link>
         </FormNote>
       )}
       {action.isError && <FormNote tone="danger">{(action.error as Error).message}</FormNote>}
@@ -214,7 +214,7 @@ export default function PaymentsRecord() {
           current={step}
           total={PAYMENT_STEPS.length}
           busy={action.isPending}
-          onBack={() => (step === 0 ? navigate("/coaching/payments") : setStep(step - 1))}
+          onBack={() => (step === 0 ? navigate("/teacher/payments") : setStep(step - 1))}
           onNext={() => {
             if (step === 1) { const e = validateForStep1(); if (Object.keys(e).length) { setErrors(e); return; } }
             setErrors({});

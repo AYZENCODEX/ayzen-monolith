@@ -123,7 +123,7 @@ export function EnrollSheet({ batchId, onClose }: { batchId: number; onClose: ()
       </div>
       {enroll.isError && <p role="alert" className="okas-err">{(enroll.error as Error).message}</p>}
       {enroll.isSuccess && <p className="okas-bs-ok"><Check size={15} /> Enrolled.</p>}
-      <Link href={`/coaching/students/new?batchId=${batchId}`} className="okas-btn" data-block="true"><Plus size={14} /> Add a new student instead</Link>
+      <Link href={`/teacher/students/new?batchId=${batchId}`} className="okas-btn" data-block="true"><Plus size={14} /> Add a new student instead</Link>
     </Sheet>
   );
 }

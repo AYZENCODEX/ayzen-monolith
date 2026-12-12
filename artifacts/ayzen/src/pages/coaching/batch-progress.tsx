@@ -46,7 +46,7 @@ function Row({ b }: { b: OverviewBatch }) {
           {WEEK_DAYS.filter((d) => b.classDays.includes(d)).map((d) => DAY_LABELS[d]).join(", ")}{today ? ` · ${today}` : ""}
         </p>
         <div>
-          <Link href={`/coaching/batches/syllabus/${b.id}`} className="okas-btn" data-size="sm">
+          <Link href={`/teacher/batches/syllabus/${b.id}`} className="okas-btn" data-size="sm">
             {p.topicsTotal === 0 ? "Build syllabus" : "Open syllabus"}
           </Link>
         </div>
@@ -68,7 +68,7 @@ export default function BatchProgress() {
         {isLoading && <Loading rows={2} />}
         {isError && <ErrorNote onRetry={() => refetch()}>Could not load progress.</ErrorNote>}
         {data && data.batches.length === 0 && (
-          <Empty title="No active batches yet" action={<Link href="/coaching/batches/new" className="okas-btn" data-variant="primary">Create a batch</Link>}>
+          <Empty title="No active batches yet" action={<Link href="/teacher/batches/new" className="okas-btn" data-variant="primary">Create a batch</Link>}>
             Create a batch to track its syllabus week by week.
           </Empty>
         )}

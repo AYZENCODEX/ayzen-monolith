@@ -41,7 +41,7 @@ export default function PaymentMethodPage() {
         title="Payment Method"
         sub="How fees are priced, when invoices fall due, and the offline collection path this workspace uses."
         actions={
-          <Link href="/coaching/payments/record" className="okas-btn" data-variant="primary">
+          <Link href="/teacher/payments/record" className="okas-btn" data-variant="primary">
             <Banknote /> Take payment
           </Link>
         }
@@ -108,8 +108,8 @@ export default function PaymentMethodPage() {
                 <div className="okas-kv-row"><span className="okas-kv-k">Card checkout</span><span className="okas-kv-v"><Pill tone="muted">Not connected</Pill></span></div>
               </div>
               <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
-                <Link href="/coaching/payments/verify" className="okas-btn" data-size="sm">Review claims</Link>
-                <Link href="/coaching/payments/history" className="okas-btn" data-size="sm" data-variant="ghost">Payment history</Link>
+                <Link href="/teacher/payments/verify" className="okas-btn" data-size="sm">Review claims</Link>
+                <Link href="/teacher/payments/history" className="okas-btn" data-size="sm" data-variant="ghost">Payment history</Link>
               </div>
               <div className="okas-notice" style={{ marginTop: 12 }}>
                 <CreditCard />
@@ -125,11 +125,11 @@ export default function PaymentMethodPage() {
             title="Batch fees"
             sub="What each batch pays per month — the amount invoices are generated from"
             flush
-            right={<Link href="/coaching/batches" className="okas-link">Edit batches</Link>}
+            right={<Link href="/teacher/batches" className="okas-link">Edit batches</Link>}
           >
             {batches.length === 0 ? (
               <div style={{ padding: 18 }}>
-                <Empty title="No batches yet" action={<Link href="/coaching/batches/new" className="okas-btn" data-size="sm">Create batch</Link>}>
+                <Empty title="No batches yet" action={<Link href="/teacher/batches/new" className="okas-btn" data-size="sm">Create batch</Link>}>
                   A batch needs a monthly fee before invoices can be generated.
                 </Empty>
               </div>

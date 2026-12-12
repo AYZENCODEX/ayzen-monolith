@@ -12,7 +12,7 @@ const PRESETS = [7, 30, 90] as const;
 
 function StudentLink({ s }: { s: { studentId: number; fullName: string; nickname?: string | null } }) {
   return (
-    <Link href={`/coaching/students/view/${s.studentId}`} className="okas-link">
+    <Link href={`/teacher/students/view/${s.studentId}`} className="okas-link">
       {s.fullName}
       {s.nickname && <span className="okas-hint"> ({s.nickname})</span>}
     </Link>
@@ -52,7 +52,7 @@ function AttendanceBar({ pct }: { pct: number | null }) {
 function DaysPanel({ r }: { r: PresenceReport }) {
   if (r.summary.classesTaken === 0) {
     return (
-      <Empty title="No attendance in this period" action={<Link href="/coaching/presence" className="okas-btn">Take attendance</Link>}>
+      <Empty title="No attendance in this period" action={<Link href="/teacher/presence" className="okas-btn">Take attendance</Link>}>
         Nothing was marked between {fmtDate(r.from)} and {fmtDate(r.to)}.
       </Empty>
     );

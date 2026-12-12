@@ -17,10 +17,10 @@ export interface OkasHomeInput {
   isStudent: boolean;
 }
 
-export function okasHomePath({ role, isMember, isStudent }: OkasHomeInput): "/admin" | "/coaching" | "/student" {
+export function okasHomePath({ role, isMember, isStudent }: OkasHomeInput): "/admin" | "/teacher" | "/student" {
   if (role === "admin" || role === "dev") return "/admin";
-  if (isMember) return "/coaching";
+  if (isMember) return "/teacher";
   if (isStudent) return "/student";
   // Neither yet: the coaching console is where a workspace gets set up.
-  return "/coaching";
+  return "/teacher";
 }

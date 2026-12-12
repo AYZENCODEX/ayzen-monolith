@@ -99,105 +99,105 @@ type SpecEntry =
   | { kind: "group"; key: string; label: string; icon: ReactNode; children: SpecLeaf[] };
 
 const SIDEBAR: SpecEntry[] = [
-  { kind: "item", key: "console", label: "Console", path: "/coaching/console", permission: "console.view", icon: <LayoutDashboard /> },
+  { kind: "item", key: "console", label: "Console", path: "/teacher/console", permission: "console.view", icon: <LayoutDashboard /> },
   {
     kind: "group", key: "batch", label: "Batch", icon: <BookOpen />,
     children: [
-      { key: "batch-dashboard", label: "Dashboard", path: "/coaching/batches", permission: "batches.view", icon: <BookOpen /> },
-      { key: "attendance", label: "Attendance", path: "/coaching/presence", permission: "presence.mark", icon: <ClipboardCheck /> },
-      { key: "schedules", label: "Schedules", path: "/coaching/calendar", permission: "batches.view", icon: <CalendarDays /> },
-      { key: "inbox", label: "Inbox", path: "/coaching/inbox", permission: "requests.view", icon: <MessageSquare /> },
+      { key: "batch-dashboard", label: "Dashboard", path: "/teacher/batches", permission: "batches.view", icon: <BookOpen /> },
+      { key: "attendance", label: "Attendance", path: "/teacher/presence", permission: "presence.mark", icon: <ClipboardCheck /> },
+      { key: "schedules", label: "Schedules", path: "/teacher/calendar", permission: "batches.view", icon: <CalendarDays /> },
+      { key: "inbox", label: "Inbox", path: "/teacher/inbox", permission: "requests.view", icon: <MessageSquare /> },
     ],
   },
   {
     kind: "group", key: "academics", label: "Academics", icon: <GraduationCap />,
     children: [
-      { key: "test-progress", label: "Test Progress", path: "/coaching/tests", permission: "students.view", icon: <TrendingUp /> },
-      { key: "notes", label: "Notes", path: "/coaching/notes", permission: "notes.manage", icon: <Sparkles /> },
+      { key: "test-progress", label: "Test Progress", path: "/teacher/tests", permission: "students.view", icon: <TrendingUp /> },
+      { key: "notes", label: "Notes", path: "/teacher/notes", permission: "notes.manage", icon: <Sparkles /> },
     ],
   },
   {
     kind: "group", key: "finance", label: "Finance", icon: <Wallet />,
     children: [
-      { key: "payments", label: "Payments", path: "/coaching/payments", permission: "payments.view", icon: <Wallet /> },
-      { key: "payment-request", label: "Request", path: "/coaching/payments/verify", permission: "payments.verify", icon: <ClipboardCheck /> },
-      { key: "payment-method", label: "Payment Method", path: "/coaching/payments/method", permission: "payments.view", icon: <CreditCard /> },
-      { key: "revenue", label: "Revenue", path: "/coaching/payments/revenue", permission: "payments.view", icon: <TrendingUp /> },
+      { key: "payments", label: "Payments", path: "/teacher/payments", permission: "payments.view", icon: <Wallet /> },
+      { key: "payment-request", label: "Request", path: "/teacher/payments/verify", permission: "payments.verify", icon: <ClipboardCheck /> },
+      { key: "payment-method", label: "Payment Method", path: "/teacher/payments/method", permission: "payments.view", icon: <CreditCard /> },
+      { key: "revenue", label: "Revenue", path: "/teacher/payments/revenue", permission: "payments.view", icon: <TrendingUp /> },
     ],
   },
-  { kind: "item", key: "subscriptions", label: "Subscriptions", path: "/coaching/subscription", permission: "subscription.manage", icon: <ReceiptText /> },
+  { kind: "item", key: "subscriptions", label: "Subscriptions", path: "/teacher/subscription", permission: "subscription.manage", icon: <ReceiptText /> },
   {
     kind: "group", key: "settings", label: "Settings", icon: <Settings />,
     children: [
-      { key: "security", label: "Security", path: "/coaching/security", permission: "settings.manage", icon: <ShieldCheck /> },
-      { key: "developer", label: "Developer Key", path: "/coaching/developer", permission: "settings.manage", icon: <KeyRound /> },
-      { key: "connector", label: "Connector", path: "/coaching/connectors", permission: "settings.manage", icon: <Plug /> },
+      { key: "security", label: "Security", path: "/teacher/security", permission: "settings.manage", icon: <ShieldCheck /> },
+      { key: "developer", label: "Developer Key", path: "/teacher/developer", permission: "settings.manage", icon: <KeyRound /> },
+      { key: "connector", label: "Connector", path: "/teacher/connectors", permission: "settings.manage", icon: <Plug /> },
     ],
   },
 ];
 
 /** Everything the spec does not list, so old routes keep an entry point. */
 const MORE: FlatItem[] = [
-  { key: "students", label: "Students", path: "/coaching/students", permission: "students.view" },
-  { key: "students-enroll", label: "Enroll student", path: "/coaching/students/new", permission: "students.enroll" },
-  { key: "students-progress", label: "Student progress", path: "/coaching/students/progress", permission: "students.view" },
-  { key: "guardians", label: "Guardians", path: "/coaching/guardians", permission: "guardian.view" },
-  { key: "messages", label: "Message log", path: "/coaching/messages", permission: "guardian.view" },
-  { key: "teachers", label: "Teachers", path: "/coaching/teachers", permission: "admin.view" },
-  { key: "admin", label: "Admin portal", path: "/coaching/admin", permission: "admin.view" },
-  { key: "requests", label: "Absence & backup", path: "/coaching/requests", permission: "requests.view" },
-  { key: "tests-entry", label: "Tests & marks", path: "/coaching/students/tests", permission: "tests.enter" },
-  { key: "tests-results", label: "Test results", path: "/coaching/tests/results", permission: "students.view" },
-  { key: "batch-progress", label: "Batch progress", path: "/coaching/batches/progress", permission: "batches.view" },
-  { key: "presence-report", label: "Absent & late", path: "/coaching/presence/report", permission: "presence.view" },
-  { key: "due-list", label: "Fee alerts", path: "/coaching/payments/due", permission: "payments.view" },
-  { key: "take-payment", label: "Take payment", path: "/coaching/payments/record", permission: "payments.view" },
-  { key: "invoices", label: "Invoices", path: "/coaching/payments/invoices", permission: "payments.view" },
-  { key: "payments-history", label: "Payment history", path: "/coaching/payments/history", permission: "payments.view" },
-  { key: "discounts", label: "Discounts", path: "/coaching/payments/discounts", permission: "payments.view" },
-  { key: "expenses", label: "Expenses", path: "/coaching/payments/expenses", permission: "payments.view" },
-  { key: "plans", label: "Plans", path: "/coaching/plans", permission: "console.view" },
-  { key: "workspace-settings", label: "Workspace settings", path: "/coaching/settings", permission: "settings.manage" },
-  { key: "privacy", label: "Privacy & data", path: "/coaching/privacy", permission: "settings.manage" },
-  { key: "mobile", label: "Mobile register", path: "/coaching/m/attendance", permission: "presence.mark" },
+  { key: "students", label: "Students", path: "/teacher/students", permission: "students.view" },
+  { key: "students-enroll", label: "Enroll student", path: "/teacher/students/new", permission: "students.enroll" },
+  { key: "students-progress", label: "Student progress", path: "/teacher/students/progress", permission: "students.view" },
+  { key: "guardians", label: "Guardians", path: "/teacher/guardians", permission: "guardian.view" },
+  { key: "messages", label: "Message log", path: "/teacher/messages", permission: "guardian.view" },
+  { key: "teachers", label: "Teachers", path: "/teacher/teachers", permission: "admin.view" },
+  { key: "admin", label: "Admin portal", path: "/teacher/admin", permission: "admin.view" },
+  { key: "requests", label: "Absence & backup", path: "/teacher/requests", permission: "requests.view" },
+  { key: "tests-entry", label: "Tests & marks", path: "/teacher/students/tests", permission: "tests.enter" },
+  { key: "tests-results", label: "Test results", path: "/teacher/tests/results", permission: "students.view" },
+  { key: "batch-progress", label: "Batch progress", path: "/teacher/batches/progress", permission: "batches.view" },
+  { key: "presence-report", label: "Absent & late", path: "/teacher/presence/report", permission: "presence.view" },
+  { key: "due-list", label: "Fee alerts", path: "/teacher/payments/due", permission: "payments.view" },
+  { key: "take-payment", label: "Take payment", path: "/teacher/payments/record", permission: "payments.view" },
+  { key: "invoices", label: "Invoices", path: "/teacher/payments/invoices", permission: "payments.view" },
+  { key: "payments-history", label: "Payment history", path: "/teacher/payments/history", permission: "payments.view" },
+  { key: "discounts", label: "Discounts", path: "/teacher/payments/discounts", permission: "payments.view" },
+  { key: "expenses", label: "Expenses", path: "/teacher/payments/expenses", permission: "payments.view" },
+  { key: "plans", label: "Plans", path: "/teacher/plans", permission: "console.view" },
+  { key: "workspace-settings", label: "Workspace settings", path: "/teacher/settings", permission: "settings.manage" },
+  { key: "privacy", label: "Privacy & data", path: "/teacher/privacy", permission: "settings.manage" },
+  { key: "mobile", label: "Mobile register", path: "/teacher/m/attendance", permission: "presence.mark" },
 ];
 
 const MORE_ICON: Record<string, ReactNode> = {
-  "/coaching/students": <Users />,
-  "/coaching/students/new": <Users />,
-  "/coaching/students/progress": <TrendingUp />,
-  "/coaching/students/tests": <GraduationCap />,
-  "/coaching/guardians": <ShieldCheck />,
-  "/coaching/messages": <MessageSquare />,
-  "/coaching/teachers": <GraduationCap />,
-  "/coaching/admin": <Building2 />,
-  "/coaching/requests": <ClipboardCheck />,
-  "/coaching/tests/results": <FileText />,
-  "/coaching/batches/progress": <TrendingUp />,
-  "/coaching/presence/report": <FileText />,
-  "/coaching/payments/due": <CreditCard />,
-  "/coaching/payments/record": <CreditCard />,
-  "/coaching/payments/invoices": <ReceiptText />,
-  "/coaching/payments/history": <FileText />,
-  "/coaching/payments/discounts": <ReceiptText />,
-  "/coaching/payments/expenses": <Wallet />,
-  "/coaching/plans": <BookOpen />,
-  "/coaching/settings": <Settings />,
-  "/coaching/privacy": <ShieldCheck />,
-  "/coaching/m/attendance": <Smartphone />,
+  "/teacher/students": <Users />,
+  "/teacher/students/new": <Users />,
+  "/teacher/students/progress": <TrendingUp />,
+  "/teacher/students/tests": <GraduationCap />,
+  "/teacher/guardians": <ShieldCheck />,
+  "/teacher/messages": <MessageSquare />,
+  "/teacher/teachers": <GraduationCap />,
+  "/teacher/admin": <Building2 />,
+  "/teacher/requests": <ClipboardCheck />,
+  "/teacher/tests/results": <FileText />,
+  "/teacher/batches/progress": <TrendingUp />,
+  "/teacher/presence/report": <FileText />,
+  "/teacher/payments/due": <CreditCard />,
+  "/teacher/payments/record": <CreditCard />,
+  "/teacher/payments/invoices": <ReceiptText />,
+  "/teacher/payments/history": <FileText />,
+  "/teacher/payments/discounts": <ReceiptText />,
+  "/teacher/payments/expenses": <Wallet />,
+  "/teacher/plans": <BookOpen />,
+  "/teacher/settings": <Settings />,
+  "/teacher/privacy": <ShieldCheck />,
+  "/teacher/m/attendance": <Smartphone />,
 };
 
-const HIDDEN = new Set(["/coaching/batches/new", "/coaching/students/new"]);
+const HIDDEN = new Set(["/teacher/batches/new", "/teacher/students/new"]);
 
 /** Detail routes that should keep their parent row lit. */
 const LIT_BY_PREFIX: [string, string[]][] = [
-  ["/coaching/batches", ["/coaching/batches/view/", "/coaching/batches/edit/", "/coaching/batches/syllabus/", "/coaching/batches/merge", "/coaching/batches/progress"]],
-  ["/coaching/students", ["/coaching/students/view/", "/coaching/students/edit/", "/coaching/students/360/"]],
-  ["/coaching/teachers", ["/coaching/teachers/"]],
-  ["/coaching/tests", ["/coaching/tests/results"]],
-  ["/coaching/presence", ["/coaching/presence/batch/", "/coaching/presence/report"]],
-  ["/coaching/inbox", ["/coaching/inbox/"]],
-  ["/coaching/messages", ["/coaching/messages/templates", "/coaching/messages/broadcast"]],
+  ["/teacher/batches", ["/teacher/batches/view/", "/teacher/batches/edit/", "/teacher/batches/syllabus/", "/teacher/batches/merge", "/teacher/batches/progress"]],
+  ["/teacher/students", ["/teacher/students/view/", "/teacher/students/edit/", "/teacher/students/360/"]],
+  ["/teacher/teachers", ["/teacher/teachers/"]],
+  ["/teacher/tests", ["/teacher/tests/results"]],
+  ["/teacher/presence", ["/teacher/presence/batch/", "/teacher/presence/report"]],
+  ["/teacher/inbox", ["/teacher/inbox/"]],
+  ["/teacher/messages", ["/teacher/messages/templates", "/teacher/messages/broadcast"]],
 ];
 
 function isActive(location: string, path: string): boolean {
@@ -340,10 +340,10 @@ function crumbFor(location: string): [string, string] {
 }
 
 const MOBILE_TABS = [
-  { label: "Console", path: "/coaching/console", icon: <LayoutDashboard /> },
-  { label: "Batches", path: "/coaching/batches", icon: <BookOpen /> },
-  { label: "Register", path: "/coaching/m/attendance", icon: <ClipboardCheck /> },
-  { label: "Fees", path: "/coaching/payments", icon: <Wallet /> },
+  { label: "Console", path: "/teacher/console", icon: <LayoutDashboard /> },
+  { label: "Batches", path: "/teacher/batches", icon: <BookOpen /> },
+  { label: "Register", path: "/teacher/m/attendance", icon: <ClipboardCheck /> },
+  { label: "Fees", path: "/teacher/payments", icon: <Wallet /> },
 ];
 
 export function CoachingShell({ title, children }: { title: string; children?: ReactNode }) {
@@ -360,11 +360,11 @@ export function CoachingShell({ title, children }: { title: string; children?: R
     // and take the whole shell down with it.
     const a = summaryCounts(summary);
     return {
-      "/coaching/payments/due": { count: a.overdue, tone: "danger" },
-      "/coaching/payments/verify": { count: a.pendingClaims, tone: "warn" },
-      "/coaching/payments": { count: a.pendingClaims, tone: "warn" },
-      "/coaching/inbox": { count: a.overdue + a.pendingClaims, tone: a.overdue > 0 ? "danger" : "warn" },
-      "/coaching/messages": { count: a.failedMessages, tone: "danger" },
+      "/teacher/payments/due": { count: a.overdue, tone: "danger" },
+      "/teacher/payments/verify": { count: a.pendingClaims, tone: "warn" },
+      "/teacher/payments": { count: a.pendingClaims, tone: "warn" },
+      "/teacher/inbox": { count: a.overdue + a.pendingClaims, tone: a.overdue > 0 ? "danger" : "warn" },
+      "/teacher/messages": { count: a.failedMessages, tone: "danger" },
     };
   }, [summary]);
 
@@ -403,7 +403,7 @@ export function CoachingShell({ title, children }: { title: string; children?: R
     e.preventDefault();
     const term = q.trim();
     if (!term) return;
-    navigate(`/coaching/students?q=${encodeURIComponent(term)}`);
+    navigate(`/teacher/students?q=${encodeURIComponent(term)}`);
   }
 
   return (
@@ -455,11 +455,11 @@ export function CoachingShell({ title, children }: { title: string; children?: R
               </form>
               <span className="okas-term">{today}</span>
               <span className="okas-term okas-hide-sm">{month}</span>
-              <Link href="/coaching/inbox" className="okas-icon-btn" aria-label="Inbox">
+              <Link href="/teacher/inbox" className="okas-icon-btn" aria-label="Inbox">
                 <Bell />
                 {alerts > 0 && <i className="okas-dot" />}
               </Link>
-              <Link href="/coaching/settings" className="okas-icon-btn" aria-label="Workspace settings">
+              <Link href="/teacher/settings" className="okas-icon-btn" aria-label="Workspace settings">
                 <Settings />
               </Link>
             </div>
@@ -481,7 +481,7 @@ export function CoachingShell({ title, children }: { title: string; children?: R
       </div>
 
       <nav className="okas-bottomnav" aria-label="Primary">
-        {MOBILE_TABS.filter((t) => t.path !== "/coaching/m/attendance" || can(role, "presence.mark")).map((t) => (
+        {MOBILE_TABS.filter((t) => t.path !== "/teacher/m/attendance" || can(role, "presence.mark")).map((t) => (
           <Link key={t.path} href={t.path} data-active={isActive(location, t.path)}>
             {t.icon}
             <span>{t.label}</span>
@@ -507,7 +507,7 @@ export function CoachingShell({ title, children }: { title: string; children?: R
               <NavList role={role} badges={badges} onNavigate={() => setDrawer(false)} />
             </div>
             <div className="okas-drawer-foot">
-              <Link href="/coaching/settings" className="okas-btn" data-block="true" onClick={() => setDrawer(false)}>
+              <Link href="/teacher/settings" className="okas-btn" data-block="true" onClick={() => setDrawer(false)}>
                 <Settings /> Workspace settings
               </Link>
             </div>

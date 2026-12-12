@@ -78,7 +78,7 @@ export default function Guardians() {
       <div className="okas-sc-list">
         {rows.map((g, i) => (
           <article key={g.phone} className="okas-sc okas-gd" style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
-            <Link href={`/coaching/guardians/view/${encodeURIComponent(g.phone)}`} className="okas-sc-main" aria-label={`Open ${display(g)}`}>
+            <Link href={`/teacher/guardians/view/${encodeURIComponent(g.phone)}`} className="okas-sc-main" aria-label={`Open ${display(g)}`}>
               <Av name={display(g)} id={g.students[0]?.id ?? 0} size="sm" />
               <span className="okas-sc-id">
                 <b>{display(g)}</b>
@@ -101,7 +101,7 @@ export default function Guardians() {
             {data.withoutGuardian.map((s) => (
               <div className="okas-listrow" key={s.id}>
                 <div style={{ minWidth: 0 }}><b>{s.fullName}</b></div>
-                <Link className="okas-btn" data-size="sm" href={`/coaching/students/edit/${s.id}`}>Add guardian</Link>
+                <Link className="okas-btn" data-size="sm" href={`/teacher/students/edit/${s.id}`}>Add guardian</Link>
               </div>
             ))}
           </div>
@@ -134,7 +134,7 @@ export default function Guardians() {
                 </div>
                 <span className="okas-listrow-r">
                   <Pill tone={s.dueBdt > 0 ? "danger" : "good"}>{s.dueBdt > 0 ? taka(s.dueBdt) : "Paid"}</Pill>
-                  <Link className="okas-btn" data-size="sm" href={`/coaching/students/360/${s.id}`}>Open</Link>
+                  <Link className="okas-btn" data-size="sm" href={`/teacher/students/360/${s.id}`}>Open</Link>
                 </span>
               </div>
             ))}

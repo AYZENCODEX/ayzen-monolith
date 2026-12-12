@@ -50,7 +50,7 @@ function useOkasHome(user: Account) {
 export function OkasHomeRedirect({ user }: { user: Account }) {
   const { data, isError } = useOkasHome(user);
   if (data) return <Redirect to={data} />;
-  if (isError) return <Redirect to="/coaching" />; // that shell has its own error + retry
+  if (isError) return <Redirect to="/teacher" />; // that shell has its own error + retry
   return <FullScreenLoader label="Loading" />;
 }
 

@@ -46,14 +46,14 @@ export default function ConnectorPage() {
               name="WhatsApp"
               detail="Opens wa.me from the centre's own number with the message pre-filled. You press send in WhatsApp; the console logs the attempt."
               status={<Pill tone="good">Active</Pill>}
-              action={<Link href="/coaching/messages" className="okas-btn" data-size="sm">Message log</Link>}
+              action={<Link href="/teacher/messages" className="okas-btn" data-size="sm">Message log</Link>}
             />
             <ConnectorRow
               icon={<ReceiptText />}
               name="Fee collection"
               detail="bKash, Nagad or cash collected directly, then marked paid here. Guardians can also claim a transfer, which you approve from Requests."
               status={<Pill tone="good">Active</Pill>}
-              action={<Link href="/coaching/payments/verify" className="okas-btn" data-size="sm">Review claims</Link>}
+              action={<Link href="/teacher/payments/verify" className="okas-btn" data-size="sm">Review claims</Link>}
             />
             <ConnectorRow
               icon={<Send />}
@@ -83,7 +83,7 @@ export default function ConnectorPage() {
             <Plug />
             <span>
               <b>Consent first.</b> Guardian opt-outs are honoured before any message leaves. Manage who is opted in
-              from Privacy. <Link href="/coaching/privacy" className="okas-link">Open privacy</Link>
+              from Privacy. <Link href="/teacher/privacy" className="okas-link">Open privacy</Link>
             </span>
           </div>
         </Card>

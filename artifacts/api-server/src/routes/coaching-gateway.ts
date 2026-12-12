@@ -138,7 +138,7 @@ router.post("/invoices/:id/gateway-link", async (req, res) => {
     invoiceId: inv.id,
     amount: inv.amount,
     studentName: inv.full_name,
-    callbackUrl: `${appUrl().replace(/\/$/, "")}/coaching/invoices?paid=${inv.id}`,
+    callbackUrl: `${appUrl().replace(/\/$/, "")}/teacher/payments/invoices?paid=${inv.id}`,
   });
 
   return res.json({

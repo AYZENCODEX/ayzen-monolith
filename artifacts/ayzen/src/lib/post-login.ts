@@ -8,7 +8,7 @@
  * Why this file exists
  * ────────────────────
  * Two separate bugs used to make a platform admin sign in and end up on
- * `/coaching` instead of `/admin`:
+ * `/teacher` instead of `/admin`:
  *
  *  1. `pages/login.tsx`'s `redirectAfterLogin()` only special-cased
  *     `role === "admin"`. A `dev` account (which the admin area accepts
@@ -19,9 +19,9 @@
  *  2. `App.tsx`'s `ProtectedRoute` then ran the AYZEN Workspace subdomain
  *     scope guard (`isPathInSubdomainScope`) — on a module host (e.g. the
  *     Okass subdomain) anything outside that module's route prefixes bounces
- *     to `subdomainApp.homePath`, which for Okass is `/coaching`. So even an
+ *     to `subdomainApp.homePath`, which for Okass is `/teacher`. So even an
  *     `admin` that had correctly been sent to `/admin/dashboard` was
- *     immediately thrown back to `/coaching`. `/admin` is never inside a
+ *     immediately thrown back to `/teacher`. `/admin` is never inside a
  *     module's `routePrefixes`, so this hit every admin, every time, on every
  *     module host.
  *
@@ -56,7 +56,7 @@ export function isAdminAreaPath(path: string | null | undefined): boolean {
 /**
  * Where a freshly signed-in account should land.
  * Admins/devs always go to the admin area — never to a module home such as
- * `/coaching`, which is what a `null`/`/dashboard` result used to decay into
+ * `/teacher`, which is what a `null`/`/dashboard` result used to decay into
  * on a module host.
  */
 export function resolvePostLoginPath(role: string | null | undefined): string {

@@ -249,7 +249,7 @@ function ProtectedRoute({
     </ErrorBoundary>
   );
 
-  const staffScreen = /^\/(coaching|admin)(\/|$)/.test(location);
+  const staffScreen = /^\/(teacher|admin)(\/|$)/.test(location);
 
   const layout = (
     <AppLayout>
@@ -277,6 +277,12 @@ function ExternalRedirect({ to }: { to: string }) {
   return null;
 }
 
+function LegacyCoachingRedirect() {
+  const [path] = useLocation();
+  const to = path.replace(/^\/coaching(?=\/|$)/, "/teacher") + window.location.search + window.location.hash;
+  return <Redirect to={to} replace />;
+}
+
 function Router() {
   const { user, isAdmin, isDev, isModerator, isTeamLeader, isLoading } = useAuth();
   const subdomainApp = getCurrentSubdomainApp();
@@ -297,9 +303,13 @@ function Router() {
           : <ExternalRedirect to="/landing/" />}
       </Route>
 
+      {/* The console moved from /coaching to /teacher; old links and bookmarks still work. */}
+      <Route path="/coaching">{() => <LegacyCoachingRedirect />}</Route>
+      <Route path="/coaching/*">{() => <LegacyCoachingRedirect />}</Route>
+
       {/* Okass role-based landing: every Okass sign-in ends here. */}
       <Route path={OKAS_HOME_PATH}>
-        {!isOkasHost(subdomainApp?.id) ? <Redirect to="/coaching" />
+        {!isOkasHost(subdomainApp?.id) ? <Redirect to="/teacher" />
           : user ? <OkasHomeRedirect user={user} />
           : isLoading ? <FullScreenLoader label="Loading" />
           : <Redirect to="/login" />}

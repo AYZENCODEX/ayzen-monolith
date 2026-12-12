@@ -236,7 +236,7 @@ export default function StudentDetail({ id }: { id: number }) {
   if (isLoading) return <Loading rows={4} />;
   if (isError || !data) {
     return (
-      <Empty title="Student not found" action={<Link href="/coaching/students" className="okas-btn">Back to students</Link>}>
+      <Empty title="Student not found" action={<Link href="/teacher/students" className="okas-btn">Back to students</Link>}>
         This student may have been removed, or the link is wrong.
       </Empty>
     );
@@ -256,7 +256,7 @@ export default function StudentDetail({ id }: { id: number }) {
         eyebrow="Students"
         title={`${s.fullName}${s.nickname ? ` (${s.nickname})` : ""}`}
         sub="Profile, guardian contacts and batch enrollments."
-        actions={can(role, "students.enroll") ? <Link href={`/coaching/students/edit/${s.id}`} className="okas-btn">Edit</Link> : null}
+        actions={can(role, "students.enroll") ? <Link href={`/teacher/students/edit/${s.id}`} className="okas-btn">Edit</Link> : null}
       />
       <div className="okas-form-shell">
         <div className="okas-form-main">
