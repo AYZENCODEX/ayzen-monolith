@@ -35,6 +35,8 @@ import { getCurrentSubdomainApp, isPathInSubdomainScope } from "@/lib/subdomain-
 import { isRouteInBuild } from "@/lib/build-module";
 import { getRoleHostRedirect } from "@/lib/role-hosts";
 import { isOkasAdminContext, isOkasHost, okasAdminCanonicalPath, okasAdminTabForPath, resolveOkasPostLoginPath } from "@/lib/okas-admin";
+import { OkasHomeRedirect, OkasStudentGuard } from "@/components/coaching/okas/home-redirect";
+import { OKAS_HOME_PATH } from "@/lib/okas-home";
 // OIDC Roadmap — Season 3, Phase 5b-a/5b-b.
 import { startSyloOidcLogin } from "@/lib/sylo-oidc-login";
 // OIDC Roadmap — Season 3, Phase 5c-c: dual-run gate — reads the same
@@ -235,7 +237,8 @@ function ProtectedRoute({
   // bounced to the module home. Every other module host is unchanged.
   const okasAdminRoute = isOkasAdminContext(subdomainApp?.id, location);
   if (subdomainApp && !okasAdminRoute && !defeatsModuleScope(location, user.role) && !isPathInSubdomainScope(location, subdomainApp)) {
-    return <Redirect to={subdomainApp.homePath} />;
+    // Okass has a home per role (lib/okas-home.ts).
+    return <Redirect to={isOkasHost(subdomainApp.id) ? OKAS_HOME_PATH : subdomainApp.homePath} />;
   }
 
   const page = (
@@ -246,13 +249,20 @@ function ProtectedRoute({
     </ErrorBoundary>
   );
 
-  return (
+  const staffScreen = /^\/(coaching|admin)(\/|$)/.test(location);
+
+  const layout = (
     <AppLayout>
       {/* Phase 5 — Vault Security: every /vault/* route unlocks behind the
           vault-login PIN before its page mounts (see route mapping below). */}
       {vaultGated ? <VaultUnlockGate>{page}</VaultUnlockGate> : page}
     </AppLayout>
   );
+
+  if (isOkasHost(subdomainApp?.id) && staffScreen && !isAdmin && !isDev) {
+    return <OkasStudentGuard user={user}>{layout}</OkasStudentGuard>;
+  }
+  return layout;
 }
 
 // ─── Router ───────────────────────────────────────────────────────────────────
@@ -268,7 +278,7 @@ function ExternalRedirect({ to }: { to: string }) {
 }
 
 function Router() {
-  const { user, isAdmin, isDev, isModerator, isTeamLeader } = useAuth();
+  const { user, isAdmin, isDev, isModerator, isTeamLeader, isLoading } = useAuth();
   const subdomainApp = getCurrentSubdomainApp();
 
   return (
@@ -277,13 +287,22 @@ function Router() {
           home when running on a scoped subdomain (e.g. sylo.ayzen.tech). */}
       <Route path="/">
         {user
-          ? isAdmin || isDev         ? <Redirect to={resolveOkasPostLoginPath(subdomainApp?.id, user.role) ?? resolvePostLoginPath(user.role)} />
+          ? isOkasHost(subdomainApp?.id) ? <OkasHomeRedirect user={user} />
+          : isAdmin || isDev         ? <Redirect to={resolveOkasPostLoginPath(subdomainApp?.id, user.role) ?? resolvePostLoginPath(user.role)} />
           : subdomainApp             ? <Redirect to={subdomainApp.homePath} />
           : (isAdmin || isDev)  ? <Redirect to="/admin/dashboard" />
           : isModerator         ? <Redirect to="/dashboard" />
           : isTeamLeader        ? <Redirect to="/teams" />
                                 : <Redirect to="/home" />
           : <ExternalRedirect to="/landing/" />}
+      </Route>
+
+      {/* Okass role-based landing: every Okass sign-in ends here. */}
+      <Route path={OKAS_HOME_PATH}>
+        {!isOkasHost(subdomainApp?.id) ? <Redirect to="/coaching" />
+          : user ? <OkasHomeRedirect user={user} />
+          : isLoading ? <FullScreenLoader label="Loading" />
+          : <Redirect to="/login" />}
       </Route>
 
       {/* Public */}

@@ -13,7 +13,8 @@ import { loginWithPasskey, browserSupportsWebAuthn } from "@/lib/passkey-api";
 import { getCurrentSubdomainApp } from "@/lib/subdomain-app";
 import { getRoleHostRedirect } from "@/lib/role-hosts";
 import { resolvePostLoginPath } from "@/lib/post-login";
-import { isOkasAdminContext, resolveOkasPostLoginPath } from "@/lib/okas-admin";
+import { OKAS_HOME_PATH } from "@/lib/okas-home";
+import { isOkasAdminContext, isOkasHost, resolveOkasPostLoginPath } from "@/lib/okas-admin";
 import { getSyloOidcRolloutFlag } from "@/lib/sylo-oidc-rollout-flag";
 import { startSyloOidcLogin } from "@/lib/sylo-oidc-login";
 import { getModuleAuthOptions, type ModuleAuthOptions } from "@/lib/module-auth-api";
@@ -167,7 +168,7 @@ export default function Login() {
     // On the Okass host an admin/dev lands on the Okass admin portal (/admin),
     // never the AYZEN platform admin (lib/okas-admin.ts).
     const appId = getCurrentSubdomainApp()?.id ?? null;
-    const target = resolveOkasPostLoginPath(appId, role) ?? resolvePostLoginPath(role);
+    const target = resolveOkasPostLoginPath(appId, role) ?? (isOkasHost(appId) ? OKAS_HOME_PATH : resolvePostLoginPath(role));
     // Okass owns /admin on its own host, so a role-host redirect must never pull
     // an Okass admin off to admin.ayzen.tech (lib/role-hosts.ts only exempts
     // non-central hosts today; this keeps the exemption explicit and testable).
@@ -467,7 +468,7 @@ export default function Login() {
     );
   }
 
-  if (moduleOptions) return <ModuleAuthScreen options={moduleOptions} returnToPath={getCurrentSubdomainApp()?.homePath ?? "/"} />;
+  if (moduleOptions) return <ModuleAuthScreen options={moduleOptions} returnToPath={isOkasHost(getCurrentSubdomainApp()?.id) ? OKAS_HOME_PATH : getCurrentSubdomainApp()?.homePath ?? "/"} />;
 
   const view = tab === "signin" ? (signinStep === "stepup" && stepUp ? "stepup" : "signin") : "signup";
   const showTabs = view === "signin" || view === "signup";

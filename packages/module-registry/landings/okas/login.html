@@ -205,7 +205,7 @@
 const $=(s,r=document)=>r.querySelector(s);const root=$("#panel");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const NX=new URLSearchParams(location.search).get("next"),NEXT=NX&&/^\/(?!\/)/.test(NX)?NX:"/coaching",B="/api/auth/module/v2";let TOKEN=null;
+const NX=new URLSearchParams(location.search).get("next"),NEXT=NX&&/^\/(?!\/)/.test(NX)?NX:"/portal/home",B="/api/auth/module/v2";let TOKEN=null;
 async function api(p,b,m){try{const h={"Content-Type":"application/json"};if(TOKEN)h.Authorization="Bearer "+TOKEN;const r=await fetch(B+p,{method:m||"POST",headers:h,body:b?JSON.stringify(b):undefined});let d={};try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,d:d||{}}}catch(e){return{ok:false,status:0,d:{}}}}
 const say=r=>r.status===0?"Could not reach the server. Try again.":r.d.solution||(r.d.code==="INVALID_CREDENTIALS"?"Invalid email or password.":r.d.error)||"Something went wrong.";
 function keep(t,email,name){try{for(const w of[localStorage,sessionStorage]){w.removeItem("ayzen_user");w.removeItem("ayzen_token")}localStorage.setItem("ayzen_token",t);localStorage.setItem("ayzen_user",JSON.stringify({username:name||email.split("@")[0],email}))}catch(e){}TOKEN=t}
