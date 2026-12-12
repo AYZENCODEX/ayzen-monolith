@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OKASS</string>
+    <string name="brand_name">okass</string>
+    <string name="home_title">Owner console</string>
+    <string name="home_body">Sign-in is not available in this build yet.</string>
+    <string name="home_environment">Environment: %1$s</string>
 </resources>

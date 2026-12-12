@@ -6,7 +6,7 @@
 |---|---|---|
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
 | 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
-| 2 | Native Android foundation | **IN PROGRESS** — 2A COMPLETE (2026-12-13); 2B PARTIAL (code written, build not run); 2C–2D NOT STARTED |
+| 2 | Native Android foundation | **IN PROGRESS** — 2A COMPLETE (2026-12-13); 2B and 2C PARTIAL (code written, build not run); 2D NOT STARTED |
 | 3–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -452,3 +452,24 @@ Source-only check of the branch with Phase 1 and 2A on `main` at `4fc29d7`. No e
 | Instrumented test on a device | NOT RUN |
 
 Next: run the build (locally or in CI), fix any failure, mark 2B COMPLETE, then 2C.
+
+## Part 2C — Build configs, theme and navigation shell (2026-12-13)
+
+**Status: PARTIAL.** Written on top of the unbuilt 2B at the owner's request. Nothing has been compiled or launched.
+
+- Flavors `dev`, `staging`, `prod` (dimension `environment`), each with `BuildConfig.API_BASE_URL`. dev and staging get an ID suffix and their own label.
+- API URLs, overridable with `-Pokass.devApiBaseUrl`, `-Pokass.stagingApiBaseUrl`, `-Pokass.prodApiBaseUrl`:
+  - dev `http://10.0.2.2:3000` (cleartext allowed for 10.0.2.2 and localhost in dev only; port 3000 is an assumption)
+  - staging `https://staging.invalid` (no staging server exists)
+  - prod `https://api.ayzen.tech` (**PROVISIONAL**, the server code's default; owner to confirm it is live and serves `/api/coaching/*`)
+- Theme and launch screen use the web console's brand colours; launcher icon is the web okass mark. The dark palette is derived (the web console has none).
+- Shell: top bar and `NavHost` with one route, `home`. No routes for unbuilt features.
+- CI has a second job that runs the instrumented launch test on an emulator.
+
+| Check | Result |
+|---|---|
+| Static: catalog, XML, resource references, YAML, `git diff --check` | OK |
+| `./gradlew assembleDebug test` | BLOCKED (hosts not reachable) |
+| Install and launch on an emulator | NOT RUN |
+
+Next: run the build and launch for 2B and 2C, fix failures, mark both COMPLETE, then 2D.

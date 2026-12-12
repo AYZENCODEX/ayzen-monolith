@@ -14,7 +14,7 @@ class MainActivityTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launchShowsAppName() {
-        compose.onNodeWithText("OKASS").assertIsDisplayed()
+    fun launchShowsHomeScreen() {
+        compose.onNodeWithText(compose.activity.getString(R.string.home_title)).assertIsDisplayed()
     }
 }
