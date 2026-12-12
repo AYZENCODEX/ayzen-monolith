@@ -10,6 +10,7 @@
 import { getModule } from "./index.mjs";
 
 import { CONTENT } from "./landing-content.mjs";
+import { aboutChaptersFor, hasAboutChapters, chapterNav, chapterSection, OKAS_LOGO_SVG } from "./about-chapters.mjs";
 import { publicPaths, publicSitemapUrls, publicFiles, publicDocument, findPublicPage } from "./sylo-public.mjs";
 import { hasDocs, docsSitemapUrls, docsLlmsLinks, docsMarkdown, docsDocument, docsFiles, docsPaths, findDocsPage } from "./sylo-docs.mjs";
 
@@ -263,7 +264,8 @@ export function aboutHead(c, opts = {}) {
   return { title, description: desc, canonical: `${base}/about`, image, jsonLd: ld, base };
 }
 
-export function aboutBody(c) {
+/** The shared, short About template. Used by every module that does not ship a chapter set. */
+function aboutBodyDefault(c) {
   const L = esc(c.label);
   return `<div class="ml" data-module-about="${esc(c.id)}">
 <header class="ml-h"><a class="ml-brand" href="/" aria-label="${L} home">${L}</a><nav aria-label="Primary"><a href="/">Home</a><a href="#features">Features</a><a href="#detail">In detail</a><a href="#faq">FAQ</a>${hasDocs(c.id) ? '<a href="/docs">Docs</a>' : ""}<a href="/login">Sign in</a></nav></header>
@@ -284,6 +286,95 @@ export function aboutBody(c) {
 </div>`;
 }
 
+/** Extra CSS for the chaptered About page: sticky chapter rail on desktop, jump list on mobile. */
+export function aboutChapterStyles(c) {
+  return `.ab-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px clamp(16px,5vw,48px);border-bottom:1px solid color-mix(in srgb,var(--muted) 22%,transparent)}
+.ab-brand{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:1.2rem;letter-spacing:.02em;text-decoration:none;color:var(--fg)}
+.ab-mark{flex:0 0 auto}
+.ab-h nav{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+.ab-h nav a{padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;color:var(--muted);border-radius:10px}
+.ab-h nav a:hover,.ab-h nav a:focus-visible{color:var(--fg)}
+.ab-hero{padding:clamp(28px,6vw,64px) 0 clamp(20px,4vw,36px)}
+.ab-hero h1{max-width:24ch}
+.ab-meta{list-style:none;display:flex;flex-wrap:wrap;gap:8px 10px;margin:24px 0 0;padding:0}
+.ab-meta li{font-size:.85rem;color:var(--muted);border:1px solid color-mix(in srgb,var(--muted) 30%,transparent);border-radius:999px;padding:6px 12px}
+.ab-wrap{display:grid;gap:clamp(20px,4vw,48px);grid-template-columns:1fr;align-items:start}
+@media (min-width:900px){.ab-wrap{grid-template-columns:230px minmax(0,1fr)}}
+.ab-rail{position:static;border:1px solid color-mix(in srgb,var(--muted) 25%,transparent);border-radius:16px;padding:16px 14px;background:var(--surface)}
+@media (min-width:900px){.ab-rail{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+.ab-rail-t{margin:0 0 10px;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.ab-rail ol{list-style:none;margin:0;padding:0;counter-reset:none}
+.ab-rail a{display:flex;gap:10px;align-items:baseline;padding:8px 6px;min-height:40px;text-decoration:none;color:var(--muted);border-radius:8px;font-size:.95rem}
+.ab-rail a:hover,.ab-rail a:focus-visible{color:var(--fg);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.ab-rail-n{font-variant-numeric:tabular-nums;font-size:.75rem;color:var(--accent);font-weight:700;min-width:2ch}
+.ab-ch{padding:clamp(24px,4vw,44px) 0;border-top:1px solid color-mix(in srgb,var(--muted) 18%,transparent);scroll-margin-top:16px}
+.ab-ch:first-child{border-top:0;padding-top:0}
+.ab-kicker{margin:0 0 8px;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.ab-ch h2{margin:0 0 16px;font-size:clamp(1.4rem,3.4vw,2rem);line-height:1.2}
+.ab-ch p{max-width:68ch;color:var(--muted);margin:0 0 16px}
+.ab-ch p.ab-lead{color:var(--fg);font-size:1.05rem}
+.ab-ch p.ab-note{color:var(--fg);background:var(--surface);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:12px 16px;max-width:68ch}
+.ab-cards{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.ab-cards li{background:var(--surface);border-radius:14px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 22%,transparent)}
+.ab-cards h3{margin:0 0 6px;font-size:1rem}
+.ab-cards p{margin:0;color:var(--muted);font-size:.95rem}
+.ab-faq details{background:var(--surface);border-radius:12px;margin:0 0 10px;padding:4px 16px;border:1px solid color-mix(in srgb,var(--muted) 18%,transparent)}
+.ab-faq summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--fg)}
+.ab-faq details p{margin:0 0 14px;color:var(--muted)}
+.ab-cta{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 0}
+.ab-f{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;justify-content:space-between;padding:28px clamp(16px,5vw,48px) 40px;color:var(--muted);border-top:1px solid color-mix(in srgb,var(--muted) 25%,transparent)}
+.ab-f .ab-brand{font-size:1rem;color:var(--fg)}
+.ab-f nav{display:flex;flex-wrap:wrap;gap:4px 8px}
+.ab-f a{padding:10px 8px;min-height:44px;display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+.ab-f a:hover,.ab-f a:focus-visible{color:var(--fg)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}`;
+}
+
+/**
+ * The chaptered About body (OKAS). Chapter 12 is the FAQ, so its <details> are rendered here, from c.faq, which keeps the
+ * visible questions and the FAQPage JSON-LD in aboutHead in step: same source, same count.
+ */
+export function aboutBodyChapters(c) {
+  const set = aboutChaptersFor(c.id);
+  const L = esc(c.label);
+  const chapters = set.chapters;
+  const faqChapter = chapters.find((ch) => ch.id === "faq") || chapters[chapters.length - 1];
+  const body = chapters
+    .filter((ch) => ch !== faqChapter)
+    .map((ch, i) => chapterSection(ch, i))
+    .join("\n");
+  const faq = faqChapter
+    ? `<section class="ab-ch ab-faq" id="${esc(faqChapter.id)}" aria-labelledby="${esc(faqChapter.id)}-h">
+<p class="ab-kicker">${esc(faqChapter.kicker)}</p>
+<h2 id="${esc(faqChapter.id)}-h">${esc(faqChapter.title)}</h2>
+${faqChapter.lead ? `<p class="ab-lead">${esc(faqChapter.lead)}</p>` : ""}
+${c.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}
+</section>`
+    : "";
+  return `<div class="ml" data-module-about="${esc(c.id)}">
+<header class="ab-h"><a class="ab-brand" href="/" aria-label="${L} home">${OKAS_LOGO_SVG(30)}<span>${L}</span></a><nav aria-label="Primary"><a href="/">Home</a><a href="#chapters">Chapters</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a class="ml-btn" href="/login">Sign in to ${L}</a></nav></header>
+<main>
+<nav class="ml-crumbs" aria-label="Breadcrumb"><a href="/">${L}</a> / <span aria-current="page">About</span></nav>
+<section class="ab-hero" aria-labelledby="ab-h1"><p class="ml-eyebrow">${esc(set.eyebrow)}</p><h1 id="ab-h1">${esc(set.h1)}</h1><p class="ml-lead">${esc(set.lead)}</p><div class="ml-cta"><a class="ml-btn" href="/register">Create your ${L} account</a><a class="ml-btn ml-ghost" href="/login">Sign in</a></div><ul class="ab-meta">${set.meta.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></section>
+<div class="ab-wrap" id="chapters">
+<aside>${chapterNav(set)}</aside>
+<div class="ab-body">
+${body}
+<section class="ab-ch" id="pricing" aria-labelledby="ab-pricing"><p class="ab-kicker">Pricing</p><div class="ml-price"><h2 id="ab-pricing">Pricing</h2><p>${esc(c.pricing)}</p><div class="ab-cta"><a class="ml-btn" href="/register">Start with ${L}</a><a class="ml-btn ml-ghost" href="/login">Sign in</a></div></div></section>
+${faq}
+<section class="ab-ch" id="related" aria-labelledby="ab-rel"><p class="ab-kicker">AYZEN</p><h2 id="ab-rel">Other AYZEN modules</h2><p>${L} is one of eight modules of AYZEN. Each module has its own account, session and data, and nothing is shared with other modules unless you connect them.</p><ul class="ml-list">${c.related.map((r) => `<li><a href="https://${esc(getModule(r).defaultHost)}/">${esc(modName(r))}</a></li>`).join("")}</ul><p><a href="https://ayzen.tech/landing/">What is AYZEN?</a></p></section>
+</div>
+</div>
+</main>
+<footer class="ab-f"><a class="ab-brand" href="/" aria-label="${L} home">${OKAS_LOGO_SVG(24)}<span>${L}</span></a><span>&copy; AYZEN. ${L} is a module of AYZEN.</span><nav aria-label="Footer"><a href="/">${L} home</a><a href="/about">About</a><a href="/login">Sign in</a><a href="/register">Create account</a><a href="/llms.txt">llms.txt</a></nav></footer>
+</div>`;
+}
+
+/** Public entry point: the chaptered body when the module ships a chapter set, the shared template otherwise. */
+export function aboutBody(c) {
+  return hasAboutChapters(c.id) ? aboutBodyChapters(c) : aboutBodyDefault(c);
+}
+
 export function aboutDocument(c, opts = {}) {
   const h = aboutHead(c, opts);
   return `<!doctype html>
@@ -302,7 +393,7 @@ export function aboutDocument(c, opts = {}) {
 <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${esc(h.title)}" /><meta name="twitter:description" content="${esc(h.description)}" /><meta name="twitter:image" content="${esc(h.image)}" />
 <link rel="alternate" type="text/markdown" href="${esc(h.base)}/llms-full.txt" title="${esc(c.label)} for AI assistants" />
 <script type="application/ld+json">${JSON.stringify(h.jsonLd).replace(/</g, "\\u003c")}</script>
-<style>${landingStyles(c)}.ml-crumbs{padding:12px 0;color:var(--muted)}.ml-list{padding-left:1.2em;margin:0 0 20px}.ml-list li{margin:6px 0}.ml h3{margin-top:24px}</style>
+<style>${landingStyles(c)}.ml-crumbs{padding:12px 0;color:var(--muted)}.ml-list{padding-left:1.2em;margin:0 0 20px}.ml-list li{margin:6px 0}.ml h3{margin-top:24px}${hasAboutChapters(c.id) ? aboutChapterStyles(c) : ""}</style>
 </head>
 <body>
 ${aboutBody(c)}
