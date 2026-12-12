@@ -5,7 +5,7 @@
 | Phase | Deliverable | Status |
 |---|---|---|
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
-| 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B COMPLETE** (2026-12-12) |
+| 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C COMPLETE** (2026-12-12) |
 | 2–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -16,7 +16,7 @@ The roadmap's Phase 1 is too large for one bounded session, so it is run as four
 |---|---|---|
 | **1A** | F1: an ID token (and a logout token) must not be accepted as an API access token | **COMPLETE** (source + tests; see below) |
 | **1B** | F2: add explicit `requireAuth` to the 29 implicit routes, **then** scope the two pathless `router.use(requireAuth)` calls; review later routers | **COMPLETE** (source + structural tests; see below) |
-| 1C | Auth / wrong-role / owner tests; cross-workspace (IDOR) tests; owner-mutation review | NOT STARTED |
+| **1C** | Auth / wrong-role / owner tests (**1C-X**); cross-workspace (IDOR) tests (**1C-Y**); owner-mutation review | **COMPLETE** at the route-gate and query-shape level; DB-backed cases **BLOCKED** (see below) |
 | 1D | Owner decisions F3 (refresh grant), F4 (guardian phone in URL), F5 (audit entries); versioned API contract and response-shape tests | NOT STARTED |
 
 ## Snapshot
@@ -274,6 +274,57 @@ If the anonymous webhook calls still answer 401 `NO_TOKEN`, the leak predicted i
 | F9 Resend webhook | **No change** | Accepted risk, left open. Mitigation is operational: keep `RESEND_WEBHOOK_SECRET` set. Not touched in 1D. |
 | F4 guardian phone in URL | **Not answered** | Default unless you object: Android never uses `GET /guardians/:phone`; 1D adds a lookup by guardian id (or a POST body) and the old route stays for the web client. |
 
+## Phase 1C — owner gates and tenant scope (2026-12-12)
+
+**Status: COMPLETE** for what can run without Express or PostgreSQL. **BLOCKED**: every check that needs a real database (below).
+
+### Method (test-only harness, no product code changed)
+`artifacts/api-server/src/lib/test-support/coaching-harness/` is a loader hook plus stubs. It loads the **real** `routes/coaching*.ts`, `requireAuth`/`getRequestUser`, `requireCoachingPermission` and `can()`. It replaces only the edges: Express (a recording router), drizzle and `@workspace/db` (a stub that records each query's tables, WHERE tree, inserted values and raw SQL, and answers only the membership lookup), and token verification (a token-to-user table). Express, `drizzle-orm` and `@workspace/db` are stubbed even when installed, so no test opens a socket. Run: `pnpm --filter @workspace/api-server test:coaching-gates`.
+
+### 1C-X — authentication, wrong role, owner (`coaching-route-gates.test.ts`, 12 tests)
+Pins all 120 coaching routes (permission, `write` flag, 3 public webhooks, 3 auth-only bootstrap routes). Proven per route:
+- no token / bad token: 401 `NO_TOKEN` / `INVALID_TOKEN`, zero database calls;
+- signed in with no workspace: 404 `needsSetup` after one query;
+- assistant on an owner-only route: 403 `FORBIDDEN` after one query (no data access); a site-wide `admin` account that is only an assistant here is still denied;
+- owner: passes every gate; paused workspace: every `write` route answers 403 `WORKSPACE_PAUSED`;
+- every non-GET route is a `write` route, except two reviewed exceptions;
+- the workspace id comes from membership; the assistant can mutate only through `notes.manage`, `presence.mark`, `requests.create`, `students.enroll`, `tests.enter`.
+Adding, removing or re-permissioning a route fails the test until the table is updated on purpose.
+
+### 1C-Y — cross-workspace (`coaching-tenant-scope.test.ts`, 5 tests)
+Runs every route as the owner of workspace 1 with ids that do not exist there (999) and a decoy tenant id (424242) in body, query, params and headers. Result: **0 violations**. Every query on a tenant table (27 tables with `workspaceId`, read from the schema) is constrained to workspace 1; the decoy never appears in any query; no coaching route writes a table without a workspace column; a new workspace's owner is the caller. 112 of 117 non-webhook routes reach at least one tenant query; the other 5 are pinned with reasons (gateway-link and `messages/run` return 503 before any query, `PUT /plans/tiers/:key` reads the shared catalog first, `GET /me` and `POST /workspace` are membership-only).
+
+### Mutation checks (the tests fail when the code is broken)
+X: removing `requireAuth` (4 tests fail), an assistant-held permission on invoice/payment mutations (2), dropping `write: true` (1), skipping `can()` (2). Y: archive WHERE without `workspaceId` (fails), create trusting `body.workspaceId` (fails), raw-SQL cost delete without `workspace_id` (fails). **Not caught:** a wrong `workspaceId` inside the notes insert, because the handler asks "is this student/batch mine?" first, the stub returns no row, and the insert is never reached.
+
+### What this does NOT prove (BLOCKED)
+- Postgres behaviour: that a foreign id really returns nothing, FK/unique constraints, transactions and row locks.
+- Queries a handler issues only after reading a real row (the stub returns none).
+- Real JWT/OIDC validation, the Express mount order beyond 1B's structural test, the API typecheck, and the DB suites `coaching-gateway.db.test.ts` / `okas-regressions.db.test.ts`.
+To finish: `pnpm install --frozen-lockfile`, `pnpm --filter @workspace/api-server typecheck`, then the two DB suites against a disposable database, plus an owner-A-reads-workspace-B-id test per resource (students, batches, invoices, payments, teachers, requests, notes).
+
+### Owner-mutation review (what was actually checked)
+Checked for every mutation: permission, paused-workspace block, workspace taken from membership, tenant filter on the queries reached. Read in source: invoice/payment actions (`mutate()` requires `payments.verify` + `write`, invoice row locked in a transaction), `bills/generate` (idempotent per workspace and month, `writeAudit`), workspace creation (idempotent per owner). **Not reviewed** (still needed before Phase 10): transaction boundaries and idempotency of the other money routes, and audit entries (F5).
+
+### New findings
+- **F10 — an owner can set their own plan price and limit.** `PUT /coaching/plans/tiers/:key` (`plans.manage`) accepts `priceBdt` 0 to the maximum and a student limit; the override feeds the quote. The unused `plans.override` permission suggests a separate platform-side permission was intended. **Owner decision needed:** customer-facing by design, or platform-only? Android will not expose it in v1.
+- **F11 — an owner can mark their own AYZEN bills and orders paid.** `POST /coaching/bills/:id/pay` and `PATCH /coaching/admin/orders/:id` (`billing.pay`, status `paid`) have no platform-side verification step. Same decision; Android v1 shows bills read-only.
+- **F12 — permission names do not match the action.** `DELETE /tests/:id` is gated by `messaging.send`; teacher and cost writes use `admin.view`. Today both are owner-only; granting `admin.view` to an assistant later would also open the writes.
+- **F13 — `POST /coaching/workspace` is open to any signed-in user** (by design: it creates their own empty workspace). Android must never call it; an OIDC token from any approved client can (see F7).
+- F6 is now pinned by a test: assistants can read the console summary.
+
+### Tests run
+| Command | Result |
+|---|---|
+| `pnpm --filter @workspace/api-server test:coaching-gates` (same command via `tsx --import <register.mjs> --test`) | exit 0; tests 17, pass 17, fail 0 |
+| `tsx --test src/lib/route-auth-pipeline.test.ts` (1B) | exit 0; 6 pass |
+| `cd packages/coaching-core && node --test` | exit 0; 133 pass |
+| `git diff --check` | clean |
+| API typecheck, DB suites | **BLOCKED** (no dependencies, no database) |
+
+### Changed files (1C)
+`artifacts/api-server/src/lib/test-support/coaching-harness/{register.mjs,hooks.mjs,runner.mjs,stubs/*}`, `artifacts/api-server/src/lib/coaching-route-gates.test.ts`, `artifacts/api-server/src/lib/coaching-tenant-scope.test.ts`, `artifacts/api-server/package.json` (one script), `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1C.md`, this file. No route, handler, migration or dependency changed.
+
 ## Next phase
 
-**1C** — auth / wrong-role / owner tests, cross-workspace (IDOR) tests, and the owner-mutation review. Most of it needs Express and PostgreSQL; with neither, mark the DB cases BLOCKED and ship reproducible commands. **1D** then implements the decisions above and the versioned API contract.
+**1D** — implement the recorded decisions (F7 client allow-list, F3 refresh grant, F5 audit entries, F4 guardian lookup by id), decide F10/F11, add the versioned API contract and response-shape tests.
