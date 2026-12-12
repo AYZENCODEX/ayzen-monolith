@@ -6,7 +6,8 @@
 |---|---|---|
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
 | 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
-| 2–14 | See roadmap | NOT STARTED |
+| 2 | Native Android foundation | **IN PROGRESS** — 2A COMPLETE (2026-12-13); 2B–2D NOT STARTED |
+| 3–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
 
@@ -406,3 +407,17 @@ Mutation checks (tests fail when broken): no cascade on reuse; claim ignoring `r
 ## Next phase
 
 **Phase 2** — native Android foundation and reproducible build.
+
+## Part 2A — Gradle skeleton (2026-12-13)
+
+Added `okass-android/`: `settings.gradle.kts`, empty root `build.gradle.kts`, `gradle/libs.versions.toml` (no entries yet), Gradle wrapper 9.8.2 (bin, `distributionSha256Sum` pinned), `.gitignore`, `.gitattributes`. No monolith build or install file changed.
+
+| Check | Result |
+|---|---|
+| Distribution and wrapper JAR SHA-256 against gradle.org/release-checksums | match |
+| `./gradlew help` in a clean clone, empty `GRADLE_USER_HOME` | BUILD SUCCESSFUL. `services.gradle.org` is blocked in the session, so the temporary clone's wrapper URL pointed to the same verified ZIP on disk; the committed URL is unchanged and its download is UNVERIFIED |
+| Ignore rules (`local.properties`, `*.jks`, `keystore.properties`, APK, `.gradle/`) | ignored |
+
+No Android plugin is applied yet, so no Android SDK was needed. Part 2B needs `dl.google.com` (Google Maven) and an Android SDK. JDK used: 21.
+
+Next part: 2B — Kotlin, Compose, Hilt and modules.
