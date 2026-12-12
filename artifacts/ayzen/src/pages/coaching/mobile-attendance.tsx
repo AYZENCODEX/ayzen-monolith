@@ -23,7 +23,7 @@ export default function MobileRegister() {
         {isLoading ? <Loading rows={4} /> : isError ? (
           <ErrorNote onRetry={() => void refetch()}>Could not load batches.</ErrorNote>
         ) : todays.length === 0 && rest.length === 0 ? (
-          <Empty title="No active batches" action={<Link href="/coaching/batches/new" className="okas-btn" data-variant="primary">Create a batch</Link>}>
+          <Empty title="No active batches" action={<Link href="/teacher/batches/new" className="okas-btn" data-variant="primary">Create a batch</Link>}>
             Create a batch with class days to start marking attendance.
           </Empty>
         ) : (
@@ -31,7 +31,7 @@ export default function MobileRegister() {
             <div className="okas-eyebrow" style={{ marginTop: 4 }}>Today · {todays.length} {todays.length === 1 ? "class" : "classes"}</div>
             {todays.length === 0 && <div className="okas-note">No class scheduled today. You can still open any batch below.</div>}
             {todays.map((b) => (
-              <Link key={b.id} href={`/coaching/presence/batch/${b.id}`} className="okas-mreg-row" style={{ textDecoration: "none" }}>
+              <Link key={b.id} href={`/teacher/presence/batch/${b.id}`} className="okas-mreg-row" style={{ textDecoration: "none" }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 650 }}>{b.name}</div>
                   <div className="okas-meta" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 2 }}>
@@ -46,7 +46,7 @@ export default function MobileRegister() {
               <>
                 <div className="okas-eyebrow" style={{ marginTop: 10 }}>Other batches</div>
                 {rest.slice(0, 12).map((b) => (
-                  <Link key={b.id} href={`/coaching/presence/batch/${b.id}`} className="okas-mreg-row" style={{ textDecoration: "none", opacity: 0.85 }}>
+                  <Link key={b.id} href={`/teacher/presence/batch/${b.id}`} className="okas-mreg-row" style={{ textDecoration: "none", opacity: 0.85 }}>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{b.name}</div>
                       <div className="okas-meta">{formatTime12(b.startTime)} · {b.classDays.join(", ")}</div>

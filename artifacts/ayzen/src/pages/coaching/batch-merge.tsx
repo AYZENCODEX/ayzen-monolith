@@ -30,7 +30,7 @@ export default function BatchMerge() {
   return (
     <>
       <PageHead
-        eyebrow={<Link href="/coaching/batches">← Batches</Link>}
+        eyebrow={<Link href="/teacher/batches">← Batches</Link>}
         title={mode === "merge" ? "Merge batches" : "Migrate students"}
         sub={mode === "merge" ? "Fold other batches into one. Students already in the target are not duplicated." : "Move chosen students out of one batch into another."}
       />
@@ -69,7 +69,7 @@ function MergePanel({ list, initialTarget, initialSources }: { list: B[]; initia
     return (
       <section className="okas-card"><div className="okas-card-body">
         <p className="okas-sheet-ok"><Check size={16} /> Merged. {apply.data.moved} moved, {apply.data.duplicatesRetired} duplicate{apply.data.duplicatesRetired === 1 ? "" : "s"} retired{apply.data.archived.length ? `, ${apply.data.archived.length} batch${apply.data.archived.length === 1 ? "" : "es"} archived` : ""}.</p>
-        <Link href={`/coaching/batches/view/${target}`} className="okas-btn" data-variant="primary">Open merged batch</Link>
+        <Link href={`/teacher/batches/view/${target}`} className="okas-btn" data-variant="primary">Open merged batch</Link>
       </div></section>
     );
   }

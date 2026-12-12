@@ -28,7 +28,7 @@ export default function TeacherDetail({ id, tab }: { id: number; tab: "students"
   return (
     <>
       <PageHead
-        eyebrow={<Link href="/coaching/teachers"><ArrowLeft size={12} /> Teachers</Link>}
+        eyebrow={<Link href="/teacher/teachers"><ArrowLeft size={12} /> Teachers</Link>}
         title={t.fullName}
         sub={[t.subjects || "No subjects listed", `${roll.batches} ${roll.batches === 1 ? "batch" : "batches"}`, `${roll.students} ${roll.students === 1 ? "student" : "students"}`].join(" · ")}
         actions={
@@ -59,7 +59,7 @@ export default function TeacherDetail({ id, tab }: { id: number; tab: "students"
             ) : (
               <div className="okas-chips" style={{ padding: "4px 2px" }}>
                 {data.batches.map((b) => (
-                  <Link key={b.id} href={`/coaching/batches/view/${b.id}`} className="okas-btn" data-size="sm">
+                  <Link key={b.id} href={`/teacher/batches/view/${b.id}`} className="okas-btn" data-size="sm">
                     {b.name} <span className="okas-dim">· {b.studentCount}/{b.capacity}</span>
                   </Link>
                 ))}
@@ -81,7 +81,7 @@ export default function TeacherDetail({ id, tab }: { id: number; tab: "students"
                 </div>
                 {data.students.map((s) => (
                   <div className="okas-slist-row" key={s.studentId}>
-                    <Link href={`/coaching/students/360/${s.studentId}`} className="okas-person">
+                    <Link href={`/teacher/students/360/${s.studentId}`} className="okas-person">
                       <Av name={s.fullName} id={s.studentId} size="sm" />
                       <span>
                         <span className="okas-name">{s.fullName}</span>
@@ -98,7 +98,7 @@ export default function TeacherDetail({ id, tab }: { id: number; tab: "students"
                       {s.dueBdt > 0 ? <Pill tone="danger" dot>{bdt(s.dueBdt)} due</Pill> : <Pill tone="good">Clear</Pill>}
                     </div>
                     <div className="okas-inline" style={{ justifyContent: "flex-end" }}>
-                      <Link href={`/coaching/students/360/${s.studentId}`} className="okas-btn" data-size="sm">Open <ArrowUpRight size={12} /></Link>
+                      <Link href={`/teacher/students/360/${s.studentId}`} className="okas-btn" data-size="sm">Open <ArrowUpRight size={12} /></Link>
                     </div>
                   </div>
                 ))}
@@ -124,11 +124,11 @@ export default function TeacherDetail({ id, tab }: { id: number; tab: "students"
             <div className="okas-hint" style={{ marginBottom: 6 }}>Batches</div>
             {(t.batches ?? []).length === 0 ? <span className="okas-hint">Not assigned to any batch.</span> : (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {(t.batches ?? []).map((b) => <Link key={b.id} href={`/coaching/batches/view/${b.id}`} className="okas-btn" data-size="sm">{b.name}</Link>)}
+                {(t.batches ?? []).map((b) => <Link key={b.id} href={`/teacher/batches/view/${b.id}`} className="okas-btn" data-size="sm">{b.name}</Link>)}
               </div>
             )}
           </div>
-          <Link href={`/coaching/teachers/${id}/students`} className="okas-btn" data-size="sm" style={{ justifySelf: "start" }}>
+          <Link href={`/teacher/teachers/${id}/students`} className="okas-btn" data-size="sm" style={{ justifySelf: "start" }}>
             <Users size={13} /> See {roll.students} students
           </Link>
         </div>

@@ -27,7 +27,7 @@ export default function Inbox() {
     <>
       <nav className="okas-steps" role="tablist" aria-label="Inbox sections" style={{ marginBottom: 16 }}>
         {allowed.map((t) => (
-          <Link key={t.key} href={`/coaching/inbox?tab=${t.key}`} className="okas-step" role="tab" aria-selected={tab.key === t.key}>
+          <Link key={t.key} href={`/teacher/inbox?tab=${t.key}`} className="okas-step" role="tab" aria-selected={tab.key === t.key}>
             {t.label}
             {(badge[t.key] ?? 0) > 0 && <span className="okas-badge" data-tone={t.key === "alerts" ? "danger" : "warn"}>{badge[t.key]}</span>}
           </Link>

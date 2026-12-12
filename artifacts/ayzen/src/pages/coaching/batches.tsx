@@ -82,16 +82,16 @@ export default function BatchDashboard() {
 
                 {one && (
                   <>
-                    <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/view/${one.id}`)}><Users size={14} /> Open students</button>
-                    {status === "active" && <button role="menuitem" type="button" onClick={() => go(`/coaching/presence/batch/${one.id}`)}><CalendarDays size={14} /> Take attendance</button>}
-                    <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/syllabus/${one.id}`)}><BookOpen size={14} /> Syllabus</button>
-                    {canManage && status === "active" && <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/edit/${one.id}`)}><Pencil size={14} /> Edit batch</button>}
-                    {canMerge && status === "active" && <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/merge?target=${one.id}`)}><Users size={14} /> Merge other batches into this</button>}
-                    {canMigrate && status === "active" && <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/merge?mode=migrate&from=${one.id}`)}><Repeat size={14} /> Migrate students out of this</button>}
+                    <button role="menuitem" type="button" onClick={() => go(`/teacher/batches/view/${one.id}`)}><Users size={14} /> Open students</button>
+                    {status === "active" && <button role="menuitem" type="button" onClick={() => go(`/teacher/presence/batch/${one.id}`)}><CalendarDays size={14} /> Take attendance</button>}
+                    <button role="menuitem" type="button" onClick={() => go(`/teacher/batches/syllabus/${one.id}`)}><BookOpen size={14} /> Syllabus</button>
+                    {canManage && status === "active" && <button role="menuitem" type="button" onClick={() => go(`/teacher/batches/edit/${one.id}`)}><Pencil size={14} /> Edit batch</button>}
+                    {canMerge && status === "active" && <button role="menuitem" type="button" onClick={() => go(`/teacher/batches/merge?target=${one.id}`)}><Users size={14} /> Merge other batches into this</button>}
+                    {canMigrate && status === "active" && <button role="menuitem" type="button" onClick={() => go(`/teacher/batches/merge?mode=migrate&from=${one.id}`)}><Repeat size={14} /> Migrate students out of this</button>}
                   </>
                 )}
                 {sel.length >= 2 && canMerge && status === "active" && (
-                  <button role="menuitem" type="button" onClick={() => go(`/coaching/batches/merge?target=${sel[0].id}&sources=${sel.slice(1).map((b) => b.id).join(",")}`)}>
+                  <button role="menuitem" type="button" onClick={() => go(`/teacher/batches/merge?target=${sel[0].id}&sources=${sel.slice(1).map((b) => b.id).join(",")}`)}>
                     <Users size={14} /> Merge {sel.length} batches
                   </button>
                 )}
@@ -102,7 +102,7 @@ export default function BatchDashboard() {
                 )}
 
                 {(sel.length > 0 || canManage) && <hr />}
-                {canManage && <button role="menuitem" type="button" onClick={() => go("/coaching/batches/new")}><Plus size={14} /> Create batch</button>}
+                {canManage && <button role="menuitem" type="button" onClick={() => go("/teacher/batches/new")}><Plus size={14} /> Create batch</button>}
                 {rows.length > 0 && (
                   <button role="menuitem" type="button" onClick={() => { setSelected(selected.length === rows.length ? [] : rows.map((r) => r.id)); close(); }}>
                     <CheckSquare size={14} /> {selected.length === rows.length ? "Clear selection" : "Select all"}
@@ -129,7 +129,7 @@ export default function BatchDashboard() {
       {data && rows.length === 0 && (
         <Empty
           title={q ? `No batch matches “${q}”` : status === "active" ? "No active batches yet" : "No archived batches"}
-          action={!q && status === "active" && canManage ? <Link className="okas-btn" data-variant="primary" href="/coaching/batches/new">Create your first batch</Link> : undefined}
+          action={!q && status === "active" && canManage ? <Link className="okas-btn" data-variant="primary" href="/teacher/batches/new">Create your first batch</Link> : undefined}
         >
           {q ? "Try a different search." : "Create a batch to start enrolling students and billing monthly fees."}
         </Empty>
@@ -156,7 +156,7 @@ function BatchCard({ b, i, selected, onToggle, selectable }: { b: BatchCardRow; 
           {selected ? <CheckSquare size={19} /> : <Square size={19} />}
         </button>
       )}
-      <Link href={`/coaching/batches/view/${b.id}`} className="okas-bc-main">
+      <Link href={`/teacher/batches/view/${b.id}`} className="okas-bc-main">
         <div className="okas-bc-r1">
           <b className="okas-bc-name">{b.name}</b>
           <Pill tone={archived ? "muted" : full ? "warn" : "good"}>{archived ? "Archived" : full ? "Full" : `${left} seats`}</Pill>

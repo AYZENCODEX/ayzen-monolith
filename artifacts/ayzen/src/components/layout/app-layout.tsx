@@ -1,4 +1,5 @@
 import { ReactNode, useState, useEffect, useRef, useCallback } from "react";
+import { isOkasAdminContext } from "@/lib/okas-admin";
 import { getCurrentSubdomainApp, getModuleForPath, moduleUrl, centralUrl } from "@/lib/subdomain-app";
 import { AppSidebar } from "./app-sidebar";
 import { Menu, Mail, X, RefreshCw, Inbox, ExternalLink } from "lucide-react";
@@ -198,7 +199,12 @@ export function AppLayout({ children }: AppLayoutProps) {
   }
   // OKAS (coaching) ships its own shell: top bar, bottom tabs and a single right-hand drawer.
   // Skip the global left sidebar / mobile top bar so there is only one menu.
-  if (location === "/coaching" || location.startsWith("/coaching/")) {
+  if (location === "/teacher" || location.startsWith("/teacher/")) {
+    return <>{children}</>;
+  }
+  // Okass admin portal (/admin on the Okass host only) ships AdminShell: its own
+  // sidebar, drawer and bottom tabs. The platform /admin/* keeps the global chrome.
+  if (isOkasAdminContext(getCurrentSubdomainApp()?.id, location)) {
     return <>{children}</>;
   }
   // Okass student app: its own mobile shell (tabs, no workspace nav).

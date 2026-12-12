@@ -13,7 +13,7 @@ function Row({ inv }: { inv: InvoiceItem }) {
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
           <div style={{ minWidth: 0 }}>
-            <Link href={`/coaching/students/view/${inv.studentId}`} style={{ fontWeight: 600 }}>{inv.fullName}</Link>
+            <Link href={`/teacher/students/view/${inv.studentId}`} style={{ fontWeight: 600 }}>{inv.fullName}</Link>
             {inv.nickname && <span className="okas-hint"> ({inv.nickname})</span>}
             <div className="okas-hint">{inv.batchName} · {monthLabel(inv.period)}</div>
           </div>

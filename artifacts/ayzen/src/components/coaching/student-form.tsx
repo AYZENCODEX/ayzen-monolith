@@ -130,7 +130,7 @@ export function StudentForm(props: Props) {
 
       {formError && (
         <FormNote tone="danger">
-          {formError}{duplicateId ? <> <Link href={`/coaching/students/view/${duplicateId}`} className="okas-link">Open existing student</Link></> : null}
+          {formError}{duplicateId ? <> <Link href={`/teacher/students/view/${duplicateId}`} className="okas-link">Open existing student</Link></> : null}
         </FormNote>
       )}
 
@@ -158,7 +158,7 @@ export function StudentForm(props: Props) {
           </div>
           {!batches.isLoading && list.length === 0 && (
             <p className="okas-hint" style={{ marginTop: 8 }}>
-              No active batches. <Link href="/coaching/batches/new" className="okas-link">Create a batch first</Link>.
+              No active batches. <Link href="/teacher/batches/new" className="okas-link">Create a batch first</Link>.
             </p>
           )}
         </section>

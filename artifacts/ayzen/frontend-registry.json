@@ -1062,169 +1062,169 @@
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching",
+      "path": "/teacher",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/console",
+      "path": "/teacher/console",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/messages",
+      "path": "/teacher/messages",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/batches",
+      "path": "/teacher/batches",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/batches/new",
+      "path": "/teacher/batches/new",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/batches/edit/:id",
+      "path": "/teacher/batches/edit/:id",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/batches/progress",
+      "path": "/teacher/batches/progress",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/batches/syllabus/:id",
+      "path": "/teacher/batches/syllabus/:id",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/batches/payment",
+      "path": "/teacher/batches/payment",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/students/new",
+      "path": "/teacher/students/new",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/students",
+      "path": "/teacher/students",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/students/view/:id",
+      "path": "/teacher/students/view/:id",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/students/edit/:id",
+      "path": "/teacher/students/edit/:id",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/students/tests",
+      "path": "/teacher/students/tests",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/students/progress",
+      "path": "/teacher/students/progress",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/calendar",
+      "path": "/teacher/calendar",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/m/attendance",
+      "path": "/teacher/m/attendance",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/presence",
+      "path": "/teacher/presence",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/presence/batch/:id",
+      "path": "/teacher/presence/batch/:id",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/presence/report",
+      "path": "/teacher/presence/report",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/payments",
+      "path": "/teacher/payments",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/payments/due",
+      "path": "/teacher/payments/due",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/payments/verify",
+      "path": "/teacher/payments/verify",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/payments/invoices",
+      "path": "/teacher/payments/invoices",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/guardians",
+      "path": "/teacher/guardians",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/notes",
+      "path": "/teacher/notes",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/subscription",
+      "path": "/teacher/subscription",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
       "severity": "warning",
       "code": "MOCK_OR_STATIC_PAGE",
-      "path": "/coaching/settings",
+      "path": "/teacher/settings",
       "pageFile": "pages/coaching/page.tsx"
     },
     {
@@ -7233,7 +7233,7 @@
       }
     },
     {
-      "path": "/coaching",
+      "path": "/teacher",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7246,7 +7246,7 @@
       }
     },
     {
-      "path": "/coaching/console",
+      "path": "/teacher/console",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7259,7 +7259,7 @@
       }
     },
     {
-      "path": "/coaching/messages",
+      "path": "/teacher/messages",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7272,7 +7272,7 @@
       }
     },
     {
-      "path": "/coaching/batches",
+      "path": "/teacher/batches",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7285,7 +7285,7 @@
       }
     },
     {
-      "path": "/coaching/batches/new",
+      "path": "/teacher/batches/new",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7298,7 +7298,7 @@
       }
     },
     {
-      "path": "/coaching/batches/edit/:id",
+      "path": "/teacher/batches/edit/:id",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7311,7 +7311,7 @@
       }
     },
     {
-      "path": "/coaching/batches/progress",
+      "path": "/teacher/batches/progress",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7324,7 +7324,7 @@
       }
     },
     {
-      "path": "/coaching/batches/syllabus/:id",
+      "path": "/teacher/batches/syllabus/:id",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7337,7 +7337,7 @@
       }
     },
     {
-      "path": "/coaching/batches/payment",
+      "path": "/teacher/batches/payment",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7350,7 +7350,7 @@
       }
     },
     {
-      "path": "/coaching/students/new",
+      "path": "/teacher/students/new",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7363,7 +7363,7 @@
       }
     },
     {
-      "path": "/coaching/students",
+      "path": "/teacher/students",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7376,7 +7376,7 @@
       }
     },
     {
-      "path": "/coaching/students/view/:id",
+      "path": "/teacher/students/view/:id",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7389,7 +7389,7 @@
       }
     },
     {
-      "path": "/coaching/students/edit/:id",
+      "path": "/teacher/students/edit/:id",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7402,7 +7402,7 @@
       }
     },
     {
-      "path": "/coaching/students/tests",
+      "path": "/teacher/students/tests",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7415,7 +7415,7 @@
       }
     },
     {
-      "path": "/coaching/students/progress",
+      "path": "/teacher/students/progress",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7428,7 +7428,7 @@
       }
     },
     {
-      "path": "/coaching/calendar",
+      "path": "/teacher/calendar",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7441,7 +7441,7 @@
       }
     },
     {
-      "path": "/coaching/m/attendance",
+      "path": "/teacher/m/attendance",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7454,7 +7454,7 @@
       }
     },
     {
-      "path": "/coaching/presence",
+      "path": "/teacher/presence",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7467,7 +7467,7 @@
       }
     },
     {
-      "path": "/coaching/presence/batch/:id",
+      "path": "/teacher/presence/batch/:id",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7480,7 +7480,7 @@
       }
     },
     {
-      "path": "/coaching/presence/report",
+      "path": "/teacher/presence/report",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7493,7 +7493,7 @@
       }
     },
     {
-      "path": "/coaching/payments",
+      "path": "/teacher/payments",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7506,7 +7506,7 @@
       }
     },
     {
-      "path": "/coaching/payments/due",
+      "path": "/teacher/payments/due",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7519,7 +7519,7 @@
       }
     },
     {
-      "path": "/coaching/payments/verify",
+      "path": "/teacher/payments/verify",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7532,7 +7532,7 @@
       }
     },
     {
-      "path": "/coaching/payments/invoices",
+      "path": "/teacher/payments/invoices",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7545,7 +7545,7 @@
       }
     },
     {
-      "path": "/coaching/guardians",
+      "path": "/teacher/guardians",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7558,7 +7558,7 @@
       }
     },
     {
-      "path": "/coaching/notes",
+      "path": "/teacher/notes",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7571,7 +7571,7 @@
       }
     },
     {
-      "path": "/coaching/subscription",
+      "path": "/teacher/subscription",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],
@@ -7584,7 +7584,7 @@
       }
     },
     {
-      "path": "/coaching/settings",
+      "path": "/teacher/settings",
       "component": "CoachingPage",
       "adminOnly": false,
       "allowedRoles": [],

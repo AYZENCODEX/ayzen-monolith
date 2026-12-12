@@ -41,7 +41,7 @@ export default function MessageTemplates() {
                 <div className="okas-row" style={{ justifyContent: "space-between", gap: 8 }}>
                   <b>{t.name}</b>
                   <div className="okas-row" style={{ gap: 6 }}>
-                    <Link href={`/coaching/messages/broadcast?template=${t.id}`} className="okas-btn" data-size="sm">Use</Link>
+                    <Link href={`/teacher/messages/broadcast?template=${t.id}`} className="okas-btn" data-size="sm">Use</Link>
                     <button type="button" className="okas-btn" data-size="sm" onClick={() => { if (window.confirm("Delete this template?")) del.mutate(t.id); }}>Delete</button>
                   </div>
                 </div>

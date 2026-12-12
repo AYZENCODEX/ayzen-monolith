@@ -123,10 +123,10 @@ export default function ConsoleDashboard() {
         actions={
           <>
             <Seg options={[{ key: "14", label: "14d" }, { key: "30", label: "30d" }, { key: "60", label: "60d" }]} value={String(days)} onChange={(v) => setDays(Number(v))} />
-            <Link href="/coaching/m/attendance" className="okas-btn">
+            <Link href="/teacher/m/attendance" className="okas-btn">
               <ClipboardCheck /> Take register
             </Link>
-            <Link href="/coaching/students/new" className="okas-btn" data-variant="primary">
+            <Link href="/teacher/students/new" className="okas-btn" data-variant="primary">
               <Plus /> Enroll student
             </Link>
           </>
@@ -138,14 +138,14 @@ export default function ConsoleDashboard() {
           label="Collected this month"
           value={taka(money.collectedThisMonth)}
           tone="violet"
-          href="/coaching/payments/invoices"
+          href="/teacher/payments/invoices"
           hint={<><Spark values={collectedSpark} /> <span>{money.openInvoices} open invoices</span></>}
         />
         <Stat
           label="Dues outstanding"
           value={taka(money.duesTotal)}
           tone={money.overdueCount > 0 ? "danger" : undefined}
-          href="/coaching/payments/due"
+          href="/teacher/payments/due"
           hint={
             money.overdueCount > 0
               ? <><Pill tone="danger" dot>{money.overdueCount} overdue</Pill></>
@@ -156,13 +156,13 @@ export default function ConsoleDashboard() {
           label="Attendance"
           value={att.presentPct == null ? "—" : `${att.presentPct}%`}
           tone="accent"
-          href="/coaching/presence/report"
+          href="/teacher/presence/report"
           hint={<><Spark values={attSpark} /> <span>{att.marked ? `${att.present} present · ${att.late} late · ${att.absent} absent` : "nothing marked yet"}</span></>}
         />
         <Stat
           label="Tests this month"
           value={String(data.tests.thisMonth)}
-          href="/coaching/students/tests"
+          href="/teacher/students/tests"
           hint={data.tests.averagePct == null ? <span>no marks entered yet</span> : <span>class average {data.tests.averagePct}%</span>}
         />
       </div>
@@ -171,12 +171,12 @@ export default function ConsoleDashboard() {
         <Card
           title="Today's classes"
           sub={presence.data ? `Register state for ${dayMonth(presence.data.today)}${unmarkedClasses.length ? ` · ${unmarkedClasses.length} not finished` : ""}` : "loading register…"}
-          right={<Link href="/coaching/calendar" className="okas-link">Week view <ArrowUpRight size={12} /></Link>}
+          right={<Link href="/teacher/calendar" className="okas-link">Week view <ArrowUpRight size={12} /></Link>}
         >
           {presence.isError ? (
             <ErrorNote onRetry={() => void presence.refetch()}>Register could not load.</ErrorNote>
           ) : todayClasses.length === 0 ? (
-            <Empty title="No class scheduled today" action={<Link href="/coaching/calendar" className="okas-btn" data-size="sm">Open class calendar</Link>}>
+            <Empty title="No class scheduled today" action={<Link href="/teacher/calendar" className="okas-btn" data-size="sm">Open class calendar</Link>}>
               Check the weekly calendar to see the next session.
             </Empty>
           ) : (
@@ -202,7 +202,7 @@ export default function ConsoleDashboard() {
                       {done ? (
                         <Pill tone="good">Done</Pill>
                       ) : (
-                        <Link href={`/coaching/presence/batch/${b.id}`} className="okas-btn" data-size="sm" data-variant="primary">Mark</Link>
+                        <Link href={`/teacher/presence/batch/${b.id}`} className="okas-btn" data-size="sm" data-variant="primary">Mark</Link>
                       )}
                     </div>
                   </div>
@@ -228,7 +228,7 @@ export default function ConsoleDashboard() {
               <span><i style={{ background: "var(--ok-danger)" }} />absent</span>
             </div>
           </Card>
-          <Card title="WhatsApp" sub={`${msg.sentLast7Days} sent in the last 7 days`} right={<Link href="/coaching/messages" className="okas-link">Log</Link>}>
+          <Card title="WhatsApp" sub={`${msg.sentLast7Days} sent in the last 7 days`} right={<Link href="/teacher/messages" className="okas-link">Log</Link>}>
             <div className="okas-grid" data-cols="3">
               <div>
                 <div className="okas-stat-label">Queued</div>
@@ -256,7 +256,7 @@ export default function ConsoleDashboard() {
         <Card title="Needs attention" sub="money and messages waiting on you">
           <div className="okas-list">
             {money.pendingClaims > 0 && (
-              <Link href="/coaching/payments/verify" className="okas-list-row" data-clickable="true">
+              <Link href="/teacher/payments/verify" className="okas-list-row" data-clickable="true">
                 <div className="okas-alert-icon" data-tone="warn"><Wallet /></div>
                 <div className="okas-list-main">
                   <div className="okas-list-title">{money.pendingClaims} payment{money.pendingClaims === 1 ? "" : "s"} to verify</div>
@@ -266,7 +266,7 @@ export default function ConsoleDashboard() {
               </Link>
             )}
             {money.overdueCount > 0 && (
-              <Link href="/coaching/payments/due" className="okas-list-row" data-clickable="true">
+              <Link href="/teacher/payments/due" className="okas-list-row" data-clickable="true">
                 <div className="okas-alert-icon" data-tone="danger"><CreditCard /></div>
                 <div className="okas-list-main">
                   <div className="okas-list-title">{money.overdueCount} overdue invoice{money.overdueCount === 1 ? "" : "s"}</div>
@@ -276,7 +276,7 @@ export default function ConsoleDashboard() {
               </Link>
             )}
             {msg.failed > 0 && (
-              <Link href="/coaching/messages" className="okas-list-row" data-clickable="true">
+              <Link href="/teacher/messages" className="okas-list-row" data-clickable="true">
                 <div className="okas-alert-icon" data-tone="danger"><MessageSquareWarning /></div>
                 <div className="okas-list-main">
                   <div className="okas-list-title">{msg.failed} guardian message{msg.failed === 1 ? "" : "s"} failed</div>
@@ -286,7 +286,7 @@ export default function ConsoleDashboard() {
               </Link>
             )}
             {unmarkedClasses.length > 0 && (
-              <Link href="/coaching/presence" className="okas-list-row" data-clickable="true">
+              <Link href="/teacher/presence" className="okas-list-row" data-clickable="true">
                 <div className="okas-alert-icon" data-tone="warn"><ClipboardCheck /></div>
                 <div className="okas-list-main">
                   <div className="okas-list-title">{unmarkedClasses.length} class{unmarkedClasses.length === 1 ? "" : "es"} still unmarked</div>
@@ -301,7 +301,7 @@ export default function ConsoleDashboard() {
           </div>
         </Card>
 
-        <Card title="Most absences" sub="this window" right={<Link href="/coaching/presence/report" className="okas-link">Report</Link>}>
+        <Card title="Most absences" sub="this window" right={<Link href="/teacher/presence/report" className="okas-link">Report</Link>}>
           {data.absences.length === 0 ? (
             <Empty title="No absences recorded">Every marked class has full attendance.</Empty>
           ) : (
@@ -309,7 +309,7 @@ export default function ConsoleDashboard() {
               {data.absences.slice(0, 6).map((a) => {
                 const pct = a.marked ? (a.absences / a.marked) * 100 : 0;
                 return (
-                  <Link key={a.id} href={`/coaching/students/view/${a.id}`} className="okas-list-row" data-clickable="true">
+                  <Link key={a.id} href={`/teacher/students/view/${a.id}`} className="okas-list-row" data-clickable="true">
                     <Av name={a.name} id={a.id} size="sm" />
                     <div className="okas-list-main">
                       <div className="okas-list-title">{a.name}{a.nickname ? <span style={{ color: "var(--ok-muted)", fontWeight: 400 }}> · {a.nickname}</span> : null}</div>
@@ -330,14 +330,14 @@ export default function ConsoleDashboard() {
       <Card
         title="Batch health"
         sub="seats filled and monthly fee per active batch"
-        right={<Link href="/coaching/batches" className="okas-link">All batches <ArrowUpRight size={12} /></Link>}
+        right={<Link href="/teacher/batches" className="okas-link">All batches <ArrowUpRight size={12} /></Link>}
       >
         {batches.isLoading ? (
           <Loading rows={3} />
         ) : batches.isError ? (
           <ErrorNote onRetry={() => void batches.refetch()}>Batches could not load.</ErrorNote>
         ) : !batches.data || batches.data.length === 0 ? (
-          <Empty title="No active batches" action={<Link href="/coaching/batches/new" className="okas-btn" data-size="sm">Create batch</Link>}>
+          <Empty title="No active batches" action={<Link href="/teacher/batches/new" className="okas-btn" data-size="sm">Create batch</Link>}>
             Create a batch to start enrolling students.
           </Empty>
         ) : (
@@ -383,10 +383,10 @@ export default function ConsoleDashboard() {
       </Card>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Link href="/coaching/students" className="okas-btn" data-size="sm"><Users size={13} /> Students</Link>
-        <Link href="/coaching/payments" className="okas-btn" data-size="sm"><Wallet size={13} /> Payment batch</Link>
-        <Link href="/coaching/guardians" className="okas-btn" data-size="sm"><AlertTriangle size={13} /> Guardians</Link>
-        <Link href="/coaching/presence/report" className="okas-btn" data-size="sm"><TrendingDown size={13} /> Absent &amp; late</Link>
+        <Link href="/teacher/students" className="okas-btn" data-size="sm"><Users size={13} /> Students</Link>
+        <Link href="/teacher/payments" className="okas-btn" data-size="sm"><Wallet size={13} /> Payment batch</Link>
+        <Link href="/teacher/guardians" className="okas-btn" data-size="sm"><AlertTriangle size={13} /> Guardians</Link>
+        <Link href="/teacher/presence/report" className="okas-btn" data-size="sm"><TrendingDown size={13} /> Absent &amp; late</Link>
       </div>
     </>
   );

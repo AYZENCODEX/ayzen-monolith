@@ -88,7 +88,7 @@ export default function DeveloperKeyPage() {
             <button type="button" className="okas-btn" data-size="sm" onClick={() => void copy(curl, "curl")}>
               <Copy /> {copied === "curl" ? "Copied" : "Copy command"}
             </button>
-            <Link href="/coaching/privacy" className="okas-btn" data-size="sm" data-variant="ghost">Data access</Link>
+            <Link href="/teacher/privacy" className="okas-btn" data-size="sm" data-variant="ghost">Data access</Link>
           </div>
           <p className="okas-hint" style={{ marginTop: 10 }}>
             The response is your workspace, your role and the nav the console is allowed to render.

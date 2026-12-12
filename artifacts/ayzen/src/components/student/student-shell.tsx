@@ -93,7 +93,7 @@ const GATE_COPY: Record<GateKind, { title: string; body: string; tone: string }>
   staff: {
     title: "This is the student app",
     tone: "var(--ok-warn)",
-    body: "Staff accounts use the Okass console. Open /coaching for the admin and teacher screens.",
+    body: "Staff accounts use the Okass console. Open /teacher for the admin and teacher screens.",
   },
   unlinked: {
     title: "Account not linked yet",
@@ -132,7 +132,7 @@ function Gate({ kind, detail, onRetry }: { kind: GateKind; detail?: string; onRe
             </div>
             <div style={{ display: "flex", gap: 8, width: "100%" }}>
               {staff && (
-                <Link href="/coaching" className="student-btn-light" style={{ background: "var(--ok-accent)", color: "#fff", textDecoration: "none" }}>
+                <Link href="/teacher" className="student-btn-light" style={{ background: "var(--ok-accent)", color: "#fff", textDecoration: "none" }}>
                   Open Okass console
                 </Link>
               )}

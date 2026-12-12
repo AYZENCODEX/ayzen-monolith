@@ -90,7 +90,7 @@ export function StudentQuickView({ id, onClose, fromBatchId = null }: { id: numb
 
       {data && (
         <div className="okas-qv-foot">
-          <Link href={`/coaching/students/360/${id}`} className="okas-btn" data-variant="primary" data-block="true"><GraduationCap size={14} /> Full details</Link>
+          <Link href={`/teacher/students/360/${id}`} className="okas-btn" data-variant="primary" data-block="true"><GraduationCap size={14} /> Full details</Link>
           {canMigrate && <button type="button" className="okas-btn" data-block="true" onClick={() => setMove(true)}><Repeat size={14} /> Move batch</button>}
         </div>
       )}

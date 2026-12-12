@@ -85,7 +85,7 @@ export default function SecurityPage() {
               <div className="okas-kv-row">
                 <span className="okas-kv-k">API access</span>
                 <span className="okas-kv-v">
-                  <Link href="/coaching/developer" className="okas-link">Developer keys</Link>
+                  <Link href="/teacher/developer" className="okas-link">Developer keys</Link>
                 </span>
               </div>
             </div>
@@ -102,7 +102,7 @@ export default function SecurityPage() {
         <Card
           title="Open data requests"
           sub="Export and delete requests raised from Privacy"
-          right={<Link href="/coaching/privacy" className="okas-link">Privacy</Link>}
+          right={<Link href="/teacher/privacy" className="okas-link">Privacy</Link>}
         >
           {requests.isLoading ? (
             <Loading rows={3} />

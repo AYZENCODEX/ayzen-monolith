@@ -25,7 +25,7 @@ export default function StudentEnroll() {
       setSaved(`${v.fullName} enrolled.`);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
-      navigate(`/coaching/students/view/${r.student.id}`);
+      navigate(`/teacher/students/view/${r.student.id}`);
     }
   }
 

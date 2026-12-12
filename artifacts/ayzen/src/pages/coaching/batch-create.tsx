@@ -9,7 +9,7 @@ export default function BatchCreate() {
   const create = useCreateBatch();
   async function onSubmit(value: BatchInput) {
     await create.mutateAsync(value);
-    navigate("/coaching/batches");
+    navigate("/teacher/batches");
   }
   return (
     <>

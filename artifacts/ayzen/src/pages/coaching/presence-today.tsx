@@ -38,7 +38,7 @@ function BatchCard({ b }: { b: PresenceBatch }) {
         )}
         {b.sessionStatus !== "cancelled" && b.enrolled > 0 && (
           <Link
-            href={`/coaching/presence/batch/${b.id}`}
+            href={`/teacher/presence/batch/${b.id}`}
             className="okas-btn"
             data-size="sm"
             style={{ marginTop: 12, display: "inline-flex" }}
@@ -73,7 +73,7 @@ export default function PresenceToday() {
       {data && (sorted.length === 0 ? (
         <Empty
           title="No active batches"
-          action={<Link href="/coaching/batches/new" className="okas-btn" data-size="sm">Create a batch</Link>}
+          action={<Link href="/teacher/batches/new" className="okas-btn" data-size="sm">Create a batch</Link>}
         >
           Create a batch to start taking attendance.
         </Empty>

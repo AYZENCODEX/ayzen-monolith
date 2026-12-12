@@ -287,7 +287,7 @@ export default function BatchSyllabus({ id }: { id: number }) {
         <ErrorNote onRetry={() => refetch()}>
           {notFound ? "Batch not found." : "Could not load the syllabus."}
         </ErrorNote>
-        <Link href="/coaching/batches/progress" className="okas-btn" data-size="sm" style={{ alignSelf: "flex-start" }}>Back to progress</Link>
+        <Link href="/teacher/batches/progress" className="okas-btn" data-size="sm" style={{ alignSelf: "flex-start" }}>Back to progress</Link>
       </div>
     );
   }
@@ -303,7 +303,7 @@ export default function BatchSyllabus({ id }: { id: number }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <PageHead
-        eyebrow={<><Link href="/coaching/batches" className="okas-link">Batches</Link> · <Link href={`/coaching/batches/${batch.id}`} className="okas-link">{batch.name}</Link></>}
+        eyebrow={<><Link href="/teacher/batches" className="okas-link">Batches</Link> · <Link href={`/teacher/batches/${batch.id}`} className="okas-link">{batch.name}</Link></>}
         title="Syllabus"
         sub={`${batch.subject} · ${batch.classLevel}${archived ? " · archived" : ""}`}
         actions={<PaceBadge progress={progress} />}

@@ -8,7 +8,7 @@ import {
 test("admin and dev both land on /admin/dashboard, never /coaching or /dashboard", () => {
   for (const role of ["admin", "dev"]) {
     assert.equal(resolvePostLoginPath(role), "/admin/dashboard");
-    assert.notEqual(resolvePostLoginPath(role), "/coaching");
+    assert.notEqual(resolvePostLoginPath(role), "/teacher");
     assert.notEqual(resolvePostLoginPath(role), "/dashboard");
   }
 });
@@ -25,7 +25,7 @@ test("isAdminAreaPath matches /admin and children only", () => {
   assert.equal(isAdminAreaPath("/admin/dashboard"), true);
   assert.equal(isAdminAreaPath("/admin/users?page=2"), true);
   assert.equal(isAdminAreaPath("/administer"), false);
-  assert.equal(isAdminAreaPath("/coaching"), false);
+  assert.equal(isAdminAreaPath("/teacher"), false);
   assert.equal(isAdminAreaPath(undefined), false);
 });
 
@@ -36,7 +36,7 @@ test("platform admin area defeats the module subdomain scope guard", () => {
   // A normal user never gets the exemption — the scope guard still applies.
   assert.equal(defeatsModuleScope("/admin/dashboard", "user"), false);
   // Admin pages the exemption doesn't cover (module paths) keep normal scoping.
-  assert.equal(defeatsModuleScope("/coaching/students", "admin"), false);
+  assert.equal(defeatsModuleScope("/teacher/students", "admin"), false);
 });
 
 test("denied page sends normal users home, admins back to the admin area", () => {

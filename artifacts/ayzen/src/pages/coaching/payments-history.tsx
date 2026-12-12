@@ -13,7 +13,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "nume
 function Row({ p }: { p: PaymentRow }) {
   return (
     <div className="okas-table-row" data-cols="history">
-      <span><Link href={`/coaching/students/view/${p.studentId}`} style={{ fontWeight: 600 }}>{p.fullName}</Link><em className="okas-hint" style={{ display: "block" }}>{p.batchName} · {monthLabel(p.period)}</em></span>
+      <span><Link href={`/teacher/students/view/${p.studentId}`} style={{ fontWeight: 600 }}>{p.fullName}</Link><em className="okas-hint" style={{ display: "block" }}>{p.batchName} · {monthLabel(p.period)}</em></span>
       <span>{taka(p.amount)}</span>
       <span style={{ textTransform: "capitalize" }}>{p.method}{p.source !== "manual" ? ` · ${p.source}` : ""}</span>
       <span><Pill tone={TONE[p.status]}>{LABEL[p.status]}</Pill>{p.rejectReason && <em className="okas-hint" style={{ display: "block" }}>{p.rejectReason}</em>}</span>

@@ -74,10 +74,10 @@ export const MODULES = Object.freeze([
   defineModule({
     id: "okas", label: "OKAS", uidPrefix: "OKS", order: 9,
     description: "OKAS — coaching centre: batches, students, attendance, syllabus and fees.",
-    homePath: "/coaching",
+    homePath: "/teacher",
     // /student, /portal and /student-portal are the Okass student app + portal (route-config.tsx "OKAS (coaching)").
-    // Without them the scope guard treated a student on the Okass host as out of scope and bounced them to /coaching.
-    routePrefixes: ["/coaching", "/student", "/student-portal", "/portal"],
+    // Without them the scope guard treated a student on the Okass host as out of scope and bounced them to the console.
+    routePrefixes: ["/teacher", "/coaching", "/student", "/student-portal", "/portal"],
     hostEnv: "OKAS_HOSTS", defaultHost: "okass.ayzen.tech",
     telegramBot: "okas", clerkApp: "okas", oidcClientId: "okas", mcpEndpoint: null,
   }),

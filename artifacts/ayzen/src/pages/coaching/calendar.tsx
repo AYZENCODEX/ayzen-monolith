@@ -68,8 +68,8 @@ export default function ClassCalendar() {
         sub="every active batch plotted on its weekly class days"
         actions={
           <>
-            <Link href="/coaching/presence" className="okas-btn">Take attendance</Link>
-            <Link href="/coaching/batches/new" className="okas-btn" data-variant="primary">New batch</Link>
+            <Link href="/teacher/presence" className="okas-btn">Take attendance</Link>
+            <Link href="/teacher/batches/new" className="okas-btn" data-variant="primary">New batch</Link>
           </>
         }
       />
@@ -148,7 +148,7 @@ export default function ClassCalendar() {
                     <Pill tone="info" >{b.subject}</Pill>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", flexWrap: "wrap" }}>
-                    <Link href={`/coaching/presence/batch/${b.id}`} style={{ fontSize: 13, fontWeight: 600 }}>{b.name}</Link>
+                    <Link href={`/teacher/presence/batch/${b.id}`} style={{ fontSize: 13, fontWeight: 600 }}>{b.name}</Link>
                     <span className="okas-meta" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                       <Users size={11} /> {b.enrolled}/{b.capacity}
                     </span>
@@ -164,7 +164,7 @@ export default function ClassCalendar() {
 
       <Card title="Weekly timetable" sub="all active batches sorted by start time">
         {(batches ?? []).length === 0 ? (
-          <Empty title="No active batches" action={<Link href="/coaching/batches/new" className="okas-btn" data-size="sm" data-variant="primary">Create a batch</Link>}>
+          <Empty title="No active batches" action={<Link href="/teacher/batches/new" className="okas-btn" data-size="sm" data-variant="primary">Create a batch</Link>}>
             The calendar fills up as soon as you create a batch with class days.
           </Empty>
         ) : (
@@ -177,7 +177,7 @@ export default function ClassCalendar() {
                 {[...(batches ?? [])].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((b) => (
                   <tr key={b.id}>
                     <td>
-                      <Link href={`/coaching/batches/edit/${b.id}`} className="okas-name" style={{ display: "block" }}>{b.name}</Link>
+                      <Link href={`/teacher/batches/edit/${b.id}`} className="okas-name" style={{ display: "block" }}>{b.name}</Link>
                       <span className="okas-meta">{b.subject} · {b.classLevel}</span>
                     </td>
                     <td className="okas-dim">{formatSchedule(b).split(" · ")[0]}</td>

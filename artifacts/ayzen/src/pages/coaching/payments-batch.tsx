@@ -30,7 +30,7 @@ function BatchRow({ b }: { b: BatchCollection }) {
             </div>
           </>
         )}
-        <Link href={`/coaching/payments/invoices?batchId=${b.id}`} className="okas-btn" data-size="sm" style={{ alignSelf: "flex-start" }}>Invoices</Link>
+        <Link href={`/teacher/payments/invoices?batchId=${b.id}`} className="okas-btn" data-size="sm" style={{ alignSelf: "flex-start" }}>Invoices</Link>
       </div>
     </Card>
   );
@@ -68,7 +68,7 @@ function Body({ d }: { d: PaymentsOverview }) {
       {d.pendingClaims > 0 && (
         <div className="okas-note" data-tone="warn" role="status">
           {d.pendingClaims} payment {d.pendingClaims === 1 ? "claim is" : "claims are"} waiting.{" "}
-          <Link href="/coaching/payments/verify" style={{ fontWeight: 600, textDecoration: "underline" }}>Review now</Link>
+          <Link href="/teacher/payments/verify" style={{ fontWeight: 600, textDecoration: "underline" }}>Review now</Link>
         </div>
       )}
       <SummaryStrip s={d.totals} />
@@ -94,7 +94,7 @@ function Body({ d }: { d: PaymentsOverview }) {
       {generate.isError && <p role="alert" className="okas-err">{(generate.error as CoachingApiError).message}</p>}
 
       {d.batches.length === 0 ? (
-        <Empty title="No batches yet" action={<Link href="/coaching/batches/new" className="okas-btn">Create a batch</Link>}>
+        <Empty title="No batches yet" action={<Link href="/teacher/batches/new" className="okas-btn">Create a batch</Link>}>
           Create a batch to start billing.
         </Empty>
       ) : (
@@ -121,8 +121,8 @@ export default function PaymentsBatch() {
         sub="This month's billing per batch, and what is still to collect."
         actions={
           <div style={{ display: "flex", gap: 8 }}>
-            <Link href="/coaching/payments/due" className="okas-btn" data-size="sm">Due list</Link>
-            <Link href="/coaching/payments/invoices" className="okas-btn" data-size="sm">All invoices</Link>
+            <Link href="/teacher/payments/due" className="okas-btn" data-size="sm">Due list</Link>
+            <Link href="/teacher/payments/invoices" className="okas-btn" data-size="sm">All invoices</Link>
           </div>
         }
       />
