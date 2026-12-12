@@ -2,6 +2,7 @@ import { Router } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { invoiceNumber } from "@ayzen/coaching-core";
+import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import {
   applyGatewayPayment,
@@ -61,7 +62,7 @@ async function loadInvoice(workspaceId: number, invoiceId: number): Promise<Invo
 }
 
 /** GET /coaching/invoices/:id/pdf — one A4 invoice, streamed inline. */
-router.get("/invoices/:id/pdf", async (req, res) => {
+router.get("/invoices/:id/pdf", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "payments.view");
   if (!m) return;
   const id = Number(req.params.id);
@@ -113,7 +114,7 @@ router.get("/invoices/:id/pdf", async (req, res) => {
 });
 
 /** POST /coaching/invoices/:id/gateway-link — build the signed hosted-checkout redirect. */
-router.post("/invoices/:id/gateway-link", async (req, res) => {
+router.post("/invoices/:id/gateway-link", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "payments.verify", { write: true });
   if (!m) return;
 

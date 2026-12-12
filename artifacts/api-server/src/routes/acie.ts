@@ -4,7 +4,8 @@ import { acieEngine, type AcieContext, type AnalysisInput, type Json } from "../
 import { getCurrentTraceContext } from "../lib/trace-context";
 
 const router = Router();
-router.use(requireAuth);
+// Scoped (OKASS Android Phase 1B / F2): see routes/new-engines.ts.
+router.use("/acie", requireAuth);
 
 function objectBody(value: unknown): Json {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Request body must be an object");

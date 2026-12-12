@@ -146,7 +146,7 @@ const RESPONSE_TYPES_SUPPORTED = ["code"] as const;
 
 // W1-P3 — static capability lists; each one mirrors enforcement elsewhere (see the interface above).
 const CODE_CHALLENGE_METHODS_SUPPORTED = ["S256"] as const;
-const GRANT_TYPES_SUPPORTED = ["authorization_code"] as const;
+const GRANT_TYPES_SUPPORTED = ["authorization_code", "refresh_token"] as const;
 const TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED = ["none", "client_secret_post"] as const;
 const SUBJECT_TYPES_SUPPORTED = ["public"] as const;
 const RESPONSE_MODES_SUPPORTED = ["query"] as const;

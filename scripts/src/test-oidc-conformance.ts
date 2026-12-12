@@ -198,7 +198,8 @@ test("5. grants: token endpoint accepts exactly the advertised grant types", () 
   const tok = stripComments(read(`${API}/routes/oidc-token.ts`));
   const m = tok.match(/const SUPPORTED_GRANT_TYPE = "([a-z_]+)"/);
   assert.ok(m, "SUPPORTED_GRANT_TYPE not found in routes/oidc-token.ts");
-  assert.deepEqual(meta.grant_types_supported, [m[1]], "discovery grant_types_supported drifted from the token route");
+  assert.deepEqual(meta.grant_types_supported, [m[1], "refresh_token"], "discovery grant_types_supported drifted from the token route");
+  assert.match(tok, /const REFRESH_GRANT_TYPE = "refresh_token"/);
 });
 
 test("5. response_types / subject types / signing alg match what the provider issues", () => {

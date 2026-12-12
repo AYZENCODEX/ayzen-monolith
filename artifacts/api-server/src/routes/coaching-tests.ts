@@ -9,7 +9,8 @@ import {
   percentOf,
   validateTestInput,
 } from "@ayzen/coaching-core";
-import { testResultDedupeKey } from "@ayzen/coaching-core";
+import { testResultDedupeKey, todayInDhaka } from "@ayzen/coaching-core";
+import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { notifyStudent } from "../lib/coaching-messaging";
 
@@ -22,8 +23,9 @@ import { notifyStudent } from "../lib/coaching-messaging";
  */
 const router = Router();
 
+/** "Today" is the teacher's day in Dhaka. The UTC date lags by 6 hours: from 00:00 to 06:00 in Dhaka it said yesterday, so today's test was rejected as "in the future". */
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInDhaka();
 }
 
 async function refreshMastery(workspaceId: number, studentId: number, topicId: number | null): Promise<void> {
@@ -54,7 +56,7 @@ async function refreshMastery(workspaceId: number, studentId: number, topicId: n
 }
 
 /** GET /coaching/tests — the batch's papers, newest first, with entry progress. */
-router.get("/tests", async (req, res) => {
+router.get("/tests", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "students.view");
   if (!m) return;
 
@@ -97,7 +99,7 @@ router.get("/tests", async (req, res) => {
 });
 
 /** GET /coaching/tests/:id — one paper plus its marks sheet. */
-router.get("/tests/:id", async (req, res) => {
+router.get("/tests/:id", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "students.view");
   if (!m) return;
   const id = Number(req.params.id);
@@ -153,7 +155,7 @@ router.get("/tests/:id", async (req, res) => {
 });
 
 /** POST /coaching/tests — create the paper. */
-router.post("/tests", async (req, res) => {
+router.post("/tests", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "tests.enter", { write: true });
   if (!m) return;
 
@@ -185,7 +187,7 @@ router.post("/tests", async (req, res) => {
 });
 
 /** PATCH /coaching/tests/:id — fix a title, date or full marks (not the marks already entered). */
-router.patch("/tests/:id", async (req, res) => {
+router.patch("/tests/:id", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "tests.enter", { write: true });
   if (!m) return;
   const id = Number(req.params.id);
@@ -221,7 +223,7 @@ router.patch("/tests/:id", async (req, res) => {
 });
 
 /** DELETE /coaching/tests/:id — removes the paper and its marks. */
-router.delete("/tests/:id", async (req, res) => {
+router.delete("/tests/:id", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "messaging.send", { write: true });
   if (!m) return;
   const id = Number(req.params.id);
@@ -235,7 +237,7 @@ router.delete("/tests/:id", async (req, res) => {
 });
 
 /** POST /coaching/tests/:id/marks — enter the whole sheet at once: [{ studentId, marks, note, fileUrl, fileName }]. */
-router.post("/tests/:id/marks", async (req, res) => {
+router.post("/tests/:id/marks", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "tests.enter", { write: true });
   if (!m) return;
   const id = Number(req.params.id);
@@ -333,7 +335,7 @@ router.post("/tests/:id/marks", async (req, res) => {
  * POST /coaching/tests/:id/results/:studentId/file — attach a scanned answer script.
  * The client uploads the file and sends us the resulting link; we only record it against the result row.
  */
-router.post("/tests/:id/results/:studentId/file", async (req, res) => {
+router.post("/tests/:id/results/:studentId/file", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "tests.enter", { write: true });
   if (!m) return;
   const id = Number(req.params.id);
@@ -359,7 +361,7 @@ router.post("/tests/:id/results/:studentId/file", async (req, res) => {
 });
 
 /** GET /coaching/students/:id/progress — the parent-facing progress card: series, trend, mastery, grades. */
-router.get("/students/:id/progress", async (req, res) => {
+router.get("/students/:id/progress", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "students.view");
   if (!m) return;
   const studentId = Number(req.params.id);

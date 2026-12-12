@@ -71,6 +71,16 @@
  *     `getActiveKeypair()`/`resolveVerificationKeys()` for PUBLIC keys
  *     (verification), and never touches `privateKey` at all.
  *
+ * UPDATE — OKASS Android Phase 1A (finding F1): token-type check.
+ * `verifyOidcAccessToken()` now also requires the verified JOSE header
+ * `typ` to be `at+jwt` (RFC 9068), which `issueOidcAccessToken()` now sets.
+ * Reason: ID tokens and back-channel logout tokens are signed with the same
+ * key and issuer and carry `sub`/`aud`/`exp`/`iat`, so they used to pass as
+ * access tokens. Failure reason: `"wrong_token_type"`. Access tokens minted
+ * BEFORE this change have no `typ` and are rejected; they live at most 60
+ * minutes (`ACCESS_TOKEN_TTL_SECONDS`), so affected clients re-authenticate
+ * once after deploy. No other verification branch changed.
+ *
  * UPDATE — Season 5, Phase 10a: Introspection Endpoint.
  *
  * `VerifiedOidcAccessToken` now also carries `exp`/`iat` (both unix
@@ -92,6 +102,7 @@
  */
 import jwt from "jsonwebtoken";
 import { resolveVerificationKeys } from "./jwt-keys";
+import { ACCESS_TOKEN_JWT_TYP } from "./oidc-access-token";
 import { resolveIssuer } from "./oidc-discovery";
 import { parseScopeString } from "./oidc-scope-validation";
 
@@ -109,7 +120,19 @@ export interface VerifiedOidcAccessToken {
 
 export type OidcAccessTokenVerificationResult =
   | { ok: true; token: VerifiedOidcAccessToken }
-  | { ok: false; reason: "malformed" | "invalid_signature" | "expired" | "invalid_issuer" | "unknown_kid" | "missing_subject" };
+  | { ok: false; reason: "malformed" | "invalid_signature" | "expired" | "invalid_issuer" | "unknown_kid" | "missing_subject" | "wrong_token_type" };
+
+/**
+ * RFC 9068 §4: a resource server MUST reject a JWT whose `typ` is not
+ * `at+jwt` / `application/at+jwt` (media-type names compare case-insensitively,
+ * RFC 2045 §5.1). Applied only to a header whose signature already verified, so
+ * the value is one this provider itself wrote.
+ */
+function isAccessTokenTyp(typ: unknown): boolean {
+  if (typeof typ !== "string") return false;
+  const t = typ.toLowerCase();
+  return t === ACCESS_TOKEN_JWT_TYP || t === `application/${ACCESS_TOKEN_JWT_TYP}`;
+}
 
 /**
  * Reads a JWT's header (`alg`/`kid`) without verifying the signature — used
@@ -153,13 +176,17 @@ export function verifyOidcAccessToken(rawToken: string): OidcAccessTokenVerifica
   }
 
   let decoded: Record<string, unknown> | null = null;
+  let verifiedTyp: unknown;
   let sawExpiredCandidate = false;
   for (const candidate of resolveVerificationKeys(header.kid)) {
     try {
-      decoded = jwt.verify(rawToken, candidate.publicKey, {
+      const complete = jwt.verify(rawToken, candidate.publicKey, {
         algorithms: ["RS256"],
         issuer: resolveIssuer(),
-      }) as Record<string, unknown>;
+        complete: true,
+      }) as unknown as { header: { typ?: unknown }; payload: Record<string, unknown> };
+      decoded = complete.payload;
+      verifiedTyp = complete.header?.typ;
       break;
     } catch (err) {
       // A key that rejects for EXPIRY (as opposed to a bad signature/
@@ -183,6 +210,17 @@ export function verifyOidcAccessToken(rawToken: string): OidcAccessTokenVerifica
       return { ok: false, reason: "expired" };
     }
     return { ok: false, reason: "invalid_signature" };
+  }
+
+  // Token-type check (Phase 1A / F1). The signature, issuer and expiry already
+  // verified above, so `typ` is a header this provider signed. An ID token
+  // (`oidc-id-token.ts`) or back-channel logout token
+  // (`oidc-logout-propagation.ts`) has the same key, `iss`, `sub`, `aud`, `exp`
+  // and `iat` as an access token and would otherwise be accepted as one by
+  // every Bearer route (`getUserFromToken()` -> full user role). Checked after
+  // verification so an expired or forged token keeps its more specific reason.
+  if (!isAccessTokenTyp(verifiedTyp)) {
+    return { ok: false, reason: "wrong_token_type" };
   }
 
   const aud = decoded.aud;

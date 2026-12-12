@@ -21,7 +21,10 @@ import {
 } from "../lib/new-engines";
 
 const router = Router();
-router.use(requireAuth);
+// Scoped (OKASS Android Phase 1B / F2): a pathless router.use(requireAuth) here
+// authenticated every request that reached this router, including unrelated
+// routers mounted after it. Auth is now limited to this router's own prefix.
+router.use("/new-engines", requireAuth);
 
 function body(req: { body?: unknown }): JsonObject {
   if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) throw new Error("Request body must be an object");

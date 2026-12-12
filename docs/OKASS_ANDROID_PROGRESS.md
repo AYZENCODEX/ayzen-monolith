@@ -1,0 +1,408 @@
+# OKASS Android — progress
+
+## Phase tracker
+
+| Phase | Deliverable | Status |
+|---|---|---|
+| 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
+| 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
+| 2–14 | See roadmap | NOT STARTED |
+
+## Phase 1 split (one session each)
+
+The roadmap's Phase 1 is too large for one bounded session, so it is run as four sub-phases in the order Phase 0 recommended:
+
+| Sub-phase | Scope | Status |
+|---|---|---|
+| **1A** | F1: an ID token (and a logout token) must not be accepted as an API access token | **COMPLETE** (source + tests; see below) |
+| **1B** | F2: add explicit `requireAuth` to the 29 implicit routes, **then** scope the two pathless `router.use(requireAuth)` calls; review later routers | **COMPLETE** (source + structural tests; see below) |
+| **1C** | Auth / wrong-role / owner tests (**1C-X**); cross-workspace (IDOR) tests (**1C-Y**); owner-mutation review | **COMPLETE** at the route-gate and query-shape level; DB-backed cases **BLOCKED** (see below) |
+| **1D-X** | F7 client allow-list, F10 platform-admin-only plan changes, F4 guardian lookup by id | **COMPLETE** (source + tests; typecheck BLOCKED) |
+| **1D-Y** | F3 refresh-token grant, F5 audit entries, versioned API contract + response-shape tests | **COMPLETE** (source + tests; typecheck and DB runs BLOCKED) |
+
+## Snapshot
+
+- Input: `ayzen-monolith-main.zip`, SHA-256 `2f7fe9f6a5df3f548256caaf6edd7068b3f0ec2f3953f78b7daec89cfe9d14d5`.
+- The ZIP has no `.git`, so the original branch and commit are **UNVERIFIED**. A throwaway local baseline was used to check that only these two docs changed.
+- No `AGENTS.md` or `CLAUDE.md` at the root. Read: `replit.md`, `.agents/memory/MEMORY.md`.
+- Repo expects Node 24 (`.nvmrc`) and pnpm 10.26.1. This session had Node 22, no pnpm, no network, no PostgreSQL.
+
+## Android project check and decision
+
+- No Android project: no `AndroidManifest.xml`, `gradlew`, `*.gradle*` or `*.kt` in the ZIP.
+- Kotlin + Jetpack Compose is compatible: the app is a plain HTTPS/JSON client.
+- Location: `okass-android/` at the root. It is outside the `pnpm-workspace.yaml` globs.
+- Application ID: `tech.ayzen.okass` (**provisional**, owner to confirm).
+
+## Request authentication pipeline (traced)
+
+1. `app.ts`: trace and gateway context, security headers, CORS (no `Origin`, as from a native app, is allowed), cookie parser, module request context, body parsers, sanitizers.
+2. `/api`: `globalLimiter` → `moduleHostApiGuard` (off by default) → `roleHostApiGate` (off unless `ROLE_HOSTS_ENABLED=1`) → `apiKeyScopeGate` (scoped API keys only) → router. None of these sets `req.user`.
+3. `middlewares/auth.ts` `requireAuth` → `getTokenFromReq` (Bearer, then cookie) → `getUserFromToken` (`lib/auth-utils.ts`): API key, session JWT, OIDC access token, external JWT, then opt-in legacy. Sets `req.user`.
+4. `lib/coaching-access.ts` `requireCoachingPermission` → `getRequestUser` (`req.user` only) → `loadMembership` → `can(role, permission)` → paused check on writes. The workspace always comes from the server.
+
+Roles are `owner` (all permissions) and `assistant` (a fixed list). The app must require `role === "owner"` from `GET /api/coaching/me`, and must not auto-call `POST /api/coaching/workspace`.
+
+## Authentication decision
+
+**Use OIDC Authorization Code + PKCE (S256) with a public client, in the system browser (Custom Tabs, AppAuth-Android, Apache-2.0).** The server supports it in source: discovery, `/oidc/authorize`, `/oidc/token` with auth method `none`. It has not been run end to end.
+
+Why: the password and step-up (the default `LOGIN_STEP_UP_POLICY` is `always`) stay on AYZEN's own pages.
+
+Owner actions before Phase 3:
+1. Register a client through `POST /api/admin/oidc-clients` (dev/admin). It is created public, approved and first-party. Suggested `clientId` `okass-android`, scopes `openid profile email`.
+2. Choose the redirect URI. An HTTPS App Link is recommended and needs `/.well-known/assetlinks.json` on that host. A custom scheme such as `tech.ayzen.okass:/oauth2redirect` is accepted by the admin path's validation, but not by dynamic registration.
+3. Confirm the production issuer URL (`AYZEN_OIDC_ISSUER` or `APP_URL`).
+
+Fallback (not selected): `/api/auth/login` + step-up + `/api/auth/refresh` gives a 7-day refreshable, revocable session, but the app would handle the password and every step-up method itself.
+
+## Findings (Phase 1 input)
+
+### F1 — An OIDC ID token is accepted as an API access token (high) — **FIXED in 1A** (see "Phase 1A" below)
+ID tokens and access tokens use the same key and issuer. `verifyOidcAccessToken` checks RS256, issuer, string `aud`, numeric `sub`, `exp`, `iat`, all of which an ID token has. `getUserFromToken` then grants the user's full role.
+**Reproduced** with the repo's `oidc-id-token.ts` and `oidc-access-token-verification.ts`: result `{ok:true, userId:42, scopes:[]}`. The `jsonwebtoken` package was replaced by a small `node:crypto` stand-in, and keys, issuer, logger and scope parser were stubbed. Not run against a live server.
+Fix direction: mark access tokens (for example `typ: at+jwt`) and require it; reject ID tokens. Add a regression test.
+
+Related (source only): `requireAuth` checks neither audience nor scopes, so an access token issued to **any** approved client has the user's full `/api` access.
+
+### F2 — Pathless `router.use(requireAuth)` leaks to later routers (high, predicted) — **FIXED in 1B** (see "Phase 1B" below)
+`routes/new-engines.ts:24` and `routes/acie.ts:7` call `router.use(requireAuth)` with no path, and both are mounted with no prefix before the coaching routers. By Express router semantics, every request that reaches them must authenticate. **Not confirmed at runtime** (Express not installable here).
+
+Predicted effects:
+- 29 coaching routes, including the console summary, subscription, messages, privacy, tests, notes and invoice PDF, are authenticated only by this side effect.
+- Anonymous callers of later public routes get 401, including the Resend, Clerk, coaching gateway and WhatsApp webhooks.
+
+Check on a deployment: `curl -i https://<api-host>/api/webhooks/coaching/whatsapp`. A 401 with `"code":"NO_TOKEN"` confirms it.
+
+**Fix order matters:** first add explicit `requireAuth` to the 29 routes (marked **I** in the matrix), then scope the two `router.use` calls. Doing it the other way round makes those routes return 401 to everyone. Then review every other router mounted after line `router.use(newEnginesRouter)` for the same dependency.
+
+### F3 — No refresh-token grant (affects Phase 3)
+`/oidc/token` returns a `refresh_token` but accepts only `grant_type=authorization_code`. Access tokens last 60 minutes. Without a change, the app re-runs the browser authorization each hour (possibly silent while the 7-day web session cookie lives; UNVERIFIED). Smallest change: add a `refresh_token` grant with rotation and revocation. Owner decision for Phase 1.
+
+### F4 — Guardian phone numbers in URL paths (privacy)
+`GET /api/coaching/guardians/:phone` puts the phone in the path. `app.ts` logs the path and stores it in `request_metrics.route`.
+
+### F5 — No audit-log entry for money and roster mutations
+`coaching-payments`, `-students`, `-batches` and `-ops` never call `writeAudit`. Payments keep `claimedBy`/`verifiedBy` columns only; void keeps a note. Needed before Phase 10.
+
+### F6 — Other notes
+- Assistants can read the console summary, which includes dues and collections.
+- `loadMembership` picks the lowest workspace ID; a user who is assistant there and owner elsewhere is rejected by an owner-only app.
+- `authLimiter` (10 per 15 min per IP) covers login, step-up, authorize and token. One sign-in uses several; hourly re-authorization adds to it.
+- Attendance has no version token (last write wins) and saving it can queue guardian alerts.
+- "Collected" comes from verified payments in console and revenue, but from paid invoices in `admin/costs`.
+- Guardians list is unpaginated.
+
+## Migrations
+
+The boot path runs the `MIGRATIONS` array in `lib/schema-migrations.ts` (from `index.ts`), not the `.sql` files. `lib/migration-registry.ts` is a service-routing matrix, not a database registry. Failed statements are logged and skipped, so applied state on a real database is **UNVERIFIED**.
+
+Name-level comparison of files 130–152 (tables, indexes, added columns, constraints):
+- 132–141, 143–147, 150–152: all names present.
+- 142: constraint `coaching_notes_visibility_chk` not found.
+- 148, 149 (Nexta): not present. Outside OKASS scope.
+
+This does not compare column definitions.
+
+## Roadmap corrections
+
+- Console summary is `/api/coaching/console/summary`.
+- coaching-core now has 133 tests (roadmap says 117).
+- The runtime migration list is not the `migrations/` folder.
+- Subscription, bills, messages, privacy and similar routes do not declare auth themselves (F2).
+
+## Tests run
+
+| Command | Result |
+|---|---|
+| `cd packages/coaching-core && node --test` | exit 0; tests 133, pass 133, fail 0, skipped 0 |
+| `cd artifacts/api-server && tsx --test src/lib/<file>` for `coaching-okas-fixes` (5), `coaching-okas-invoice-fixes` (7), `coaching-okas-ten-fixes` (3), `okas-load-foundations` (4), `okas-source-regressions` (7) `.test.ts` | each exit 0; 26 pass, 0 fail |
+| same for `coaching-gateway.db.test.ts`, `okas-regressions.db.test.ts` | **BLOCKED**: exit 1, packages `drizzle-orm` / `pg` not installed; no database |
+| API typecheck | **BLOCKED**: dependencies not installed |
+| F1 probe (temporary, not committed) | 1 pass: ID token accepted |
+
+To finish the blocked checks: `pnpm install --frozen-lockfile`, `pnpm --filter @workspace/api-server typecheck`, then `test:okas-regressions` and `test:coaching-gateway-db` against a disposable database (see `replit.md`).
+
+## UNVERIFIED
+
+Live behavior of any endpoint; production host and environment flags; web login `return_to` through step-up; database time zone and applied migrations; some request and nested response shapes (marked in the matrix).
+
+## Changed files
+
+Phase 0: `docs/OKASS_ANDROID_PROGRESS.md`, `docs/OKASS_ANDROID_API_MATRIX.md` (new).
+
+Phase 1A:
+- `artifacts/api-server/src/lib/oidc-access-token.ts` (typ header, exported constant)
+- `artifacts/api-server/src/lib/oidc-access-token-verification.ts` (typ check, `wrong_token_type`)
+- `artifacts/api-server/src/lib/auth-utils.ts` (comment only)
+- `scripts/src/test-oidc-access-token-type.ts` (new, 14 tests)
+- `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1A.md` (new)
+- `docs/OKASS_ANDROID_PROGRESS.md` (this file)
+
+Phase 1B:
+- `artifacts/api-server/src/routes/{coaching-console,coaching-gateway,coaching-billing,coaching-messages,coaching-privacy,coaching-tests,coaching-notes}.ts` (explicit `requireAuth` on 29 routes)
+- `artifacts/api-server/src/routes/new-engines.ts`, `acie.ts` (auth scoped to `/new-engines`, `/acie`)
+- `artifacts/api-server/src/routes/api-keys.ts` (`requireAuth` on `GET /api-keys/scopes`)
+- `artifacts/api-server/src/lib/route-auth-pipeline.test.ts` (new, 6 tests)
+- `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1B.md` (new), `docs/OKASS_ANDROID_API_MATRIX.md` (29 rows I→E), this file
+
+## Phase 1A — F1 token-type separation (2026-12-12)
+
+**Status: COMPLETE** against the acceptance wording for this sub-phase: the fix is in source, a regression test fails on the original code and passes on the fixed code, and the existing tests that can run here show identical results before and after. Not yet run with the real `jsonwebtoken` package or against a live server (see "Blocked").
+
+### What was wrong (widened from Phase 0)
+`verifyOidcAccessToken()` checked RS256, issuer, string `aud`, numeric `sub`, `exp`, `iat`. Three artifacts satisfy that, all signed with the same key and issuer:
+1. **ID token** (`oidc-id-token.ts`) — the Phase 0 finding.
+2. **Back-channel logout token** (`oidc-logout-propagation.ts`, `buildLogoutTokenClaims`) — **new in 1A (F1b)**. It has `iss`, `sub`, `aud`, `iat`, `exp`. It is deliberately sent to third-party relying parties' logout URLs, so any such party could replay it as a Bearer token for the user it names, for its 2-minute life (`LOGOUT_TOKEN_TTL_SECONDS = 2 * 60`, `oidc-logout-propagation.ts:226`).
+3. The real access token.
+
+`getUserFromToken()` (`auth-utils.ts`) turns a passing result into the user's full role. The same verifier is used by userinfo, scope enforcement, introspection, revocation and `POST /auth/module/oidc`, so all of them had the same gap.
+
+### Fix
+- `oidc-access-token.ts`: new exported constant `ACCESS_TOKEN_JWT_TYP = "at+jwt"`; `issueOidcAccessToken()` now signs with JOSE header `typ: "at+jwt"` (RFC 9068 §2.1). Claims, key, TTL, `aud`, `iss`, `scope` unchanged.
+- `oidc-access-token-verification.ts`: `jwt.verify(..., { complete: true })`; **after** signature, issuer and expiry pass, the header `typ` must be `at+jwt` or `application/at+jwt` (case-insensitive). Otherwise `{ ok: false, reason: "wrong_token_type" }`. Checking after verification keeps the existing, more specific reasons (`expired`, `invalid_signature`, `unknown_kid`) for those cases and means the `typ` seen was written by this server.
+- `auth-utils.ts`: comment only (it claimed no discriminator existed).
+- Nothing else changed: no route, DB, migration, env var or web behavior. No new dependency.
+
+### Deploy impact (owner action: none, but know this)
+Access tokens minted **before** the deploy have no `typ` and are rejected. They live at most 60 minutes (`ACCESS_TOKEN_TTL_SECONDS`), so each signed-in OIDC client (Sylo, Wisp, etc.) re-authenticates once. There is no Android app yet, so none is affected. To avoid even that, accept typ-less tokens for one hour after deploy — **not done on purpose**: it would keep F1 open for that hour.
+
+### Tests
+| Command | Result |
+|---|---|
+| `tsx scripts/src/test-oidc-access-token-type.ts` (new, 14 tests) on **fixed** code | exit 0; pass 14, fail 0 |
+| same file on the **original** two source files (the import of the new constant removed from a throwaway copy) | exit 1; pass 5, fail 9 — ID token, ID token with nonce, logout token, typ-less token, `typ: JWT`, `logout+jwt`/`id_token`/empty typ, and the two Bearer-gate cases are all accepted |
+| `tsx scripts/src/test-oidc-userinfo.ts` | exit 0; pass 17, fail 0 (before and after) |
+| `tsx scripts/src/test-oidc-id-token.ts` | exit 0; pass 15, fail 0 (before and after) |
+| `tsx scripts/src/test-oidc-token-introspection.ts` | exit 0; pass 8, fail 0 (before and after) |
+| `test-oidc-access-token`, `-id-token-hint`, `-scope-enforcement`, `-phase4-exit`, `-middleware-rollout` | 1, 1, 3, 2, 7 failures — **identical set before and after the fix**, so not caused by it. Causes: stand-in limits (`require is not defined` inside a helper of the existing access-token test under tsx; HS256 not supported by the stand-in) and tests that call the now-async `requireOidcScope()` without `await` (stale since Phase 10b) |
+| `node scripts/validate-w1-p4.mjs`, `validate-hybrid-identity-1-15.mjs` | exit 0 |
+| `node scripts/validate-w1-p2.mjs` | exit 1 **before and after**: module CHECK list lacks `nexta` (outside OKASS scope) |
+
+Tests 2, 3 and 4 of the new file are the database-free regression guards. Tests 13–14 (Bearer gate) need a "token not revoked" answer to fail on the original code; with no database the revocation lookup fails closed and would return 401 anyway, so those two prove the gate only where the revocation table is reachable.
+
+### Blocked (reported as BLOCKED, not PASS)
+- **Real `jsonwebtoken` not installed** (no network, no pnpm). Everything above ran against a small `node:crypto` stand-in for `sign`/`verify`/`decode` (RS256 only), plus stubs for `@workspace/db`, `drizzle-orm`, `pino`. It is not in the deliverable. The fix relies on two library behaviors: the `header` sign option overrides `typ`, and `verify(..., { complete: true })` returns `{ header, payload }`. Both are documented library behavior, but **unconfirmed here**.
+- API typecheck (`pnpm --filter @workspace/api-server typecheck`) — dependencies not installed.
+- `getUserFromToken()` end to end and the Express chain (needs a database).
+
+To finish: `pnpm install --frozen-lockfile`; `pnpm --filter @workspace/api-server typecheck`; `pnpm --filter @workspace/scripts oidc:test-suite` (the new file matches the `test-oidc-*.ts` glob; package name UNVERIFIED — use `cd scripts && npx tsx src/test-oidc-access-token-type.ts` if it differs). Live check after deploy: send an `id_token` as `Authorization: Bearer` to `GET /api/coaching/me` — expect 401 `INVALID_TOKEN`; a fresh access token — expect 200 or 404 `needsSetup`.
+
+### New observations (not fixed; not in 1A scope)
+- **F7** — `requireAuth` still checks neither audience nor scope, so an access token issued to **any** approved client (for example a token minted for `sylo`) has the user's full `/api` access, coaching included. The Android client ID will be first-party, but the gap applies to every client. Owner/design decision for 1B/1D: enforce an allow-list of client IDs per route family, or a dedicated scope for the coaching API.
+- **F8** — `verifyIdTokenHint()` (RP-initiated logout) does not check token type, so an access token is accepted as an `id_token_hint`. Low risk (the hint only identifies whose logout is requested and is corroborated against the caller's own session), left unchanged.
+- The existing tests named above are stale or broken independent of this work and should be repaired in a separate, small change.
+
+## Phase 1B — F2 explicit auth, then scoped auth (2026-12-12)
+
+**Status: COMPLETE** against the acceptance wording for this sub-phase: the 29 implicit routes now authenticate themselves, the two pathless calls are scoped, every router mounted after them was reviewed, and a regression test fails on the original code (5 of 6) and passes on the fixed code (6 of 6). Express, a database and the API typecheck are not available in this sandbox, so nothing here was run against a live server (see "Blocked").
+
+### What changed (and in what order)
+1. **Explicit auth first.** `requireAuth` added, in the repo's usual form `router.get(path, requireAuth, handler)`, to all 29 routes in `coaching-console` (1), `coaching-gateway` (2: invoice PDF, gateway-link), `coaching-billing` (5), `coaching-messages` (3), `coaching-privacy` (6), `coaching-tests` (8), `coaching-notes` (4), plus the import in each file. The two webhook routers that live in `coaching-gateway.ts` and `coaching-messages.ts` were **not** touched.
+2. **Then scope.** `routes/new-engines.ts`: `router.use(requireAuth)` → `router.use("/new-engines", requireAuth)`. `routes/acie.ts`: → `router.use("/acie", requireAuth)`. All 47 and 7 routes in those files are under those prefixes (checked by the test).
+3. **One extra line, deliberately.** `GET /api-keys/scopes` had no guard (a static list of scope ids and labels). It gets `requireAuth` so it keeps answering anonymous callers with 401, as it did while the leak existed. Without it, scoping would have made it public by accident.
+
+Both changes ship in the **same deploy**. The order only matters if they are deployed separately: scoping first would answer 401 to everyone on those 29 routes; explicit auth first is harmless. Code changed: 10 existing files, +1 test. No route path, handler body, DB, migration, env var, dependency or web-client behavior changed.
+
+### Review of every router mounted after the leak point
+`routes/index.ts` has 58 mount lines after `router.use(newEnginesRouter)` (515 route declarations scanned); routers mounted before it were never reached by the leak. A scan listed every route whose own arguments contain no authenticator (`requireAuth`, `requireDev`, `requireAdmin`, `requireRoles`, `requireSessionAuth`, `requireMcpApiKey`) and that is not covered by a path-scoped one. Result: **21 distinct routes** (the first scan printed 24 lines because it listed the two webhook routers twice). One of them, `GET /api-keys/scopes`, got a guard (see above); the other **20** are pinned in the test as intended-public. **None reads `req.user`, `getRequestUser` or `requireCoachingPermission` in its guards**, so none depended on the leak for identity.
+
+How deeply each was checked: I **read the code** for the coaching gateway and WhatsApp webhooks and their signature helpers, the Clerk and Resend webhooks, the vault OAuth callback and its helper, `shared.ts`, `mcp.ts`, the student-invite header and the student-app factory. I **did not read** the handlers of the finance receipt/invoice/payment-agreement links, the finance SMS webhook or the emergency-access links; those are classified only by "token in the path, no identity read in the guards". They are outside OKASS and should get their own review.
+
+| Routes | Why public (as classified) | Evidence |
+|---|---|---|
+| `POST /webhooks/coaching/gateway` | HMAC-SHA256 over the raw body, constant-time compare; 503 if gateway unconfigured | `coaching-gateway.ts`, `lib/coaching-gateway.ts` |
+| `GET\|POST /webhooks/coaching/whatsapp` | verify-token handshake / HMAC; `verifyWhatsappSignature` returns false with no secret | `coaching-messages.ts`, `lib/coaching-wa.ts` |
+| `POST /webhooks/clerk/:module` | Svix signature per module; 404 when no secret | `clerk-webhook.ts` |
+| `POST /webhooks/resend/inbound` | Svix signature **only if a secret is configured** — see **F9** | `resend-webhook.ts` |
+| `GET /vault/backup/cloud/:provider/callback` | OAuth redirect from Google/Dropbox; signed `state` carries the user (documented in `cloud-connection.ts`) | `vault/application/backup/cloud-connection.ts` |
+| `GET /shared/apps` | routing metadata; documented as public discovery | `shared.ts` |
+| `GET\|POST /portal/invites/:token`, `/claim` | one-time token, `publicLimiter`, no student data | `student-invite.ts` |
+| `GET /finance/receipt/:token` (+`/pdf`), `GET /finance/invoices/public/:token` (+`/pdf`), `GET /finance/payment-agreements/public/:token` (+`/evidence-pdf`) | share links by token | `finance.ts`, `finance-invoices.ts` |
+| `POST /finance/ai/sms-webhook/:token` | per-user token in the path | `finance.ts` |
+| `GET\|POST /emergency-access/view\|confirm/:token` | beneficiary link by token | `emergency-access.ts` |
+| `GET\|DELETE /mcp` | answers 405 only; `POST /mcp` has its own `requireMcpApiKey` | `mcp.ts` |
+
+The token-link and webhook routes are **designed** to be anonymous. If F2 behaves as predicted, they were answering 401 to every anonymous caller (a Resend or Clerk delivery, a shared receipt, an emergency-access link, the OAuth return). This deploy **turns them back on**. That is the intended behavior, but it is a visible change; see "Deploy notes".
+
+The test pins this list, so adding an anonymous route later fails the test until someone updates the list on purpose. `createStudentAppRouter` (not a plain router file) takes `auth: requireAuth` and applies it to all 6 of its routes.
+
+### New finding
+**F9 — Resend inbound webhook accepts unsigned payloads when no signing secret is set (medium; becomes reachable by this fix).** `routes/resend-webhook.ts` (about lines 72–87) verifies the Svix signature only `if (cfg.webhookSecret)`; otherwise it logs a warning and processes the payload ("lets you smoke-test"). The secret comes from the stored Resend config or `RESEND_WEBHOOK_SECRET`. While the leak answered 401 this was masked; after 1B an anonymous caller can post fake delivery events or inbound mail into the Resend handler if no secret is configured. **Owner action before deploy:** confirm the secret is set in production. **Proposed (not done, outside the OKASS scope of 1B):** fail closed when `NODE_ENV=production` and no secret exists, in 1D or a separate change.
+
+### Other observations
+- Anonymous requests to **unknown** `/api/...` paths probably go from 401 `NO_TOKEN` to the normal 404, because nothing authenticates them any more. UNVERIFIED (the not-found handler was not traced).
+- F7 is **unchanged and still open**: `requireAuth` checks neither audience nor scope. Needs your decision before 1D.
+- The route/ownership baseline (`scripts/src/ownership-gate-baseline.json`) keys on route text, which did not change.
+
+### Tests
+| Command | Result |
+|---|---|
+| `cd artifacts/api-server && tsx --test src/lib/route-auth-pipeline.test.ts` (new, 6 tests) on **fixed** code | exit 0; pass 6, fail 0 |
+| same file with only the `routes/` changes stashed (original route files) | exit 1; pass 1, fail 5: pathless call found, scoping absent, 29 routes lack `requireAuth`, public-route list differs, `/api-keys/scopes` unguarded. The webhook test passes on both, as expected |
+| `cd packages/coaching-core && node --test` | exit 0; tests 133, pass 133, fail 0 |
+| `tsx --test` for `coaching-okas-fixes` (5), `-invoice-fixes` (7), `-ten-fixes` (3), `okas-load-foundations` (4), `okas-source-regressions` (7) | each exit 0; 26 pass, 0 fail |
+| `esbuild --loader=ts` syntax parse of all 11 changed/new `.ts` files | all parse (syntax only; **not** a typecheck) |
+| `git diff --check` | clean |
+
+What the new test proves: the **shape** of the source (no pathless authenticator in any later router, scoped prefixes, 29 guards present, an exact reviewed list of unauthenticated routes). It does **not** prove runtime behavior; Express was not installable here, so a request was never sent.
+
+### Blocked (reported as BLOCKED, not PASS)
+- **API typecheck** (`pnpm --filter @workspace/api-server typecheck`): dependencies not installed. Inserting a middleware argument is the pattern used in `coaching-payments.ts`, so I expect no type change, but that is **unconfirmed**.
+- **`scripts/src/check-ownership-gate-coverage.ts`**: exits with module-not-found (`typescript` not installed). Not run.
+- **The 1A OIDC scripts** (`test-oidc-access-token-type.ts` and the three that passed in 1A): they now fail with `Cannot find package 'jsonwebtoken'`, with or without the 1B changes. 1A ran them against a `node:crypto` stand-in that was not shipped. Not rerun, so 1A's 14/14 is **not re-confirmed in this session**. 1B changes no OIDC file.
+- **Live request behavior** and the DB-backed tests (`coaching-gateway.db.test.ts`, `okas-regressions.db.test.ts`): no server, Express or PostgreSQL.
+
+To finish: `pnpm install --frozen-lockfile`; `pnpm --filter @workspace/api-server typecheck`; `cd artifacts/api-server && tsx --test src/lib/route-auth-pipeline.test.ts`; `pnpm --filter @workspace/scripts route-integration:check-ownership-gate-coverage`.
+
+### Deploy notes
+Pre-deploy: confirm `RESEND_WEBHOOK_SECRET` (or the stored Resend config secret) is set (F9). Optional baseline: `curl -i https://<api-host>/api/webhooks/coaching/whatsapp` (predicted before: 401 `NO_TOKEN`).
+
+Post-deploy, expect:
+- `GET /api/coaching/console/summary` with no token: 401 `NO_TOKEN`. With an owner access token: 200.
+- `GET /api/new-engines/...` and `GET /api/acie/health` with no token: 401.
+- `GET /api/webhooks/coaching/whatsapp` with no token: 503 `not_configured` or 403 `forbidden`, **not** 401 `NO_TOKEN`. `POST /api/webhooks/coaching/gateway` with no signature: 503 or 401 `Bad signature`.
+- `GET /api/api-keys/scopes` with no token: 401.
+If the anonymous webhook calls still answer 401 `NO_TOKEN`, the leak predicted in F2 was not what happened in production, and this change is hardening only.
+
+## Owner decisions (recorded 2026-12-12, after 1B)
+
+| Finding | Decision | Plan for 1D |
+|---|---|---|
+| F7 audience/scope | **Specific**: an allow-list of client IDs | Coaching routes accept an OIDC access token only if its `aud` is in an allow-list (start with `okass-android`; the web session and API keys are unaffected). Other approved clients such as `sylo` get 403 on `/api/coaching/*`. |
+| F3 refresh grant | **Owner's choice: "whichever is better" → add it** | `grant_type=refresh_token` on `/oidc/token`: public client, bound to `client_id`, rotation on every use, reuse of an old token revokes the family, revoked on logout. Avoids hourly re-login on the phone. |
+| F5 audit entries | **Left to me → add them** | `writeAudit` for payment verify/reject/void/reissue, invoice generation, bill pay, subscription change, student and batch create/edit/archive. Additive only, no phone numbers or amounts beyond ids in the detail, same transaction where the route already has one. Must land before Phase 10. |
+| F9 Resend webhook | **No change** | Accepted risk, left open. Mitigation is operational: keep `RESEND_WEBHOOK_SECRET` set. Not touched in 1D. |
+| F4 guardian phone in URL | **Not answered** | Default unless you object: Android never uses `GET /guardians/:phone`; 1D adds a lookup by guardian id (or a POST body) and the old route stays for the web client. |
+
+## Phase 1C — owner gates and tenant scope (2026-12-12)
+
+**Status: COMPLETE** for what can run without Express or PostgreSQL. **BLOCKED**: every check that needs a real database (below).
+
+### Method (test-only harness, no product code changed)
+`artifacts/api-server/src/lib/test-support/coaching-harness/` is a loader hook plus stubs. It loads the **real** `routes/coaching*.ts`, `requireAuth`/`getRequestUser`, `requireCoachingPermission` and `can()`. It replaces only the edges: Express (a recording router), drizzle and `@workspace/db` (a stub that records each query's tables, WHERE tree, inserted values and raw SQL, and answers only the membership lookup), and token verification (a token-to-user table). Express, `drizzle-orm` and `@workspace/db` are stubbed even when installed, so no test opens a socket. Run: `pnpm --filter @workspace/api-server test:coaching-gates`.
+
+### 1C-X — authentication, wrong role, owner (`coaching-route-gates.test.ts`, 12 tests)
+Pins all 120 coaching routes (permission, `write` flag, 3 public webhooks, 3 auth-only bootstrap routes). Proven per route:
+- no token / bad token: 401 `NO_TOKEN` / `INVALID_TOKEN`, zero database calls;
+- signed in with no workspace: 404 `needsSetup` after one query;
+- assistant on an owner-only route: 403 `FORBIDDEN` after one query (no data access); a site-wide `admin` account that is only an assistant here is still denied;
+- owner: passes every gate; paused workspace: every `write` route answers 403 `WORKSPACE_PAUSED`;
+- every non-GET route is a `write` route, except two reviewed exceptions;
+- the workspace id comes from membership; the assistant can mutate only through `notes.manage`, `presence.mark`, `requests.create`, `students.enroll`, `tests.enter`.
+Adding, removing or re-permissioning a route fails the test until the table is updated on purpose.
+
+### 1C-Y — cross-workspace (`coaching-tenant-scope.test.ts`, 5 tests)
+Runs every route as the owner of workspace 1 with ids that do not exist there (999) and a decoy tenant id (424242) in body, query, params and headers. Result: **0 violations**. Every query on a tenant table (27 tables with `workspaceId`, read from the schema) is constrained to workspace 1; the decoy never appears in any query; no coaching route writes a table without a workspace column; a new workspace's owner is the caller. 112 of 117 non-webhook routes reach at least one tenant query; the other 5 are pinned with reasons (gateway-link and `messages/run` return 503 before any query, `PUT /plans/tiers/:key` reads the shared catalog first, `GET /me` and `POST /workspace` are membership-only).
+
+### Mutation checks (the tests fail when the code is broken)
+X: removing `requireAuth` (4 tests fail), an assistant-held permission on invoice/payment mutations (2), dropping `write: true` (1), skipping `can()` (2). Y: archive WHERE without `workspaceId` (fails), create trusting `body.workspaceId` (fails), raw-SQL cost delete without `workspace_id` (fails). **Not caught:** a wrong `workspaceId` inside the notes insert, because the handler asks "is this student/batch mine?" first, the stub returns no row, and the insert is never reached.
+
+### What this does NOT prove (BLOCKED)
+- Postgres behaviour: that a foreign id really returns nothing, FK/unique constraints, transactions and row locks.
+- Queries a handler issues only after reading a real row (the stub returns none).
+- Real JWT/OIDC validation, the Express mount order beyond 1B's structural test, the API typecheck, and the DB suites `coaching-gateway.db.test.ts` / `okas-regressions.db.test.ts`.
+To finish: `pnpm install --frozen-lockfile`, `pnpm --filter @workspace/api-server typecheck`, then the two DB suites against a disposable database, plus an owner-A-reads-workspace-B-id test per resource (students, batches, invoices, payments, teachers, requests, notes).
+
+### Owner-mutation review (what was actually checked)
+Checked for every mutation: permission, paused-workspace block, workspace taken from membership, tenant filter on the queries reached. Read in source: invoice/payment actions (`mutate()` requires `payments.verify` + `write`, invoice row locked in a transaction), `bills/generate` (idempotent per workspace and month, `writeAudit`), workspace creation (idempotent per owner). **Not reviewed** (still needed before Phase 10): transaction boundaries and idempotency of the other money routes, and audit entries (F5).
+
+### New findings
+- **F10 — an owner can set their own plan price and limit.** `PUT /coaching/plans/tiers/:key` (`plans.manage`) accepts `priceBdt` 0 to the maximum and a student limit; the override feeds the quote. The unused `plans.override` permission suggests a separate platform-side permission was intended. **Owner decision needed:** customer-facing by design, or platform-only? Android will not expose it in v1.
+- **F11 — an owner can mark their own AYZEN bills and orders paid.** `POST /coaching/bills/:id/pay` and `PATCH /coaching/admin/orders/:id` (`billing.pay`, status `paid`) have no platform-side verification step. Same decision; Android v1 shows bills read-only.
+- **F12 — permission names do not match the action.** `DELETE /tests/:id` is gated by `messaging.send`; teacher and cost writes use `admin.view`. Today both are owner-only; granting `admin.view` to an assistant later would also open the writes.
+- **F13 — `POST /coaching/workspace` is open to any signed-in user** (by design: it creates their own empty workspace). Android must never call it; an OIDC token from any approved client can (see F7).
+- F6 is now pinned by a test: assistants can read the console summary.
+
+### Tests run
+| Command | Result |
+|---|---|
+| `pnpm --filter @workspace/api-server test:coaching-gates` (same command via `tsx --import <register.mjs> --test`) | exit 0; tests 17, pass 17, fail 0 |
+| `tsx --test src/lib/route-auth-pipeline.test.ts` (1B) | exit 0; 6 pass |
+| `cd packages/coaching-core && node --test` | exit 0; 133 pass |
+| `git diff --check` | clean |
+| API typecheck, DB suites | **BLOCKED** (no dependencies, no database) |
+
+### Changed files (1C)
+`artifacts/api-server/src/lib/test-support/coaching-harness/{register.mjs,hooks.mjs,runner.mjs,stubs/*}`, `artifacts/api-server/src/lib/coaching-route-gates.test.ts`, `artifacts/api-server/src/lib/coaching-tenant-scope.test.ts`, `artifacts/api-server/package.json` (one script), `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1C.md`, this file. No route, handler, migration or dependency changed.
+
+## Owner decisions on F10 and F11 (recorded 2026-12-12, after 1C)
+
+| Finding | Decision | Effect |
+|---|---|---|
+| F10 plan price / limit | **Platform administrator only** | Implemented in 1D-X. The workspace owner can read the tiers but gets 403 `PLATFORM_ADMIN_ONLY` on `PUT /coaching/plans/tiers/:key`; `canAdjust` is true only for a site-wide `admin`. The admin acts on the workspace they are a member of (no cross-workspace admin route yet). Overrides already stored stay in force. |
+| F11 owner marks own bills/orders paid | **"hai"** — read as: keep as is | No code change. **Confirm this reading** (if you meant "block it", say so; it goes into 1D-Y). Android v1 shows bills read-only. |
+
+## Phase 1D-X — client allow-list, admin-only plans, guardian lookup by id (2026-12-12)
+
+**Status: COMPLETE** at source and harness-test level. API typecheck and DB-backed runs are **BLOCKED** (no dependencies, no database); only the new pure module `lib/coaching-client-policy.ts` was type-checked (`tsc --strict`, clean).
+
+### F7 — client allow-list
+- `lib/coaching-client-policy.ts`: an OIDC access token is allowed on coaching routes only if its client id is in `COACHING_OIDC_CLIENT_IDS` (unset or empty = `okass-android`). Sessions, API keys and legacy tokens are not restricted.
+- `lib/coaching-access.ts`: new `requireCoachingCaller`; `requireCoachingPermission` uses it. `routes/coaching.ts` (`/plans`, `/me`, `/workspace`) uses it too. Refusal: 403 `CLIENT_NOT_ALLOWED`, zero queries.
+- **Deploy impact:** any other approved OIDC client (for example `sylo`) that calls `/api/coaching/*` now gets 403. Set `COACHING_OIDC_CLIENT_IDS` (for example `okass-android,okass-tablet`) before deploy if more clients are meant to use it. Register the client as `okass-android` (Phase 3) or the allow-list must name the id you choose.
+
+### F10 — platform-admin-only plan changes
+`PUT /coaching/plans/tiers/:key` still requires `plans.manage` (assistants get `FORBIDDEN`), then refuses anyone who is not a site-wide `admin`. `GET /coaching/plans/tiers` reports `canAdjust` accordingly. **Deploy impact:** the web "adjust plan" control (`pages/coaching/plan-tiers.tsx`) disappears for owners.
+
+### F4 — guardian page by link id
+New `GET /coaching/guardians/link/:id` (`guardian.view`): the id must belong to the caller's workspace, the phone is read server-side, and the page is built by the same function as the by-phone route (refactored into `sendGuardianPage`, behaviour unchanged). The guardian list now also returns `linkId`. The by-phone route stays for the web client.
+
+### Tests
+| Command | Result |
+|---|---|
+| `pnpm --filter @workspace/api-server test:coaching-gates` | exit 0; tests 22, pass 22, fail 0 (12 gate + 5 tenant-scope from 1C, plus 5 new: F7 x3, F10, F4) |
+| `git diff --check` | clean |
+
+Mutation checks (each makes the named tests fail): allow-list check disabled; `/coaching/plans` skipping the client check; platform-admin gate removed; `canAdjust` ignoring the admin; by-link lookup without the workspace filter.
+
+### Changed files (1D-X)
+`artifacts/api-server/src/lib/coaching-client-policy.ts` (new), `lib/coaching-access.ts`, `routes/coaching.ts`, `routes/coaching-ops.ts`, the two test files, the harness (`tableRows`, test-only), `docs/OKASS_ANDROID_API_MATRIX.md`, this file, `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1D_X.md`.
+
+## Phase 1D-Y — refresh grant, audit trail, API contract (2026-12-12)
+
+**Status: COMPLETE** at source and harness-test level. API typecheck and every PostgreSQL-backed check are **BLOCKED** (no dependencies, no database here).
+
+### F3 — refresh-token grant (`POST /oidc/token`, `grant_type=refresh_token`)
+- Rotation on every use: redeeming consumes the token (one atomic `UPDATE ... SET revoked_at = NOW() WHERE token_hash AND client_id AND revoked_at IS NULL AND expires_at > NOW() RETURNING`) and issues a new access token and a **new** refresh token. No schema change: a rotated token is a revoked one.
+- Reuse detection: presenting an already-consumed token is refused (`invalid_grant`) and revokes every live refresh token of that client **and user** (`oidc.refresh.reuse_detected` is logged). Cost: a user signed in on two phones with the same client loses both. A different client replaying a token cannot touch the owner's sessions.
+- Scope may narrow, never widen (`invalid_scope`); the rotated token keeps the originally granted scopes. A client mismatch or unknown client never consumes the token. If the new refresh token cannot be stored, the answer degrades to access-token-only.
+- Logout: Android calls the existing `POST /oidc/revoke` with its refresh token (public client, no secret); tested end to end with the grant.
+- Discovery now advertises `["authorization_code","refresh_token"]`; the two scripts that pin the list were updated (`test-oidc-discovery-metadata` 20 pass; `test-oidc-conformance` has 3 failures that also fail on the untouched baseline).
+- Known limits: the refresh lifetime is 30 days **per token**, so an active session slides indefinitely (no absolute cap yet); a client that loses the response of a successful refresh and retries is treated as reuse and must sign in again; the user's account status is not re-checked on refresh (the code grant does not check it either).
+
+### F5 — audit trail
+`writeAudit` now also records: `invoices.generated`, `invoice.created`, `payment.claimed`, `invoice.marked_paid`, `invoice.voided`, `payment.confirmed`, `payment.rejected`, `student.created`, `student.updated`, `enrollment.created`, `enrollment.updated`, `batch.created`, `batch.updated`, `batch.archived`, `batch.unarchived` (bill generation/payment and subscription changes already had entries). Detail holds ids, a period or a status only; a test forbids phone numbers, names, notes and student money in the detail. Entries are written **after** the mutation commits and are best effort (a failed audit write is logged, never a 500), as `lib/coaching-audit.ts` already worked. Not audited yet: teachers, discounts, expenses, messaging settings, support tickets.
+
+### Versioned API contract
+`docs/contracts/okass-android-api.v1.json` (version 1.0.0): 37 owner-facing endpoints, conventions (Dhaka calendar days, UTC timestamps, whole-taka integers, nullable rule, limit/offset pagination), the error envelope and every error code, the status enums, and the top-level response keys per endpoint. `coaching-android-contract.test.ts` ties it to the code: every endpoint is a real authenticated route; the keys equal what the route's `res.json` literals send (a rename fails); 20 endpoints are called for real on an empty workspace and checked for keys **and** value types; enums equal the core's; every error code is sent by the code and the live gates answer in the documented envelope. Depth is **top-level keys**; nested objects (for example the fields inside `student` or `invoice`) are pinned by each screen's phase (5-12) as it consumes them.
+
+### Bug found and fixed along the way
+`coaching-tests.ts` used the UTC date as "today", so between 00:00 and 06:00 in Dhaka a test dated today was rejected with "Test date cannot be in the future". It now uses `todayInDhaka()`; a test pins it. (`lib/coaching-inbound.ts` still builds a reminder dedupe key from the UTC date; harmless, left alone.)
+
+### Decisions applied
+F10 admin-only (1D-X). **F11 left as is** (decided "better" by me on your "hai"): owners can still mark their own AYZEN bills paid; it is now audited (`bill.paid`). Say so if you want it blocked.
+
+### Tests run
+| Command | Result |
+|---|---|
+| `pnpm --filter @workspace/api-server test:coaching-gates` (five files) | exit 0; tests 46, pass 46, fail 0 |
+| `tsx src/test-oidc-discovery-metadata.ts` (scripts) | 20 pass |
+| `tsx src/test-oidc-conformance.ts` (scripts) | 25 pass, 3 fail (same 3 fail on the untouched baseline) |
+| `git diff --check` | clean |
+Mutation checks (tests fail when broken): no cascade on reuse; claim ignoring `revoked_at`; scope widening allowed; no new refresh token; dropping an audit call; renaming a response key; adding a status to the core; changing a documented type; renaming an error code. One mutation was equivalent (client-mismatch labelling), see test comments.
+
+### Changed files (1D-Y)
+`lib/oidc-token-request.ts`, `lib/oidc-refresh-tokens.ts`, `routes/oidc-token.ts`, `lib/oidc-discovery.ts`, `routes/coaching-payments.ts`, `coaching-students.ts`, `coaching-batches.ts`, `coaching-tests.ts`; scripts `test-oidc-conformance.ts`, `test-oidc-discovery-metadata.ts`; new tests `oidc-refresh-grant`, `coaching-audit-coverage`, `coaching-android-contract`; test support (`coaching-route-table.ts`, `source-shapes.mjs`, OIDC stubs); `docs/contracts/okass-android-api.v1.json`; `package.json` script; docs.
+
+## Phase 1 — overall
+
+**COMPLETE** at the level this environment can prove: unauthenticated, wrong-role and owner gates for all 121 coaching routes; tenant scope of every query the handlers issue; the three F decisions implemented; a versioned contract tied to the code. **BLOCKED until a machine with dependencies and PostgreSQL** (do before Phase 3 ships):
+1. `pnpm install --frozen-lockfile` then `pnpm --filter @workspace/api-server typecheck` (none of the edited TypeScript routes has been compiled; only `coaching-client-policy.ts` was type-checked).
+2. The two DB suites (`coaching-gateway.db.test.ts`, `okas-regressions.db.test.ts`) and the OIDC scripts under `scripts/src/test-oidc-*` that need a database.
+3. A DB-backed cross-tenant test per resource (owner of workspace A requests an id from workspace B), and a true concurrent refresh redemption test (two parallel requests, exactly one wins).
+4. Register the `okass-android` public client (PKCE, redirect URI scheme, scopes) and set `COACHING_OIDC_CLIENT_IDS` accordingly (Phase 3).
+
+## Next phase
+
+**Phase 2** — native Android foundation and reproducible build.

@@ -2,7 +2,8 @@ import type { Request, Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, coachingWorkspacesTable, coachingMembersTable } from "@workspace/db";
 import { can } from "@ayzen/coaching-core";
-import { getRequestUser } from "../middlewares/auth";
+import { getRequestUser, type AuthUser } from "../middlewares/auth";
+import { isCoachingClientAllowed } from "./coaching-client-policy";
 
 export interface CoachingMembership {
   userId: number;
@@ -36,6 +37,20 @@ export async function loadMembership(userId: number): Promise<CoachingMembership
 }
 
 /**
+ * The signed-in caller, if it may use the coaching API at all. On failure it has ALREADY sent the response
+ * (401, or 403 CLIENT_NOT_ALLOWED for an OIDC token minted for a client that is not on the allow-list — F7).
+ */
+export function requireCoachingCaller(req: Request, res: Response): AuthUser | null {
+  const auth = getRequestUser(req);
+  if (!auth) { res.status(401).json({ error: "Unauthorized" }); return null; }
+  if (!isCoachingClientAllowed(auth)) {
+    res.status(403).json({ error: "This client may not use the coaching API", code: "CLIENT_NOT_ALLOWED" });
+    return null;
+  }
+  return auth;
+}
+
+/**
  * Resolve the caller's membership and check `permission`. On failure it has ALREADY sent the
  * response (401 / 404 needsSetup / 403) and returns null, so callers just `if (!m) return;`.
  * `write: true` additionally blocks mutations while the workspace is paused.
@@ -46,8 +61,8 @@ export async function requireCoachingPermission(
   permission: string,
   opts: { write?: boolean } = {},
 ): Promise<CoachingMembership | null> {
-  const auth = getRequestUser(req);
-  if (!auth) { res.status(401).json({ error: "Unauthorized" }); return null; }
+  const auth = requireCoachingCaller(req, res);
+  if (!auth) return null;
   const m = await loadMembership(auth.userId);
   if (!m) { res.status(404).json({ error: "No coaching workspace", needsSetup: true }); return null; }
   if (!can(m.role, permission)) { res.status(403).json({ error: "Not allowed", code: "FORBIDDEN" }); return null; }
