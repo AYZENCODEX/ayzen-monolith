@@ -18,6 +18,11 @@ import StudentRequestsPage from "./requests";
 import StudentInboxPage from "./inbox";
 import StudentProfilePage from "./profile";
 import StudentMorePage from "./more";
+import StudentExamsPage from "./exams";
+import StudentMarksheetPage from "./marksheet";
+import StudentProgressPage from "./progress";
+import StudentFacultyPage from "./faculty";
+import StudentAskTeacherPage from "./ask-teacher";
 
 function pick(location: string) {
   const path = location.replace(/\/+$/, "") || "/student";
@@ -31,6 +36,11 @@ function pick(location: string) {
   if (path === "/student/requests") return <StudentRequestsPage />;
   if (path === "/student/inbox") return <StudentInboxPage />;
   if (path === "/student/profile") return <StudentProfilePage />;
+  if (path === "/student/exams") return <StudentExamsPage />;
+  if (path === "/student/marksheet") return <StudentMarksheetPage />;
+  if (path === "/student/progress") return <StudentProgressPage />;
+  if (path === "/student/faculty") return <StudentFacultyPage />;
+  if (path === "/student/ask-teacher") return <StudentAskTeacherPage />;
   return <StudentMorePage />;
 }
 

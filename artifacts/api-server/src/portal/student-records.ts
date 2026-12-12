@@ -311,7 +311,9 @@ export function buildProgressReport(input: {
     const present = marks.filter((m) => m.status === "present").length;
     const late = marks.filter((m) => m.status === "late").length;
     const absent = marks.filter((m) => m.status === "absent").length;
-    const classes = marks.length;
+    // A cancelled class is not a class the student missed, so it is left out of
+    // the denominator entirely.
+    const classes = marks.filter((m) => m.status !== "cancelled").length;
     const attendanceRate = classes === 0 ? 0 : round1(((present + late) / classes) * 100);
 
     const rows = input.results.filter((r) => (String(r.subject ?? "").trim() || "General") === subject);
@@ -348,10 +350,13 @@ export function buildProgressReport(input: {
     return bScore - aScore;
   });
 
-  const totalClasses = input.attendance.length;
-  const present = input.attendance.filter((m) => m.status === "present").length;
-  const late = input.attendance.filter((m) => m.status === "late").length;
-  const absent = input.attendance.filter((m) => m.status === "absent").length;
+  // Cancelled classes are not classes the student missed: leave them out of the
+  // headline denominator too, otherwise a called-off class looks like a gap.
+  const counted = input.attendance.filter((m) => m.status !== "cancelled");
+  const totalClasses = counted.length;
+  const present = counted.filter((m) => m.status === "present").length;
+  const late = counted.filter((m) => m.status === "late").length;
+  const absent = counted.filter((m) => m.status === "absent").length;
   const attendanceRate = totalClasses === 0 ? 0 : round1(((present + late) / totalClasses) * 100);
 
   const obtained = input.results.reduce((sum, r) => sum + Number(r.obtained), 0);

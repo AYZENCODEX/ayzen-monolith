@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { CalendarCheck2, ClipboardList, Inbox, UserRound, ClipboardCheck, Wallet, BookOpen } from "lucide-react";
+import { CalendarCheck2, ClipboardList, Inbox, UserRound, ClipboardCheck, Wallet, BookOpen, CalendarClock, TrendingUp, Users, MessageCircleQuestion } from "lucide-react";
 import { StudentPageHead } from "@/components/student/student-shell";
 import { useOverview, useRequests, useInbox, money } from "@/lib/student-app-api";
 
@@ -12,8 +12,13 @@ export default function StudentMorePage() {
   const dues = overview.data?.dues;
 
   const items = [
+    { href: "/student/exams", label: "Exam routine", icon: CalendarClock, hint: overview.data ? "Scheduled papers" : "" },
+    { href: "/student/marksheet", label: "Marksheet", icon: ClipboardCheck, hint: overview.data ? `${overview.data.tests.count} papers` : "" },
+    { href: "/student/progress", label: "Progress report", icon: TrendingUp, hint: overview.data ? `${overview.data.attendance.attendanceRate}% attendance` : "" },
     { href: "/student/attendance", label: "Attendance", icon: CalendarCheck2, hint: overview.data ? `${overview.data.attendance.attendanceRate}%` : "" },
     { href: "/student/tests", label: "Test results", icon: ClipboardCheck, hint: overview.data ? `${overview.data.tests.count} tests` : "" },
+    { href: "/student/faculty", label: "Faculty", icon: Users, hint: "Your teachers" },
+    { href: "/student/ask-teacher", label: "Ask teacher", icon: MessageCircleQuestion, hint: "Send a question" },
     { href: "/student/requests", label: "Requests", icon: ClipboardList, hint: pending > 0 ? `${pending} pending` : "None pending" },
     { href: "/student/inbox", label: "Inbox", icon: Inbox, hint: unread > 0 ? `${unread} items` : "Clear" },
     { href: "/student/learn", label: "Coursework", icon: BookOpen, hint: overview.data ? `${overview.data.syllabus.overallCompletion}%` : "" },
