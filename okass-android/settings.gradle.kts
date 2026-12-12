@@ -15,3 +15,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "okass-android"
+
+include(":app")
+include(":core:designsystem")

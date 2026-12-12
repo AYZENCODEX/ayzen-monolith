@@ -6,7 +6,7 @@
 |---|---|---|
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
 | 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
-| 2 | Native Android foundation | **IN PROGRESS** — 2A COMPLETE (2026-12-13); 2B–2D NOT STARTED |
+| 2 | Native Android foundation | **IN PROGRESS** — 2A COMPLETE (2026-12-13); 2B PARTIAL (code written, build not run); 2C–2D NOT STARTED |
 | 3–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -431,3 +431,24 @@ Source-only check of the branch with Phase 1 and 2A on `main` at `4fc29d7`. No e
 - F4: `GET /coaching/guardians/link/:id` exists. `GET /coaching/guardians/:phone` remains and the web app calls it.
 - F5: payments, students, batches, billing, notes and privacy routes call `writeAudit`. `coaching-ops.ts` calls it nowhere, so these are still unaudited: batch merge, student migrate, plan tiers, teachers and assignments, absence and backup requests, admin costs, orders and support. Resolve before Parts 7B, 10 and 11 expose them.
 - Earlier "Tests run" and "UNVERIFIED" entries describe the original ZIP session.
+
+## Part 2B — Kotlin, Compose, Hilt and modules (2026-12-13)
+
+**Status: PARTIAL.** Code is written. `./gradlew assembleDebug test` has **not run**: the session blocks the Gradle distribution, Google Maven and Maven Central.
+
+- Modules: `:app` (Hilt application, one Compose activity) and `:core:designsystem` (`OkassTheme`, Material 3 defaults). Other core modules are added when a part needs them.
+- Versions: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.13, Hilt 2.60.1, Compose BOM 2026.12.00, activity 1.13.0. JDK 17 or newer.
+- `compileSdk` 37.1 (Compose 1.13 requires it), `targetSdk` 37, `minSdk` 26.
+- Kotlin stays on 2.4.x because Hilt 2.60.1's metadata reader does not cover 2.5.
+- **Provisional, owner to confirm:** application ID `tech.ayzen.okass`, `minSdk` 26.
+- Tests: one JVM test (theme), one instrumented launch test (needs a device; not part of `test`). `kotlinx-coroutines-test` is added with the first coroutine code.
+- Optional CI: `.github/workflows/okass-android.yml` runs `assembleDebug test` on changes under `okass-android/`.
+
+| Check | Result |
+|---|---|
+| Version catalog references, XML parse | OK (static only) |
+| `git diff --check` | clean |
+| `./gradlew assembleDebug test` | BLOCKED (hosts not reachable) |
+| Instrumented test on a device | NOT RUN |
+
+Next: run the build (locally or in CI), fix any failure, mark 2B COMPLETE, then 2C.
