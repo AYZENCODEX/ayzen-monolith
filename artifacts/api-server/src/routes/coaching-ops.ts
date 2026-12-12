@@ -15,8 +15,9 @@ import {
   validatePlanOverride, canTransitionAbsenceRequest, canTransitionBackupRequest,
   isIsoDate, can, guardianRollup, normalizeGuardianPhone, teacherRollup,
 } from "@ayzen/coaching-core";
-import { requireAuth } from "../middlewares/auth";
-import { requireCoachingPermission } from "../lib/coaching-access";
+import { requireAuth, getRequestUser } from "../middlewares/auth";
+import { requireCoachingPermission, type CoachingMembership } from "../lib/coaching-access";
+import { isPlatformAdmin } from "../lib/coaching-client-policy";
 import { parseId } from "../lib/coaching-syllabus";
 
 const router = Router();
@@ -612,11 +613,11 @@ router.get("/coaching/guardians", requireAuth, async (req, res): Promise<void> =
   const dueBy = new Map(dues.map((d) => [d.studentId, d.n]));
 
   const byPhone = new Map<string, {
-    phone: string; name: string | null; relation: string; whatsappOptIn: boolean; dueBdt: number;
+    linkId: number; phone: string; name: string | null; relation: string; whatsappOptIn: boolean; dueBdt: number;
     students: { id: number; fullName: string; dueBdt: number; batches: { id: number; name: string }[] }[];
   }>();
   for (const r of rows) {
-    const g = byPhone.get(r.phone) ?? { phone: r.phone, name: r.name, relation: r.relation, whatsappOptIn: r.whatsappOptIn, dueBdt: 0, students: [] };
+    const g = byPhone.get(r.phone) ?? { linkId: r.id, phone: r.phone, name: r.name, relation: r.relation, whatsappOptIn: r.whatsappOptIn, dueBdt: 0, students: [] };
     if (!g.name && r.name) g.name = r.name;
     g.whatsappOptIn = g.whatsappOptIn || r.whatsappOptIn;
     if (!g.students.some((s) => s.id === r.studentId)) {
@@ -659,6 +660,25 @@ router.get("/coaching/guardians/:phone", requireAuth, async (req, res): Promise<
   const phone = normalizeGuardianPhone(req.params.phone);
   if (!phone) { bad(res, "Invalid guardian phone"); return; }
 
+  await sendGuardianPage(res, m, phone);
+});
+
+// GET /api/coaching/guardians/link/:id — the same page, addressed by a guardian link id (as returned in `linkId` by the
+// list and in `guardian.links[].id`), so a phone number never has to travel in a URL path (F4). The id must belong to the
+// caller's workspace; the phone is read from that row on the server.
+router.get("/coaching/guardians/link/:id", requireAuth, async (req, res): Promise<void> => {
+  const m = await requireCoachingPermission(req, res, "guardian.view");
+  if (!m) return;
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) { bad(res, "Invalid guardian id"); return; }
+  const [link] = await db.select({ phone: G.phone }).from(G).where(and(eq(G.id, id), eq(G.workspaceId, m.workspaceId))).limit(1);
+  const phone = link ? normalizeGuardianPhone(link.phone) : null;
+  if (!phone) { res.status(404).json({ error: "Guardian not found" }); return; }
+  await sendGuardianPage(res, m, phone);
+});
+
+/** One guardian's page for a phone, inside one workspace. Shared by the by-phone and by-link routes. */
+async function sendGuardianPage(res: import("express").Response, m: CoachingMembership, phone: string): Promise<void> {
   const rows = await db
     .select({
       id: G.id, studentId: G.studentId, name: G.name, phone: G.phone, relation: G.relation,
@@ -733,7 +753,7 @@ router.get("/coaching/guardians/:phone", requireAuth, async (req, res): Promise<
     payments,
     totals: guardianRollup(students),
   });
-});
+}
 
 // GET /api/coaching/plans/tiers
 router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void> => {
@@ -756,7 +776,8 @@ router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void>
   }
   const byKey = new Map(overrides.map((o) => [o.planKey, o]));
   // Teachers/assistants may look at the plans; only the owner is told they can adjust them.
-  const canAdjust = can(m.role, "plans.manage");
+  // F10: only the platform administrator may change a workspace's plan price or student limit (not the workspace owner).
+  const canAdjust = can(m.role, "plans.manage") && isPlatformAdmin(getRequestUser(req));
   res.json({
     canAdjust,
     tiers: tiers.filter((t) => t.active === "true").map((t) => {
@@ -784,6 +805,11 @@ router.get("/coaching/plans/tiers", requireAuth, async (req, res): Promise<void>
 router.put("/coaching/plans/tiers/:key", requireAuth, async (req, res): Promise<void> => {
   const m = await requireCoachingPermission(req, res, "plans.manage", { write: true });
   if (!m) return;
+  // F10: the workspace owner holds plans.manage, but a plan price or student limit is a platform-admin decision.
+  if (!isPlatformAdmin(getRequestUser(req))) {
+    res.status(403).json({ error: "Only a platform administrator can change plan price or limits", code: "PLATFORM_ADMIN_ONLY" });
+    return;
+  }
   const key = String(req.params.key);
   const [tier] = await db.select().from(PT).where(eq(PT.key, key)).limit(1);
   if (!tier) { res.status(404).json({ error: "Unknown tier" }); return; }

@@ -25,7 +25,7 @@ function newQuery(kind) {
 function builder(q, rows) {
   const b = new Proxy(function () {}, {
     get(_t, key) {
-      if (key === "then") return (res, rej) => Promise.resolve(rows).then(res, rej);
+      if (key === "then") return (res, rej) => Promise.resolve((q.tables[0] && state().tableRows.get(q.tables[0])) ?? rows).then(res, rej);
       if (key === "from") return (t) => { if (t?.__table) q.tables.push(t.__table); return b; };
       if (/^(inner|left|right|full|cross)Join$/.test(String(key))) return (t, on) => { if (t?.__table) q.tables.push(t.__table); if (on) q.on.push(on); return b; };
       if (key === "where") return (c) => { q.where = q.where ? { __op: "and", args: [q.where, c] } : c; return b; };

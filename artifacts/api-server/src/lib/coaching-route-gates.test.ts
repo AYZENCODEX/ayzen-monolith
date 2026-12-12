@@ -73,6 +73,7 @@ const EXPECTED: Spec[] = [
   ["coaching-ops", "POST", "/coaching/students/:id/migrate", "students.migrate", W],
   ["coaching-ops", "GET", "/coaching/guardians", "guardian.view"],
   ["coaching-ops", "GET", "/coaching/guardians/:phone", "guardian.view"],
+  ["coaching-ops", "GET", "/coaching/guardians/link/:id", "guardian.view"],
   ["coaching-ops", "GET", "/coaching/plans/tiers", "console.view"],
   ["coaching-ops", "PUT", "/coaching/plans/tiers/:key", "plans.manage", W],
   ["coaching-ops", "GET", "/coaching/absence-requests", "requests.view"],
@@ -151,6 +152,8 @@ const EXPECTED: Spec[] = [
   ["coaching", "POST", "/coaching/workspace", AUTH_ONLY],
 ];
 
+const PLATFORM_ADMIN_ONLY_ROUTES = new Set(["coaching-ops PUT /coaching/plans/tiers/:key"]); // F10 (1D): owner holds plans.manage but is refused after the gate
+
 const FILES = [...new Set(EXPECTED.map((e) => e[0]))];
 const key = (file: string, method: string, path: string) => `${file} ${method} ${path}`;
 
@@ -159,15 +162,22 @@ const ASSISTANT = { token: "tok-assistant", userId: 102 };
 const GLOBAL_ADMIN_ASSISTANT = { token: "tok-admin-assistant", userId: 103 }; // site-wide role "admin", but only an assistant here
 const STRANGER = { token: "tok-stranger", userId: 104 }; // authenticated, no workspace
 const PAUSED_OWNER = { token: "tok-paused-owner", userId: 105 };
+const OIDC_ANDROID_OWNER = { token: "tok-oidc-android", userId: 106 }; // OIDC access token minted for okass-android
+const OIDC_OTHER_OWNER = { token: "tok-oidc-sylo", userId: 107 }; // OIDC access token minted for another approved client
+const PLATFORM_ADMIN_OWNER = { token: "tok-platform-admin", userId: 108 }; // site role "admin" who also owns a workspace
 
 function seed() {
   const h = harness();
-  h.tokens.clear(); h.memberships.clear();
+  h.tokens.clear(); h.memberships.clear(); h.tableRows.clear();
   h.tokens.set(OWNER.token, { userId: OWNER.userId, role: "user", authType: "session" });
   h.tokens.set(ASSISTANT.token, { userId: ASSISTANT.userId, role: "user", authType: "session" });
   h.tokens.set(GLOBAL_ADMIN_ASSISTANT.token, { userId: GLOBAL_ADMIN_ASSISTANT.userId, role: "admin", authType: "session" });
   h.tokens.set(STRANGER.token, { userId: STRANGER.userId, role: "user", authType: "session" });
   h.tokens.set(PAUSED_OWNER.token, { userId: PAUSED_OWNER.userId, role: "user", authType: "session" });
+  h.tokens.set(OIDC_ANDROID_OWNER.token, { userId: OIDC_ANDROID_OWNER.userId, role: "user", authType: "oidc", oidcClientId: "okass-android", scopes: ["openid"] });
+  h.tokens.set(OIDC_OTHER_OWNER.token, { userId: OIDC_OTHER_OWNER.userId, role: "user", authType: "oidc", oidcClientId: "sylo", scopes: ["openid"] });
+  h.tokens.set(PLATFORM_ADMIN_OWNER.token, { userId: PLATFORM_ADMIN_OWNER.userId, role: "admin", authType: "session" });
+  for (const u of [OIDC_ANDROID_OWNER, OIDC_OTHER_OWNER, PLATFORM_ADMIN_OWNER]) h.memberships.set(u.userId, { workspaceId: 1, name: "OKASS", planKey: "pro", status: "active", role: "owner" });
   h.memberships.set(OWNER.userId, { workspaceId: 1, name: "OKASS", planKey: "pro", status: "active", role: "owner" });
   h.memberships.set(ASSISTANT.userId, { workspaceId: 1, name: "OKASS", planKey: "pro", status: "active", role: "assistant" });
   h.memberships.set(GLOBAL_ADMIN_ASSISTANT.userId, { workspaceId: 1, name: "OKASS", planKey: "pro", status: "active", role: "assistant" });
@@ -187,7 +197,7 @@ test("every coaching route file loads and registers exactly the reviewed routes"
   const expected = EXPECTED.map((e) => key(e[0], e[1], e[2])).sort();
   assert.equal(new Set(actual).size, actual.length, "duplicate route registration");
   assert.deepEqual(actual, expected, "coaching routes changed: review the permission, update EXPECTED on purpose");
-  assert.equal(routes.length, 120);
+  assert.equal(routes.length, 121);
 });
 
 const guarded = EXPECTED.filter((e) => e[3] !== PUBLIC && e[3] !== AUTH_ONLY);
@@ -254,6 +264,7 @@ test("a site-wide admin account is NOT an OKASS owner: the workspace role decide
 test("owner: every permission-gated route passes the gate (never 401, never FORBIDDEN, never needsSetup)", async () => {
   seed();
   for (const [file, method, path, perm] of guarded) {
+    if (PLATFORM_ADMIN_ONLY_ROUTES.has(key(file, method, path))) continue; // covered by the F10 test below
     const r = byKey.get(key(file, method, path))!;
     assert.equal(can("owner", perm as string), true, `owner must hold ${perm}`);
     const out = await invoke(r, { token: OWNER.token, params: { id: "1", date: "2026-01-01", studentId: "1", topicId: "1", phone: "01700000000", key: "free" } });
@@ -348,4 +359,75 @@ test("assistant-readable money: console.view reaches the console summary and pla
   const readableByAssistant = guarded.filter((g) => g[1] === "GET" && can("assistant", g[3] as string)).map((g) => `${g[1]} ${g[2]}`);
   assert.ok(readableByAssistant.includes("GET /console/summary"));
   assert.ok(!readableByAssistant.some((r) => /payments|invoices|bills|subscription|expenses|discounts|admin/.test(r)), "assistant must not read finance routes");
+});
+
+const PARAMS = { id: "1", date: "2026-01-01", studentId: "1", topicId: "1", phone: "01700000000", key: "free" };
+
+test("F7: an OIDC token minted for another client is refused on every authenticated coaching route, before any query", async () => {
+  seed();
+  for (const [file, method, path] of [...guarded, ...authOnly]) {
+    const r = byKey.get(key(file, method, path))!;
+    const out = await invoke(r, { token: OIDC_OTHER_OWNER.token, params: PARAMS });
+    assert.equal(out.status, 403, `${method} ${path}`);
+    assert.equal(out.body?.code, "CLIENT_NOT_ALLOWED", `${method} ${path}`);
+    assert.deepEqual(out.dbCalls, [], `${method} ${path}: no query for a refused client`);
+  }
+});
+
+test("F7: the okass-android OIDC client passes the client check on every route (the role checks still apply)", async () => {
+  seed();
+  for (const [file, method, path] of [...guarded, ...authOnly]) {
+    const r = byKey.get(key(file, method, path))!;
+    const out = await invoke(r, { token: OIDC_ANDROID_OWNER.token, params: PARAMS });
+    assert.notEqual(out.body?.code, "CLIENT_NOT_ALLOWED", `${method} ${path}`);
+    assert.notEqual(out.status, 401, `${method} ${path}`);
+  }
+});
+
+test("F7: web sessions, API keys and legacy tokens are not restricted by the client allow-list", async () => {
+  const { isCoachingClientAllowed, coachingOidcClientIds } = await import("./coaching-client-policy.ts");
+  for (const authType of ["session", "apikey", "legacy", undefined]) assert.equal(isCoachingClientAllowed({ authType }, {}), true);
+  assert.deepEqual([...coachingOidcClientIds({})], ["okass-android"]);
+  assert.deepEqual([...coachingOidcClientIds({ COACHING_OIDC_CLIENT_IDS: "  " })], ["okass-android"]);
+  assert.deepEqual([...coachingOidcClientIds({ COACHING_OIDC_CLIENT_IDS: "okass-android, okass-tablet" })], ["okass-android", "okass-tablet"]);
+  assert.equal(isCoachingClientAllowed({ authType: "oidc", oidcClientId: "okass-android" }, {}), true);
+  assert.equal(isCoachingClientAllowed({ authType: "oidc", oidcClientId: "sylo" }, {}), false);
+  assert.equal(isCoachingClientAllowed({ authType: "oidc" }, {}), false, "an OIDC token with no client id is refused");
+  assert.equal(isCoachingClientAllowed({ authType: "oidc", oidcClientId: "" }, {}), false);
+  assert.equal(isCoachingClientAllowed({ authType: "oidc", oidcClientId: "sylo" }, { COACHING_OIDC_CLIENT_IDS: "okass-android,sylo" }), true);
+});
+
+test("F10: only a platform administrator can change a plan price or limit; the owner can read the tiers but not adjust them", async () => {
+  seed();
+  const put = byKey.get("coaching-ops PUT /coaching/plans/tiers/:key")!;
+  const get = byKey.get("coaching-ops GET /coaching/plans/tiers")!;
+  const body = { priceBdt: 0, studentLimit: 1 };
+  const owner = await invoke(put, { token: OWNER.token, params: PARAMS, body });
+  assert.equal(owner.status, 403);
+  assert.equal(owner.body?.code, "PLATFORM_ADMIN_ONLY");
+  assert.deepEqual(owner.dbCalls, ["select"], "refused after the membership lookup, before any write");
+  const assistant = await invoke(put, { token: ASSISTANT.token, params: PARAMS, body });
+  assert.equal(assistant.body?.code, "FORBIDDEN");
+  const admin = await invoke(put, { token: PLATFORM_ADMIN_OWNER.token, params: PARAMS, body });
+  assert.notEqual(admin.body?.code, "PLATFORM_ADMIN_ONLY");
+  assert.notEqual(admin.body?.code, "FORBIDDEN");
+  assert.ok(admin.dbCalls.length >= 2, "an administrator reaches the tier lookup");
+  // The read model tells the app whether to show the edit control (needs a tier row, else the route serves the bare catalog).
+  harness().tableRows.set("coachingPlanTiersTable", [{ key: "go", name: "Okas Go", sortOrder: 3, basis: "flat", priceBdt: 1250, priceLabel: "1.25K", studentLimit: 100, note: null }]);
+  const readOwner = await invoke(get, { token: OWNER.token });
+  const readAdmin = await invoke(get, { token: PLATFORM_ADMIN_OWNER.token });
+  assert.equal(readOwner.body?.canAdjust, false);
+  assert.equal(readAdmin.body?.canAdjust, true);
+});
+
+test("F4: a guardian page can be fetched by link id, scoped to the workspace, without a phone in the URL", async () => {
+  seed();
+  const route = byKey.get("coaching-ops GET /coaching/guardians/link/:id")!;
+  assert.ok(!route.path.includes("phone"));
+  const bad = await invoke(route, { token: OWNER.token, params: { id: "abc" } });
+  assert.equal(bad.status, 400);
+  const missing = await invoke(route, { token: OWNER.token, params: { id: "999" } });
+  assert.equal(missing.status, 404, "an id outside the workspace (or unknown) is simply not found");
+  const asst = await invoke(route, { token: ASSISTANT.token, params: { id: "1" } });
+  assert.equal(asst.status === 403 ? asst.body?.code : "ok", can("assistant", "guardian.view") ? "ok" : "FORBIDDEN");
 });

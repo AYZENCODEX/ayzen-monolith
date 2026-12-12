@@ -5,7 +5,7 @@
 | Phase | Deliverable | Status |
 |---|---|---|
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
-| 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C COMPLETE** (2026-12-12) |
+| 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X COMPLETE** (2026-12-12) |
 | 2–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -17,7 +17,8 @@ The roadmap's Phase 1 is too large for one bounded session, so it is run as four
 | **1A** | F1: an ID token (and a logout token) must not be accepted as an API access token | **COMPLETE** (source + tests; see below) |
 | **1B** | F2: add explicit `requireAuth` to the 29 implicit routes, **then** scope the two pathless `router.use(requireAuth)` calls; review later routers | **COMPLETE** (source + structural tests; see below) |
 | **1C** | Auth / wrong-role / owner tests (**1C-X**); cross-workspace (IDOR) tests (**1C-Y**); owner-mutation review | **COMPLETE** at the route-gate and query-shape level; DB-backed cases **BLOCKED** (see below) |
-| 1D | Owner decisions F3 (refresh grant), F4 (guardian phone in URL), F5 (audit entries); versioned API contract and response-shape tests | NOT STARTED |
+| **1D-X** | F7 client allow-list, F10 platform-admin-only plan changes, F4 guardian lookup by id | **COMPLETE** (source + tests; typecheck BLOCKED) |
+| 1D-Y | F3 refresh-token grant, F5 audit entries, versioned API contract + response-shape tests | NOT STARTED |
 
 ## Snapshot
 
@@ -325,6 +326,39 @@ Checked for every mutation: permission, paused-workspace block, workspace taken 
 ### Changed files (1C)
 `artifacts/api-server/src/lib/test-support/coaching-harness/{register.mjs,hooks.mjs,runner.mjs,stubs/*}`, `artifacts/api-server/src/lib/coaching-route-gates.test.ts`, `artifacts/api-server/src/lib/coaching-tenant-scope.test.ts`, `artifacts/api-server/package.json` (one script), `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1C.md`, this file. No route, handler, migration or dependency changed.
 
+## Owner decisions on F10 and F11 (recorded 2026-12-12, after 1C)
+
+| Finding | Decision | Effect |
+|---|---|---|
+| F10 plan price / limit | **Platform administrator only** | Implemented in 1D-X. The workspace owner can read the tiers but gets 403 `PLATFORM_ADMIN_ONLY` on `PUT /coaching/plans/tiers/:key`; `canAdjust` is true only for a site-wide `admin`. The admin acts on the workspace they are a member of (no cross-workspace admin route yet). Overrides already stored stay in force. |
+| F11 owner marks own bills/orders paid | **"hai"** — read as: keep as is | No code change. **Confirm this reading** (if you meant "block it", say so; it goes into 1D-Y). Android v1 shows bills read-only. |
+
+## Phase 1D-X — client allow-list, admin-only plans, guardian lookup by id (2026-12-12)
+
+**Status: COMPLETE** at source and harness-test level. API typecheck and DB-backed runs are **BLOCKED** (no dependencies, no database); only the new pure module `lib/coaching-client-policy.ts` was type-checked (`tsc --strict`, clean).
+
+### F7 — client allow-list
+- `lib/coaching-client-policy.ts`: an OIDC access token is allowed on coaching routes only if its client id is in `COACHING_OIDC_CLIENT_IDS` (unset or empty = `okass-android`). Sessions, API keys and legacy tokens are not restricted.
+- `lib/coaching-access.ts`: new `requireCoachingCaller`; `requireCoachingPermission` uses it. `routes/coaching.ts` (`/plans`, `/me`, `/workspace`) uses it too. Refusal: 403 `CLIENT_NOT_ALLOWED`, zero queries.
+- **Deploy impact:** any other approved OIDC client (for example `sylo`) that calls `/api/coaching/*` now gets 403. Set `COACHING_OIDC_CLIENT_IDS` (for example `okass-android,okass-tablet`) before deploy if more clients are meant to use it. Register the client as `okass-android` (Phase 3) or the allow-list must name the id you choose.
+
+### F10 — platform-admin-only plan changes
+`PUT /coaching/plans/tiers/:key` still requires `plans.manage` (assistants get `FORBIDDEN`), then refuses anyone who is not a site-wide `admin`. `GET /coaching/plans/tiers` reports `canAdjust` accordingly. **Deploy impact:** the web "adjust plan" control (`pages/coaching/plan-tiers.tsx`) disappears for owners.
+
+### F4 — guardian page by link id
+New `GET /coaching/guardians/link/:id` (`guardian.view`): the id must belong to the caller's workspace, the phone is read server-side, and the page is built by the same function as the by-phone route (refactored into `sendGuardianPage`, behaviour unchanged). The guardian list now also returns `linkId`. The by-phone route stays for the web client.
+
+### Tests
+| Command | Result |
+|---|---|
+| `pnpm --filter @workspace/api-server test:coaching-gates` | exit 0; tests 22, pass 22, fail 0 (12 gate + 5 tenant-scope from 1C, plus 5 new: F7 x3, F10, F4) |
+| `git diff --check` | clean |
+
+Mutation checks (each makes the named tests fail): allow-list check disabled; `/coaching/plans` skipping the client check; platform-admin gate removed; `canAdjust` ignoring the admin; by-link lookup without the workspace filter.
+
+### Changed files (1D-X)
+`artifacts/api-server/src/lib/coaching-client-policy.ts` (new), `lib/coaching-access.ts`, `routes/coaching.ts`, `routes/coaching-ops.ts`, the two test files, the harness (`tableRows`, test-only), `docs/OKASS_ANDROID_API_MATRIX.md`, this file, `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1D_X.md`.
+
 ## Next phase
 
-**1D** — implement the recorded decisions (F7 client allow-list, F3 refresh grant, F5 audit entries, F4 guardian lookup by id), decide F10/F11, add the versioned API contract and response-shape tests.
+**1D-Y** — F3 refresh-token grant on `/oidc/token` (rotation, reuse detection, revoke on logout), F5 audit entries, the versioned API contract for the Android endpoints and response-shape tests; plus F11 if you want it blocked.

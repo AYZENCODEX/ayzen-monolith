@@ -128,10 +128,11 @@ Source-derived from the supplied ZIP on 2026-12-12. **No endpoint was called.** 
 | POST | `/api/coaching/batches/merge/preview` | E | batches.merge | owner only | body {sourceBatchIds, targetBatchId} | {preview, target, sources, plan, nameByStudentId} | `coaching-ops.ts:380` |
 | POST | `/api/coaching/batches/merge` | E | batches.merge (write) | owner only | body {archiveSources, confirm, sourceBatchIds, targetBatchId} | {merged, ...result} | `coaching-ops.ts:426` |
 | POST | `/api/coaching/students/:id/migrate` | E | students.migrate (write) | owner only | query preview; body {fromBatchId, preview, targetBatchId} | {migrated, ...done} | `coaching-ops.ts:502` |
-| GET | `/api/coaching/guardians` | E | guardian.view | owner + assistant | — (no pagination) | {guardians:[{phone,name,relation,whatsappOptIn,dueBdt,students[]}], withoutGuardian[], totals} | `coaching-ops.ts:589` |
-| GET | `/api/coaching/guardians/:phone` | E | guardian.view | owner + assistant | — | {guardian, students, payments, totals} | `coaching-ops.ts:656` |
-| GET | `/api/coaching/plans/tiers` | E | console.view | owner + assistant | — | {canAdjust, tiers} | `coaching-ops.ts:739` |
-| PUT | `/api/coaching/plans/tiers/:key` | E | plans.manage (write) | owner only | query status; body {priceBdt, studentLimit} | {override} | `coaching-ops.ts:784` |
+| GET | `/api/coaching/guardians` | E | guardian.view | owner + assistant | — (no pagination) | {guardians:[{linkId,phone,name,relation,whatsappOptIn,dueBdt,students[]}], withoutGuardian[], totals} (`linkId` added in 1D) | `coaching-ops.ts:589` |
+| GET | `/api/coaching/guardians/:phone` | E | guardian.view | owner + assistant | — | {guardian, students, payments, totals} (phone in the path: web only, Android must not use it, F4) | `coaching-ops.ts` |
+| GET | `/api/coaching/guardians/link/:id` | E | guardian.view | owner + assistant | `:id` = `linkId` from the list or `guardian.links[].id`; 400 invalid id, 404 not in this workspace | same as by-phone (**added in 1D, F4**) | `coaching-ops.ts` |
+| GET | `/api/coaching/plans/tiers` | E | console.view | owner + assistant | — | {canAdjust (true only for a platform administrator), tiers} | `coaching-ops.ts:739` |
+| PUT | `/api/coaching/plans/tiers/:key` | E | plans.manage (write) **and platform administrator** (403 `PLATFORM_ADMIN_ONLY` for an owner, **1D/F10**) | platform admin only; Android must not call | query status; body {priceBdt, studentLimit} | {override} | `coaching-ops.ts:784` |
 | GET | `/api/coaching/absence-requests` | E | requests.view | owner + assistant | query studentId | {requests} | `coaching-ops.ts:839` |
 | POST | `/api/coaching/absence-requests` | E | requests.create (write) | owner + assistant | body {batchId, fromDate, reason, studentId, toDate} | {request} | `coaching-ops.ts:864` |
 | PATCH | `/api/coaching/absence-requests/:id` | E | requests.decide (write) | owner only | body {action, note} | {request} | `coaching-ops.ts:895` |
@@ -312,3 +313,7 @@ Paths are relative to `/api/coaching`. Extracted statically from imports of the 
 | tests-results | `/batches` `/tests/:id` |
 | tests-schedule | `/batches` |
 | verify-requests | `/payments/:id/{confirm,reject}` `/payments/claims` |
+
+## 6. Client allow-list (added in 1D, F7)
+
+An OIDC access token is accepted on every `/api/coaching/*` route (except the two signature-authenticated webhooks) only if the client it was minted for is on `COACHING_OIDC_CLIENT_IDS` (comma separated; unset = `okass-android`). Otherwise: **403 `CLIENT_NOT_ALLOWED`**, before any query. Web sessions, API keys and legacy tokens are not affected. The check runs in `requireCoachingCaller` / `requireCoachingPermission` (`lib/coaching-access.ts`, policy in `lib/coaching-client-policy.ts`).

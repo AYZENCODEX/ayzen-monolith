@@ -8,6 +8,7 @@ export function state() {
     tokens: new Map(),     // bearer token -> AuthUser
     memberships: new Map(),// userId -> { workspaceId, name, planKey, status, role }
     dbCalls: [],           // every db.* call since the last reset()
+    tableRows: new Map(),  // table name -> rows returned by any query whose first table is that one (tests set and clear it)
     dbQueries: [],         // the same queries with their tables / where / values, for tenant-scope checks
     currentUserId: null,
     reset() { this.dbCalls = []; this.dbQueries = []; this.currentUserId = null; },
