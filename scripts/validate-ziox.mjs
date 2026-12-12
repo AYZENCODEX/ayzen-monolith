@@ -205,7 +205,7 @@ runPhase(phase("H"), () => {
     ["H4", "Project and task", "tests/api/compatibility.test.mjs"],
     ["H5", "Event workflow scheduler", "tests/scheduler/shared-scheduler.test.mjs"],
     ["H6", "Credits and subscription", "reports/product-readiness/phase-1-40.json"],
-    ["H7", "Vault Telegram Astra", "H7_5_H8_1_SUMMARY.md"],
+    ["H7", "Vault Telegram Astra", "docs/changes/H7_5_H8_1_SUMMARY.md"],
     ["H8", "Intelligence", "reports/integration/integration-1-30.json"],
     ["H9", "Notification", "config/observability/coverage.json"],
   ];

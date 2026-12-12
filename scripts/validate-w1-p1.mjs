@@ -71,7 +71,7 @@ for (const m of MODULES) {
 
 // 7. API surface is mounted; docs exist
 check(/router\.use\(moduleAccountsRouter\)/.test(read("artifacts/api-server/src/routes/index.ts")), "routes/index.ts does not mount moduleAccountsRouter");
-check(existsSync(join(root, "CHANGES_W1_P1_MODULE_ACCOUNTS.md")), "CHANGES_W1_P1_MODULE_ACCOUNTS.md is missing");
+check(existsSync(join(root, "docs/changes/CHANGES_W1_P1_MODULE_ACCOUNTS.md")), "CHANGES_W1_P1_MODULE_ACCOUNTS.md is missing");
 
 if (errors.length) {
   console.error("W1_P1_VALIDATION: FAIL");
