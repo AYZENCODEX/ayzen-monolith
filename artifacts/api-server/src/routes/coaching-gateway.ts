@@ -12,6 +12,7 @@ import {
   verifySignature,
 } from "../lib/coaching-gateway";
 import { invoicePdf } from "../lib/coaching-invoice-pdf";
+import { attachmentDisposition } from "../lib/download-disposition";
 
 /**
  * Phase 4B — hosted checkout, signed webhook and invoice PDF.
@@ -101,8 +102,12 @@ router.get("/invoices/:id/pdf", async (req, res) => {
     })),
   });
 
-  res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename="${number}.pdf"`);
+  // application/pdf is on the helper's inline allowlist, so behaviour is
+  // unchanged (the PDF still opens in the browser) but the filename now goes
+  // through one sanitiser instead of being interpolated into the header.
+  const disposition = attachmentDisposition("application/pdf", `${number}.pdf`);
+  res.setHeader("Content-Type", disposition.contentType);
+  res.setHeader("Content-Disposition", disposition.header);
   res.setHeader("Cache-Control", "private, no-store");
   return res.send(Buffer.from(pdf));
 });

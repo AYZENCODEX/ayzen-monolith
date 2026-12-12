@@ -61,7 +61,11 @@ export function signPayload(secret: string, raw: string): string {
 }
 
 export function verifySignature(secret: string, raw: string, header: string | undefined | null): boolean {
-  if (!header) return false;
+  // Fail closed. An empty secret is not "no signature required": HMAC with an
+  // empty key is trivially reproducible by anyone who knows the body, so a
+  // misconfigured deploy must reject rather than accept. gatewayConfig() already
+  // refuses to build a config without a secret; this is the second line.
+  if (!secret || !header) return false;
   const given = header.trim().replace(/^sha256=/i, "");
   const expected = signPayload(secret, raw);
   const a = Buffer.from(expected, "utf8");

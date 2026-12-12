@@ -21,6 +21,7 @@ import { requireAuth, getRequestUser, pepDecisionObserver } from "../middlewares
 import { requireOwnership, requirePublicAudit } from "../lib/policy/pep/middleware";
 import type { ResourceRefBuilder } from "../lib/policy/pep/types";
 import { toCsv } from "../lib/csv";
+import { attachmentDisposition } from "../lib/download-disposition";
 import PDFDocument from "pdfkit";
 import { hasCreditBalance, chargeCredits } from "../services/credit-meter";
 import {
@@ -600,8 +601,14 @@ router.get("/finance/entries/:id/attachments/:attachmentId", requireAuth, requir
   const row = outcome.attachment;
 
   if (req.query.raw === "1") {
-    res.setHeader("Content-Type", row.mimeType);
-    res.setHeader("Content-Disposition", `inline; filename="${row.fileName.replace(/"/g, "")}"`);
+    // SECURITY: never trust the stored mimeType to decide rendering. Only inert
+    // types (pdf, raster images, text/plain) are served inline; anything else is
+    // forced to `attachment` so an uploaded .html/.svg can never execute on the
+    // API origin. See lib/download-disposition.ts.
+    const disposition = attachmentDisposition(row.mimeType, row.fileName);
+    res.setHeader("Content-Type", disposition.contentType);
+    res.setHeader("Content-Disposition", disposition.header);
+    res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(Buffer.from(row.contentBase64, "base64"));
     return;
   }

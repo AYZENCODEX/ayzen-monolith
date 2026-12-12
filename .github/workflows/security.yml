@@ -44,6 +44,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Dependency audit
         run: pnpm audit --audit-level high
+      - name: Security regression tests (Okas hardening)
+        # Static/no-DB suites added with the Okas hardening pass. They cover the
+        # attachment Content-Disposition policy, the JSON response hardening
+        # headers, inbound webhook idempotency and the parameterised project
+        # list filters. None of them need Postgres, so they run on every PR.
+        working-directory: artifacts/api-server
+        run: |
+          node --test --import tsx \
+            src/lib/download-disposition.test.ts \
+            src/lib/attachment-disposition-wiring.test.ts \
+            src/lib/api-response-hardening.test.ts \
+            src/lib/inbound-webhook-idempotency.test.ts \
+            src/projects/infrastructure/sql/project-list-filters.test.ts
       - name: Secret pattern scan
         run: |
           ! rg -n --hidden --glob '!pnpm-lock.yaml' --glob '!.git/**' \
