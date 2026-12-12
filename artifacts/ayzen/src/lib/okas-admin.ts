@@ -14,6 +14,11 @@
 // /admin/dashboard, which rendered the AYZEN platform admin inside the Okass
 // domain - the reported "Okass /admin redirects into AYZEN.tech admin" bug.
 
+// The real page tree lives in lib/okas-admin-nav.ts; the canonical-URL rule below
+// delegates to it so /admin/batches, /admin/students/:id and friends keep their own
+// URL instead of folding back to the overview tab.
+import { okasAdminViewPath, resolveOkasAdminView } from "./okas-admin-nav";
+
 export const OKAS_MODULE_ID = "okas";
 
 // The Okass admin portal home.
@@ -57,7 +62,12 @@ export function okasAdminTabForPath(path: string): OkasAdminTab {
 }
 
 // The one URL the given path should live at, so deep links stay stable.
+// The admin tree (lib/okas-admin-nav.ts) owns the real pages, so a known view keeps
+// its own URL; anything else (a bookmarked platform admin path, a tab alias like
+// /admin/revenue) still folds back to the tab it belongs to.
 export function okasAdminCanonicalPath(path: string): string {
+  const view = resolveOkasAdminView(pathOnly(path));
+  if (view.kind !== "unknown") return okasAdminViewPath(view);
   return CANONICAL_PATH_BY_TAB[okasAdminTabForPath(path)];
 }
 

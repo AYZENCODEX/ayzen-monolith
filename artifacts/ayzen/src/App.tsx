@@ -51,7 +51,7 @@ const KeyboardShortcuts = lazy(() => import("@/components/keyboard-shortcuts").t
 const CustomButtonsOverlay = lazy(() => import("@/components/custom-buttons-overlay").then(m => ({ default: m.CustomButtonsOverlay })));
 
 // Okass owns /admin on the Okass host (lib/okas-admin.ts) - a module page, so lazy.
-const OkasAdminPage = lazy(() => import("@/pages/coaching/admin"));
+const OkasAdminPage = lazy(() => import("@/pages/coaching/admin-console"));
 // /admin on the Okass host: the Okass admin portal, never the AYZEN platform admin.
 function OkasAdminHostPageImpl() {
   const [path] = useLocation();
