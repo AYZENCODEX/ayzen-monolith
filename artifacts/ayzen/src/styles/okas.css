@@ -1940,3 +1940,48 @@ a.okas-stat:hover { border-color: var(--ok-line-2); box-shadow: var(--ok-shadow-
   .okas .okas-card { padding: 14px; border-radius: 14px; }
   .okas .okas-stat-value { font-size: 20px; }
 }
+
+/* ---------- admin console (/admin) ----------
+   The owner portal is separated from /coaching by a charcoal rail while the content
+   area keeps the same cream/white surfaces, so the two consoles read as one product
+   but never as the same screen. Flat fills only: no gradients anywhere in here. */
+
+.okas .okas-admin-console .okas-sidebar {
+  background: #0C1F19;
+  border-right: 1px solid #173029;
+  color: #DCEBE3;
+}
+.okas .okas-admin-console .okas-brand-name { color: #F3F8F5; }
+.okas .okas-admin-console .okas-brand-sub { color: #8FAEA1; }
+
+.okas .okas-admin-console .okas-switcher { background: #123027; border-color: #1B3B30; }
+.okas .okas-admin-console .okas-switcher:hover { background: #14372C; border-color: #23493B; }
+.okas .okas-admin-console .okas-switcher-name { color: #EAF3EE; }
+.okas .okas-admin-console .okas-switcher-meta { color: #8FAEA1; }
+.okas .okas-admin-console .okas-switcher-chev { color: #6E8C80; }
+
+.okas .okas-admin-console .okas-nav-label { color: #6E8C80; }
+.okas .okas-admin-console .okas-nav-label:hover { color: #9DB8AB; }
+.okas .okas-admin-console .okas-nav-item { color: #C3D6CC; }
+.okas .okas-admin-console .okas-nav-item svg { color: #7FA292; }
+.okas .okas-admin-console .okas-nav-item:hover { background: #14372C; color: #F2F8F4; }
+.okas .okas-admin-console .okas-nav-item:hover svg { color: #CFE2D6; }
+.okas .okas-admin-console .okas-nav-item[data-depth="2"] { padding-left: 26px; font-size: 11.8px; color: #AFC6BB; }
+.okas .okas-admin-console .okas-nav-item[data-depth="3"] { padding-left: 38px; font-size: 11px; color: #9DB8AB; }
+.okas .okas-admin-console .okas-nav-item[data-active="true"] {
+  background: #174636;
+  color: #F2F8F4;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px #1F5A44;
+}
+.okas .okas-admin-console .okas-nav-item[data-active="true"] svg { color: #9FD3BC; }
+.okas .okas-admin-console .okas-nav-chev { color: #6E8C80; }
+
+.okas .okas-admin-console .okas-sidebar-foot { border-top-color: #173029; }
+.okas .okas-admin-console .okas-user-name { color: #EAF3EE; }
+.okas .okas-admin-console .okas-user-role { color: #8FAEA1; }
+
+.okas .okas-admin-console .okas-drawer { background: #0C1F19; border-right: 1px solid #173029; }
+.okas .okas-admin-console .okas-drawer-head { border-bottom-color: #173029; }
+.okas .okas-admin-console .okas-drawer-foot { background: #123027; border-top-color: #173029; }
+.okas .okas-admin-console .okas-drawer .okas-btn { background: #174636; border-color: #1F5A45; color: #EAF3EE; }
