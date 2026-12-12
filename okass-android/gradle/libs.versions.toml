@@ -1,0 +1,9 @@
+# Version catalog for okass-android.
+# Part 2B adds the Android Gradle Plugin, Kotlin, Compose, Hilt and test entries,
+# each one only after it has been resolved by a real build.
+
+[versions]
+
+[libraries]
+
+[plugins]
