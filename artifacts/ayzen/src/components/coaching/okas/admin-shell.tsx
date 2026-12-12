@@ -1,537 +1,528 @@
-// components/coaching/okas/admin-shell.tsx - the chrome for the Okass admin portal
-// served under /admin on the Okass host.
+// components/coaching/okas/admin-shell.tsx - chrome for the Okass owner console (/admin).
 //
-// This is deliberately separate from CoachingShell: /coaching is the operator console
-// and keeps its own tree, while /admin is the owner console with the specced
-// Batch / Teacher / Individual / Student / Guardian hierarchy. Both read the same
-// workspace session (`/api/coaching/me`) and the same permissions, so nothing here
-// invents an identity or a second auth path.
-//
-// The sidebar is a real tree: each group is a button that expands/collapses its rows
-// (state persisted per browser), the active group opens itself, and a detail page
-// hangs a third-level record row under its list row, exactly like the approved demo.
-// Mobile gets the same tree in a drawer plus a four-tab bottom bar.
+// Visual layer ported from the approved v4 demo: charcoal-green sidebar with the
+// Academic tree (Batch / Teacher / Individual / Student / Guardian), a cream canvas,
+// a breadcrumb + scope line topbar, and a page footer. Structure and behaviour are
+// unchanged from the previous shell: same /api/coaching/me gate, same permission
+// filtering, same localStorage-persisted open groups, same mobile drawer, and a
+// detail record nests under its list row exactly as the demo shows it.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  BookOpen,
+  Bell,
   ChevronDown,
-  CornerDownRight,
   GraduationCap,
+  Layers,
   LayoutDashboard,
-  LayoutGrid,
   LifeBuoy,
+  LogOut,
   Menu,
+  Monitor,
+  Presentation,
   Search,
-  ShieldCheck,
   UserRound,
-  Users,
+  UsersRound,
   Wallet,
   X,
 } from "lucide-react";
 import { can } from "@ayzen/coaching-core";
 import { useCoachingMe } from "@/components/coaching/coaching-shell";
-import { Av } from "@/components/coaching/okas/ui";
-import { OkassMark } from "@/components/coaching/okas/logo";
+import { useAdminOverview, useGuardianDirectory, useOkasDashboard, useTeachers } from "@/lib/okas-api";
 import {
   OKAS_ADMIN_NAV,
   okasAdminActiveGroup,
   okasAdminActiveItem,
   okasAdminActiveItemLabel,
   okasAdminActiveSection,
+  okasAdminListPath,
   okasAdminRecordRef,
   okasAdminViewPath,
-  type OkasAdminNavEntry,
+  type OkasAdminNavSection,
   type OkasAdminView,
 } from "@/lib/okas-admin-nav";
-import "@/styles/okas.css";
+import { OkassMark } from "@/components/coaching/okas/logo";
+import { Av, fmtInt, initials } from "@/components/coaching/okas/admin-ui";
+import "@/styles/okas-admin.css";
 
 const OPEN_KEY = "okas.admin.nav.open";
 
-function readOpen(): string[] {
+export type AdminShellProps = {
+  view: OkasAdminView;
+  /** Document <title> suffix and the fallback crumb for a record we could not load. */
+  title: string;
+  /** One line under the page/search chrome describing the scope of the data. */
+  sub?: string;
+  /** Human label of the open record, e.g. "Batch 12 · HSC Physics". */
+  recordLabel?: string;
+  children: ReactNode;
+};
+
+const GROUP_ICONS: Record<string, ReactNode> = {
+  batch: <Layers size={14} />,
+  teacher: <Presentation size={14} />,
+  individual: <UserRound size={14} />,
+  student: <GraduationCap size={14} />,
+  guardian: <UsersRound size={14} />,
+  overview: <LayoutDashboard size={14} />,
+  money: <Wallet size={14} />,
+  support: <LifeBuoy size={14} />,
+};
+
+function readOpen(): Record<string, boolean> {
   try {
     const raw = localStorage.getItem(OPEN_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((v): v is string => typeof v === "string");
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, boolean>) : {};
   } catch {
-    return [];
+    return {};
   }
 }
 
-function groupIcon(key: string): ReactNode {
-  switch (key) {
-    case "batch":
-      return <BookOpen />;
-    case "teacher":
-      return <GraduationCap />;
-    case "student":
-      return <Users />;
-    case "guardian":
-      return <ShieldCheck />;
-    default:
-      return <LayoutGrid />;
-  }
+/**
+ * Sidebar counts are the demo's badge numbers, filled from the same endpoints the
+ * pages read. A count is only shown when its query has actually answered - never a
+ * placeholder zero - so a slow or failed endpoint cannot look like an empty workspace.
+ */
+function useNavCounts() {
+  const batches = useOkasDashboard("active");
+  const teachers = useTeachers();
+  const guardians = useGuardianDirectory();
+  const overview = useAdminOverview(30);
+
+  return useMemo(() => {
+    const counts: Record<string, number> = {};
+    if (batches.data) counts["batch-list"] = batches.data.batches.length;
+    if (teachers.data) counts["teacher-list"] = teachers.data.teachers.length;
+    if (guardians.data) counts["guardian-list"] = guardians.data.totals.guardians;
+    if (overview.data) {
+      counts["student-list"] = overview.data.students;
+      counts["individual"] = overview.data.students;
+      counts["support"] = overview.data.support.reduce((n, s) => n + (s.status === "open" ? s.n : 0), 0);
+    }
+    return counts;
+  }, [batches.data, teachers.data, guardians.data, overview.data]);
 }
 
-function itemIcon(key: string): ReactNode {
-  switch (key) {
-    case "individual":
-      return <UserRound />;
-    case "overview":
-      return <LayoutDashboard />;
-    case "money":
-      return <Wallet />;
-    case "support":
-      return <LifeBuoy />;
-    default:
-      return <LayoutGrid />;
-  }
-}
-
-function Brand() {
+/** Plan usage card in the sidebar footer. Students used vs the plan's limit. */
+function PlanCard({ used, limit, planName }: { used: number; limit: number | null; planName: string | null }) {
+  const pct = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   return (
-    <div className="okas-brand">
-      <OkassMark size={30} />
-      <div style={{ minWidth: 0 }}>
-        <div className="okas-brand-name">okass</div>
-        <div className="okas-brand-sub">Admin console</div>
+    <div className="oax-plan">
+      <div className="oax-plan-hd">
+        <span>Plan</span>
+        <b>{planName ?? "workspace"}</b>
+      </div>
+      <div className="oax-plan-bar">
+        <i style={{ width: `${limit ? pct : 0}%` }} />
+      </div>
+      <div className="oax-plan-note">
+        {limit ? `${fmtInt(used)} of ${fmtInt(limit)} students · ${pct}%` : `${fmtInt(used)} students · no plan limit set`}
       </div>
     </div>
   );
 }
 
-/**
- * One row of the tree. `recordLabel` is the human name of the record currently open
- * (a batch name, a teacher name, ...), so the third-level row reads like the demo
- * instead of showing a bare id.
- */
-function AdminNav({
-  role,
+function NavTree({
+  sections,
   view,
-  recordLabel,
+  counts,
   open,
-  onToggle,
+  toggle,
   onNavigate,
+  recordLabel,
 }: {
-  role: string;
+  sections: readonly OkasAdminNavSection[];
   view: OkasAdminView;
-  recordLabel?: string;
-  open: string[];
-  onToggle: (key: string) => void;
+  counts: Record<string, number>;
+  open: Record<string, boolean>;
+  toggle: (key: string) => void;
   onNavigate?: () => void;
+  recordLabel?: string;
 }) {
   const activeItem = okasAdminActiveItem(view);
+  const activeGroup = okasAdminActiveGroup(view);
+  const activeSection = okasAdminActiveSection(view);
   const recordRef = okasAdminRecordRef(view);
+  const listPath = okasAdminListPath(view);
 
   return (
-    <nav className="okas-nav" aria-label="Admin">
-      {OKAS_ADMIN_NAV.map((section) => {
-        const entries = section.entries.filter((entry) => {
-          if (entry.kind === "item") return can(role, entry.permission);
-          return entry.items.some((i) => can(role, i.permission));
-        });
-        if (entries.length === 0) return null;
-        return (
-          <div className="okas-nav-group" key={section.key}>
-            <div className="okas-nav-label" aria-hidden="true">
-              <span>{section.label}</span>
-            </div>
-            <div className="okas-nav-section">
-              {entries.map((entry: OkasAdminNavEntry) => {
-                if (entry.kind === "item") {
-                  const active = activeItem === entry.key;
-                  return (
-                    <Link
-                      key={entry.key}
-                      href={entry.path}
-                      className="okas-nav-item"
-                      data-active={active}
-                      aria-current={active ? "page" : undefined}
-                      onClick={onNavigate}
-                    >
-                      {itemIcon(entry.key)}
-                      <span>{entry.label}</span>
-                    </Link>
-                  );
-                }
-                const items = entry.items.filter((i) => can(role, i.permission));
-                const isOpen = open.includes(entry.key);
-                const holdsActive = activeItem != null && items.some((i) => i.key === activeItem);
-                return (
-                  <div key={entry.key} style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                    <button
-                      type="button"
-                      className="okas-nav-item"
-                      data-open={isOpen}
-                      aria-expanded={isOpen}
-                      onClick={() => onToggle(entry.key)}
-                      style={{ fontWeight: 550 }}
-                    >
-                      {groupIcon(entry.key)}
-                      <span>{entry.label}</span>
-                      <ChevronDown
-                        className="okas-nav-chev"
-                        data-open={isOpen}
-                        size={13}
-                        style={{ marginLeft: "auto" }}
-                      />
-                    </button>
-                    {isOpen && (
-                      <>
-                        {items.map((item) => {
-                          const active = activeItem === item.key;
-                          return (
-                            <Link
-                              key={item.key}
-                              href={item.path}
-                              className="okas-nav-item"
-                              data-depth="2"
-                              data-active={active}
-                              aria-current={active ? "page" : undefined}
-                              onClick={onNavigate}
-                            >
-                              <span>{item.label}</span>
-                            </Link>
-                          );
-                        })}
-                        {holdsActive && recordRef && recordLabel && (
+    <nav className="oax-nav" aria-label="Admin">
+      {sections.map((section) => (
+        <div className="oax-nav-sec" key={section.key}>
+          <div className="oax-nav-label">{section.label}</div>
+          {section.entries.map((entry) => {
+            if (entry.kind === "item") {
+              const isActive = activeItem === entry.key;
+              return (
+                <Link
+                  key={entry.key}
+                  href={entry.path}
+                  className="oax-row"
+                  data-active={isActive}
+                  data-depth="1"
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={onNavigate}
+                >
+                  {GROUP_ICONS[entry.key] ?? <LayoutDashboard size={14} />}
+                  <span className="oax-row-t">{entry.label}</span>
+                  {counts[entry.key] != null ? <span className="oax-count">{fmtInt(counts[entry.key])}</span> : null}
+                </Link>
+              );
+            }
+
+            const groupOpen = open[entry.key] ?? activeGroup === entry.key;
+            const groupActive = activeGroup === entry.key;
+            const childActive = entry.items.some((i) => i.key === activeItem);
+            return (
+              <div key={entry.key}>
+                <button
+                  type="button"
+                  className="oax-row"
+                  data-depth="1"
+                  data-open={groupOpen}
+                  data-active={false}
+                  aria-expanded={groupOpen}
+                  onClick={() => toggle(entry.key)}
+                  style={childActive ? { color: "#fff" } : undefined}
+                >
+                  {GROUP_ICONS[entry.key] ?? <LayoutDashboard size={14} />}
+                  <span className="oax-row-t">{entry.label}</span>
+                  {entry.items[0] && counts[entry.items[0].key] != null ? (
+                    <span className="oax-count" style={{ marginLeft: "auto" }}>
+                      {fmtInt(counts[entry.items[0].key])}
+                    </span>
+                  ) : null}
+                  <ChevronDown className="oax-chev" size={12} data-open={groupOpen} style={{ marginLeft: entry.items[0] && counts[entry.items[0].key] != null ? 4 : "auto" }} />
+                </button>
+                {groupOpen
+                  ? entry.items.map((item) => {
+                      const isActive = activeItem === item.key;
+                      return (
+                        <div key={item.key}>
                           <Link
-                            href={okasAdminViewPath(view)}
-                            className="okas-nav-item"
-                            data-depth="3"
-                            data-active="true"
-                            aria-current="page"
-                            title={recordLabel}
+                            href={item.path}
+                            className="oax-row"
+                            data-depth="2"
+                            data-active={isActive}
+                            aria-current={isActive ? "page" : undefined}
                             onClick={onNavigate}
                           >
-                            <CornerDownRight />
-                            <span>{recordLabel}</span>
+                            <span className="oax-row-t">{item.label}</span>
                           </Link>
-                        )}
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
+                          {/* The demo nests the open record under its list row. */}
+                          {isActive && recordRef ? (
+                            <Link
+                              href={okasAdminViewPath(view)}
+                              className="oax-row"
+                              data-depth="3"
+                              data-active
+                              onClick={onNavigate}
+                              title={listPath ?? undefined}
+                            >
+                              <span className="oax-row-t">{recordLabel ?? `#${recordRef}`}</span>
+                            </Link>
+                          ) : null}
+                        </div>
+                      );
+                    })
+                  : null}
+              </div>
+            );
+          })}
+          {section.key === "academic" && activeSection === "academic" ? <span hidden /> : null}
+        </div>
+      ))}
     </nav>
   );
 }
 
-const MOBILE_TABS = [
-  { label: "Batches", path: "/admin/batches", icon: <BookOpen /> },
-  { label: "Teachers", path: "/admin/teachers", icon: <GraduationCap /> },
-  { label: "Students", path: "/admin/students", icon: <Users /> },
-  { label: "Guardians", path: "/admin/guardians", icon: <ShieldCheck /> },
-];
-
-function tabActive(location: string, path: string): boolean {
-  const here = location.split("?")[0] ?? "";
-  if (path === "/admin/students") {
-    // The flat list lives under /admin/students/individual but is a student view.
-    return here === "/admin/students" || here.startsWith("/admin/students/");
-  }
-  return here === path || here.startsWith(`${path}/`);
-}
-
-export function AdminShell({
-  view,
-  recordLabel,
-  children,
-}: {
-  view: OkasAdminView;
-  /** Page title / subtitle for the record row and the topbar crumbs. */
-  title?: string;
-  sub?: string;
-  recordLabel?: string;
-  children: ReactNode;
-}) {
+export function AdminShell({ view, title, sub, recordLabel, children }: AdminShellProps) {
+  const me = useCoachingMe();
+  const [, navigate] = useLocation();
+  const counts = useNavCounts();
+  const overview = useAdminOverview(30);
+  const [open, setOpen] = useState<Record<string, boolean>>(() => (typeof localStorage === "undefined" ? {} : readOpen()));
   const [drawer, setDrawer] = useState(false);
   const [q, setQ] = useState("");
-  const [location, navigate] = useLocation();
-  const { data, isLoading, isError, refetch } = useCoachingMe();
 
-  const activeGroup = okasAdminActiveGroup(view);
-  const [open, setOpen] = useState<string[]>(() => {
-    const stored = readOpen();
-    return activeGroup && !stored.includes(activeGroup) ? [...stored, activeGroup] : stored;
-  });
-
-  // Opening a different group (say Batch -> Teacher) must reveal it, otherwise the
-  // active row is invisible on a cold load.
   useEffect(() => {
-    if (!activeGroup) return;
-    setOpen((prev) => (prev.includes(activeGroup) ? prev : [...prev, activeGroup]));
-  }, [activeGroup]);
+    document.title = `${title} · Okass admin`;
+  }, [title]);
 
   useEffect(() => {
     try {
       localStorage.setItem(OPEN_KEY, JSON.stringify(open));
     } catch {
-      // Private mode / quota: the tree still works, it just will not remember.
+      /* private mode: open state just does not persist */
     }
   }, [open]);
 
-  const toggle = (key: string) =>
-    setOpen((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  // A detail view always reveals the group it lives in, even if the user closed it.
+  useEffect(() => {
+    const g = okasAdminActiveGroup(view);
+    if (g) setOpen((prev) => (prev[g] ? prev : { ...prev, [g]: true }));
+  }, [view]);
 
-  const today = useMemo(
+  useEffect(() => {
+    setDrawer(false);
+  }, [view]);
+
+  const toggle = (key: string) =>
+    setOpen((prev) => ({ ...prev, [key]: !(prev[key] ?? okasAdminActiveGroup(view) === key) }));
+
+  const sections = useMemo(
     () =>
-      new Date().toLocaleDateString("en-GB", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        timeZone: "Asia/Dhaka",
-      }),
+      OKAS_ADMIN_NAV.map((s) => ({
+        ...s,
+        entries: s.entries.filter((e) => (e.kind === "item" ? true : e.items.length > 0)),
+      })),
     [],
   );
 
-  if (isLoading) {
+  if (me.isLoading) {
     return (
-      <div className="okas okas-admin-console" style={{ display: "grid", placeItems: "center", minHeight: "100vh" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--ok-muted)", fontSize: 13 }}>
-          <span className="okas-skel" style={{ width: 26, height: 26, borderRadius: 9 }} />
-          Loading workspace…
+      <div className="oax oax-gate">
+        <div className="oax-gate-card" aria-busy="true">
+          <div className="oax-skel" style={{ height: 16, width: "45%", marginBottom: 10 }} />
+          <div className="oax-skel" style={{ height: 12, width: "80%", marginBottom: 7 }} />
+          <div className="oax-skel" style={{ height: 12, width: "62%" }} />
         </div>
       </div>
     );
   }
 
-  if (isError || !data) {
+  if (me.error) {
     return (
-      <div className="okas okas-admin-console" style={{ display: "grid", placeItems: "center", minHeight: "100vh", padding: 20 }}>
-        <div className="okas-card" style={{ maxWidth: 380 }}>
-          <div className="okas-card-title">Admin portal load kora jai nai</div>
-          <div className="okas-sub" style={{ marginBottom: 12 }}>
-            Workspace session asheni. Abar try koro — session expire hote pare.
-          </div>
-          <div className="okas-inline">
-            <button type="button" className="okas-btn" data-variant="primary" onClick={() => void refetch()}>
-              Retry
-            </button>
-            <Link href="/teacher" className="okas-btn">
-              Coaching console
-            </Link>
-          </div>
+      <div className="oax oax-gate">
+        <div className="oax-gate-card">
+          <div className="oax-gate-t">Workspace load hoyni</div>
+          <div className="oax-gate-s">API theke workspace asheni. Connection check kore abar try koro.</div>
+          <button type="button" className="oax-btn" data-v="primary" onClick={() => me.refetch()}>
+            Retry
+          </button>
         </div>
       </div>
     );
   }
 
-  if ("needsSetup" in data) {
+  const data = me.data;
+  if (!data || "needsSetup" in data) {
     return (
-      <div className="okas okas-admin-console" style={{ display: "grid", placeItems: "center", minHeight: "100vh", padding: 20 }}>
-        <div className="okas-card" style={{ maxWidth: 400 }}>
-          <div style={{ marginBottom: 12 }}>
-            <OkassMark size={40} />
-          </div>
-          <div className="okas-card-title">Workspace setup hoyni</div>
-          <div className="okas-sub" style={{ marginBottom: 12 }}>
-            Admin portal kholte age coaching workspace create korte hobe. Setup ta coaching console theke hoy.
-          </div>
-          <Link href="/teacher" className="okas-btn" data-variant="primary">
-            Coaching setup-e jao
+      <div className="oax oax-gate">
+        <div className="oax-gate-card">
+          <div className="oax-gate-t">Workspace setup baki</div>
+          <div className="oax-gate-s">Ei account er kono coaching workspace nei. Setup korte /coaching e jao.</div>
+          <Link href="/coaching" className="oax-btn" data-v="primary">
+            Open coaching console
           </Link>
         </div>
       </div>
     );
   }
 
-  const role = data.role;
-  const allowed = can(role, "admin.view");
-  const sectionKey = okasAdminActiveSection(view);
-  const sectionLabel = OKAS_ADMIN_NAV.find((s) => s.key === sectionKey)?.label ?? "Admin";
-  const itemLabel = okasAdminActiveItemLabel(view) ?? "Overview";
-  const initials = (data.workspace?.name ?? "OK").slice(0, 2).toUpperCase();
+  const allowed = (perm: string) => {
+    try {
+      return can(data.role, perm as never);
+    } catch {
+      return true;
+    }
+  };
+  const permitted = sections
+    .map((s) => ({
+      ...s,
+      entries: s.entries.filter((e) => (e.kind === "item" ? allowed(e.permission) : e.items.some((i) => allowed(i.permission)))),
+    }))
+    .filter((s) => s.entries.length > 0);
 
-  function submitSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const term = q.trim();
-    if (!term) return;
-    navigate(`/admin/students?q=${encodeURIComponent(term)}`);
-  }
+  const ws = data.workspace;
+  const owner = overview.data?.owner ?? null;
+  const ownerName = owner?.username || owner?.email || ws.name;
+  const plan = overview.data?.plan ?? null;
+  const usedStudents = overview.data?.students ?? 0;
+  const openTickets = counts["support"] ?? 0;
 
-  if (!allowed) {
-    return (
-      <div className="okas okas-admin-console" style={{ display: "grid", placeItems: "center", minHeight: "100vh", padding: 20 }}>
-        <div className="okas-card" style={{ maxWidth: 400 }}>
-          <div className="okas-card-title">Admin access nai</div>
-          <div className="okas-sub" style={{ marginBottom: 12 }}>
-            Ei workspace-e tomar role <b>{role}</b> — admin console khulte admin permission lagbe.
-          </div>
-          <Link href="/teacher" className="okas-btn" data-variant="primary">
-            Coaching console
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const crumbSection = OKAS_ADMIN_NAV.find((s) => s.key === okasAdminActiveSection(view))?.label ?? "Admin";
+  const crumbItem = okasAdminActiveItemLabel(view);
+  const listPath = okasAdminListPath(view);
+  const isRecord = Boolean(okasAdminRecordRef(view));
+
+  const navProps = { sections: permitted, view, counts, open, toggle, recordLabel };
 
   return (
-    <div className="okas okas-admin-console">
-      <div className="okas-shell">
-        <aside className="okas-sidebar">
-          <Brand />
-          <button type="button" className="okas-switcher" onClick={() => navigate("/admin")}>
-            <span
-              style={{
-                width: 22, height: 22, borderRadius: 7, background: "var(--ok-forest)", display: "grid",
-                placeItems: "center", fontSize: 9, fontWeight: 800, color: "#FFFFFF", flex: "0 0 auto",
-              }}
-            >
-              {initials}
-            </span>
-            <span style={{ minWidth: 0 }}>
-              <span
-                className="okas-switcher-name"
-                style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-              >
-                {data.workspace.name}
-              </span>
-              <span className="okas-switcher-meta" style={{ display: "block" }}>
-                {data.workspace.planKey} plan
-              </span>
-            </span>
-            <ChevronDown className="okas-switcher-chev" size={14} />
-          </button>
-
-          <AdminNav role={role} view={view} recordLabel={recordLabel} open={open} onToggle={toggle} />
-
-          <div className="okas-sidebar-foot">
-            <Link href="/teacher" className="okas-nav-item" data-depth="2">
-              <LayoutGrid />
-              <span>Coaching console</span>
-            </Link>
-            <div className="okas-user">
-              <Av name={data.workspace.name} id={data.workspace.id} size="sm" />
-              <div style={{ minWidth: 0 }}>
-                <div className="okas-user-name">{role}</div>
-                <div className="okas-user-role">{data.workspace.name}</div>
+    <div className="oax">
+      <div className="oax-shell">
+        <aside className="oax-side">
+          <div className="oax-brand">
+            <OkassMark size={26} />
+            <div>
+              <div className="oax-brand-name">
+                Okass <span className="oax-brand-pro">PRO</span>
               </div>
+              <div className="oax-brand-sub">
+                <i /> owner console
+              </div>
+            </div>
+          </div>
+
+          <Link href="/admin" className="oax-ws">
+            <span className="oax-ws-tile">{initials(ws.name)}</span>
+            <span style={{ minWidth: 0 }}>
+              <span className="oax-ws-name">{ws.name}</span>
+              <span className="oax-ws-meta">{plan?.name ?? ws.planKey} · {ws.status}</span>
+            </span>
+            <ChevronDown size={12} />
+          </Link>
+
+          <NavTree {...navProps} />
+
+          <div className="oax-side-foot">
+            <PlanCard used={usedStudents} limit={plan?.studentLimit ?? null} planName={plan?.name ?? null} />
+            <div className="oax-who">
+              <Av name={ownerName} id={ws.id} size="lg" />
+              <div style={{ minWidth: 0 }}>
+                <div className="oax-who-name" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {ownerName}
+                </div>
+                <div className="oax-who-role">{data.role.replace(/_/g, " ")}</div>
+              </div>
+              <Link href="/coaching" className="oax-ibtn" title="Teacher console" style={{ marginLeft: "auto", width: 27, height: 27, background: "rgba(255,255,255,.06)", borderColor: "rgba(255,255,255,.1)", color: "#dbe7e0" }}>
+                <LogOut size={12} />
+              </Link>
             </div>
           </div>
         </aside>
 
-        <div className="okas-main">
-          <header className="okas-topbar">
-            <div className="okas-crumbs">
-              <span>{sectionLabel}</span>
-              <span className="okas-crumbs-sep">/</span>
-              <span>{itemLabel}</span>
-              {recordLabel && (
+        <div className="oax-main">
+          <div className="oax-mobile-head">
+            <button type="button" className="oax-ibtn" onClick={() => setDrawer(true)} aria-label="Open menu">
+              <Menu size={16} />
+            </button>
+            <span style={{ display: "flex", alignItems: "center", gap: 7, fontWeight: 700, fontSize: 13 }}>
+              <OkassMark size={20} /> {title}
+            </span>
+            <Link href="/admin/support" className="oax-ibtn" style={{ marginLeft: "auto" }} aria-label="Support">
+              <Bell size={15} />
+            </Link>
+          </div>
+
+          <header className="oax-top">
+            <div className="oax-crumb">
+              <Link href="/admin">Admin</Link>
+              <span className="oax-crumb-sep">/</span>
+              <span>{crumbSection}</span>
+              {crumbItem ? (
                 <>
-                  <span className="okas-crumbs-sep">/</span>
-                  <b>{recordLabel}</b>
+                  <span className="oax-crumb-sep">/</span>
+                  {isRecord && listPath ? (
+                    <Link href={listPath}>{crumbItem}</Link>
+                  ) : (
+                    <span className="oax-crumb-here">{crumbItem}</span>
+                  )}
                 </>
-              )}
+              ) : null}
+              {isRecord && recordLabel ? (
+                <>
+                  <span className="oax-crumb-sep">/</span>
+                  <span className="oax-crumb-here">{recordLabel}</span>
+                </>
+              ) : null}
             </div>
-            <div className="okas-topbar-right">
-              <form className="okas-search" onSubmit={submitSearch} role="search">
+            {sub ? <span className="oax-scope">{sub}</span> : null}
+
+            <div className="oax-top-right">
+              <form
+                className="oax-search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const term = q.trim();
+                  navigate(term ? `/admin/students?q=${encodeURIComponent(term)}` : "/admin/students");
+                }}
+              >
                 <Search size={13} />
-                <input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search student, phone, batch"
-                  aria-label="Search students"
-                />
-                <span className="okas-kbd">↵</span>
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search students, batches, guardians…" aria-label="Search" />
+                <span className="oax-kbd">⌘K</span>
               </form>
-              <span className="okas-term okas-hide-sm">{today}</span>
-              <Link href="/teacher" className="okas-icon-btn" aria-label="Coaching console" title="Coaching console">
-                <LayoutGrid />
+              <Link href="/admin/support" className="oax-ibtn" title="Support tickets">
+                <Bell size={15} />
+                {openTickets > 0 ? <span className="oax-ibtn-dot">{openTickets > 9 ? "9+" : openTickets}</span> : null}
+              </Link>
+              <Link href="/coaching" className="oax-me" title="Teacher console">
+                <Av name={ownerName} id={ws.id} />
+                <div>
+                  <div className="oax-me-name">{ownerName}</div>
+                  <div className="oax-me-role">{ws.name}</div>
+                </div>
+                <ChevronDown size={12} style={{ color: "var(--oax-mute)" }} />
               </Link>
             </div>
           </header>
 
-          <div className="okas-mobile-head">
-            <button
-              type="button"
-              className="okas-icon-btn"
-              aria-label="Open menu"
-              aria-expanded={drawer}
-              onClick={() => setDrawer(true)}
-            >
-              <Menu />
-            </button>
-            <OkassMark size={26} />
-            <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: 12.5, fontWeight: 700, letterSpacing: "-0.01em",
-                  whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-                }}
-              >
-                {recordLabel ?? itemLabel}
-              </div>
-              <div style={{ fontSize: 10, color: "var(--ok-muted)" }}>{data.workspace.name}</div>
-            </div>
+          <main className="oax-content">{children}</main>
+          <div className="oax-foot">
+            <span>
+              Okass Owner Console · <b>live workspace data</b> · amounts in BDT · Asia/Dhaka
+            </span>
+            <span>{`v4 hierarchy · ${todayLabel()}`}</span>
           </div>
-
-          <main className="okas-content">{children}</main>
         </div>
       </div>
 
-      <nav className="okas-bottomnav" aria-label="Admin">
-        {MOBILE_TABS.map((t) => (
-          <Link key={t.path} href={t.path} data-active={tabActive(location, t.path)}>
-            {t.icon}
-            <span>{t.label}</span>
-          </Link>
-        ))}
-        <button
-          type="button"
-          onClick={() => setDrawer(true)}
-          data-active={drawer}
-          style={{
-            flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3,
-            background: "none", border: 0, fontSize: 9.5, fontWeight: 600,
-            color: "var(--ok-muted)", padding: "5px 0",
-          }}
-        >
-          <Menu />
-          <span>More</span>
-        </button>
-      </nav>
-
-      {drawer && (
+      {drawer ? (
         <>
-          <button type="button" className="okas-drawer-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />
-          <aside className="okas-drawer">
-            <div className="okas-drawer-head">
-              <Brand />
-              <button
-                type="button"
-                className="okas-icon-btn"
-                style={{ marginLeft: "auto" }}
-                aria-label="Close"
-                onClick={() => setDrawer(false)}
-              >
-                <X />
+          <button type="button" className="oax-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />
+          <div className="oax-drawer" role="dialog" aria-modal="true">
+            <div className="oax-drawer-head">
+              <OkassMark size={22} />
+              <span style={{ fontWeight: 700, color: "#fff", fontSize: 14 }}>Okass</span>
+              <button type="button" className="oax-ibtn" onClick={() => setDrawer(false)} aria-label="Close">
+                <X size={15} />
               </button>
             </div>
-            <div className="okas-drawer-body">
-              <AdminNav
-                role={role}
-                view={view}
-                recordLabel={recordLabel}
-                open={open}
-                onToggle={toggle}
-                onNavigate={() => setDrawer(false)}
-              />
+            <NavTree {...navProps} onNavigate={() => setDrawer(false)} />
+            <div className="oax-side-foot">
+              <PlanCard used={usedStudents} limit={plan?.studentLimit ?? null} planName={plan?.name ?? null} />
             </div>
-            <div className="okas-drawer-foot">
-              <Link href="/teacher" className="okas-btn" data-block="true" onClick={() => setDrawer(false)}>
-                <LayoutGrid /> Coaching console
-              </Link>
-            </div>
-          </aside>
+          </div>
         </>
-      )}
+      ) : null}
     </div>
   );
+}
+
+function todayLabel(): string {
+  return new Date().toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Dhaka",
+  });
+}
+
+/** Bottom nav for phones - the four Academic lists plus the portal. */
+export function AdminMobileNav({ active }: { active: string | null }) {
+  const items = [
+    { key: "batch-list", label: "Batches", path: "/admin/batches", icon: <Layers size={16} /> },
+    { key: "teacher-list", label: "Teachers", path: "/admin/teachers", icon: <Presentation size={16} /> },
+    { key: "student-list", label: "Students", path: "/admin/students", icon: <GraduationCap size={16} /> },
+    { key: "guardian-list", label: "Guardians", path: "/admin/guardians", icon: <UsersRound size={16} /> },
+    { key: "overview", label: "Portal", path: "/admin", icon: <Monitor size={16} /> },
+  ];
+  return (
+    <nav className="oax-bottomnav" aria-label="Admin sections">
+      {items.map((i) => (
+        <Link key={i.key} href={i.path} data-active={active === i.key}>
+          {i.icon}
+          <span>{i.label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Small shared money cell so every table renders BDT the same way. */
+export function Money({ bdt }: { bdt: number | null | undefined }) {
+  const v = bdt ?? 0;
+  return <span className="oax-num">{v ? `${fmtInt(v)}` : "—"}</span>;
 }

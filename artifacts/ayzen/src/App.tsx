@@ -34,7 +34,7 @@ import type { RouteConfig } from "@/lib/route-config";
 import { getCurrentSubdomainApp, isPathInSubdomainScope } from "@/lib/subdomain-app";
 import { isRouteInBuild } from "@/lib/build-module";
 import { getRoleHostRedirect } from "@/lib/role-hosts";
-import { isOkasAdminContext, isOkasHost, okasAdminCanonicalPath, okasAdminTabForPath, resolveOkasPostLoginPath } from "@/lib/okas-admin";
+import { isOkasAdminContext, isOkasHost, okasAdminCanonicalPath, resolveOkasPostLoginPath } from "@/lib/okas-admin";
 import { OkasHomeRedirect, OkasStudentGuard } from "@/components/coaching/okas/home-redirect";
 import { OKAS_HOME_PATH } from "@/lib/okas-home";
 // OIDC Roadmap — Season 3, Phase 5b-a/5b-b.
@@ -56,8 +56,7 @@ const CustomButtonsOverlay = lazy(() => import("@/components/custom-buttons-over
 const OkasAdminPage = lazy(() => import("@/pages/coaching/admin-console"));
 // /admin on the Okass host: the Okass admin portal, never the AYZEN platform admin.
 function OkasAdminHostPageImpl() {
-  const [path] = useLocation();
-  return <OkasAdminPage tab={okasAdminTabForPath(path)} />;
+  return <OkasAdminPage />;
 }
 // ProtectedRoute takes the same lazy components RouteConfig uses, so wrap it.
 const OkasAdminHostPage = lazy(async () => ({ default: OkasAdminHostPageImpl }));

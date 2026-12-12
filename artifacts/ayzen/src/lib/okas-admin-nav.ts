@@ -108,6 +108,8 @@ export const OKAS_ADMIN_NAV: readonly OkasAdminNavSection[] = Object.freeze([
     label: "Workspace",
     entries: [
       { kind: "item", key: "overview", label: "Overview", path: "/admin", permission: "admin.view" },
+      { kind: "item", key: "money", label: "Money", path: "/admin/money", permission: "fees.view" },
+      { kind: "item", key: "support", label: "Support", path: "/admin/support", permission: "admin.view" },
     ],
   },
 ]);
