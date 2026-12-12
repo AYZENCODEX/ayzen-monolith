@@ -148,7 +148,7 @@ check(/req\.body\?\.module/.test(routesSrc) === false, "routes/module-auth.ts: t
 check(/jsonOnly/.test(routesSrc) && (routesSrc.match(/jsonOnly,/g) || []).length >= 5, "routes/module-auth.ts: state-changing routes must require application/json");
 
 // ── 3. docs / ops ────────────────────────────────────────────────────────────
-check(has("CHANGES_W1_P2_MODULE_CREDENTIALS.md"), "CHANGES_W1_P2_MODULE_CREDENTIALS.md is missing");
+check(has("docs/changes/CHANGES_W1_P2_MODULE_CREDENTIALS.md"), "CHANGES_W1_P2_MODULE_CREDENTIALS.md is missing");
 check(has("docs/operations/module-sessions-rollout.md"), "docs/operations/module-sessions-rollout.md (rollout + rollback runbook) is missing");
 const env = has(".env.example") ? read(".env.example") : "";
 for (const v of ["MODULE_SESSIONS_MODE", "MODULE_SESSIONS_LEGACY_UNTIL"]) check(env.includes(v), `.env.example does not document ${v}`);
