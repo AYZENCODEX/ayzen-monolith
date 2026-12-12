@@ -46,6 +46,13 @@ import {
   useTeachers,
 } from "@/lib/okas-api";
 import { resolveOkasAdminView, type OkasAdminView } from "@/lib/okas-admin-nav";
+import {
+  AdminAccountsPage, AdminAnnouncementsPage, AdminAttendancePage, AdminAuditPage,
+  AdminExamsPage, AdminExpensesPage, AdminFeesPage, AdminGuardianHierarchyPage,
+  AdminOrdersPage, AdminPaymentsPage, AdminPerformancePage, AdminPlansPage,
+  AdminRequestsPage, AdminRevenuePage, AdminRolesPage, AdminSettingsPage, AdminSmsPage,
+  AdminStudentHierarchyPage, AdminSubscriptionsPage,
+} from "@/pages/coaching/admin-pages";
 import AdminPortal from "./admin-portal";
 
 /* ============================ list pages ============================ */
@@ -1249,6 +1256,46 @@ export default function AdminConsole() {
       return <MoneyPage />;
     case "support":
       return <SupportPage />;
+    // Operations screens (demo pages 02-11, 21-29). Each one reads a live workspace-scoped
+    // endpoint and owns its own empty/error state.
+    case "accounts":
+      return <AdminAccountsPage />;
+    case "subscriptions":
+      return <AdminSubscriptionsPage />;
+    case "orders":
+      return <AdminOrdersPage />;
+    case "revenue":
+      return <AdminRevenuePage />;
+    case "expenses":
+      return <AdminExpensesPage />;
+    case "hierarchy-students":
+      return <AdminStudentHierarchyPage />;
+    case "hierarchy-guardians":
+      return <AdminGuardianHierarchyPage />;
+    case "performance":
+      return <AdminPerformancePage />;
+    case "attendance":
+      return <AdminAttendancePage />;
+    case "exams":
+      return <AdminExamsPage />;
+    case "fees":
+      return <AdminFeesPage />;
+    case "payments":
+      return <AdminPaymentsPage />;
+    case "plans":
+      return <AdminPlansPage />;
+    case "requests":
+      return <AdminRequestsPage />;
+    case "announcements":
+      return <AdminAnnouncementsPage />;
+    case "sms":
+      return <AdminSmsPage />;
+    case "settings":
+      return <AdminSettingsPage />;
+    case "audit":
+      return <AdminAuditPage />;
+    case "roles":
+      return <AdminRolesPage />;
     default:
       return <UnknownPage />;
   }

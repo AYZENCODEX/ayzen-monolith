@@ -21,6 +21,10 @@ export const OWNER_ONLY_PERMISSIONS = Object.freeze([
   "plans.manage",
   "plans.override",
   "billing.pay",
+  // The /admin console's messaging and workspace-settings screens change what every guardian
+  // receives and what the workspace bills against, so a teacher / assistant can never hold them.
+  "messaging.send",
+  "settings.manage",
 ]);
 
 export function isOwnerOnly(permission) {

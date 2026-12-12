@@ -23,6 +23,10 @@ import coachingGatewayRouter, { coachingGatewayWebhookRouter } from "./coaching-
 import coachingMessagesRouter, { coachingWhatsappWebhookRouter } from "./coaching-messages";
 import coachingTestsRouter from "./coaching-tests";
 import coachingConsoleRouter from "./coaching-console";
+// Okass admin console (/admin): workspace-scoped read models for the console pages that the
+// per-screen endpoints above do not already answer (accounts/approvals, hierarchy, tests,
+// settings, roles, audit feed).
+import coachingAdminConsoleRouter from "./coaching-admin-console";
 import clerkWebhookRouter from "./clerk-webhook";
 import ayzenMailboxRouter from "./ayzen-mailbox";
 import resendAdminRouter from "./resend-admin";
@@ -374,6 +378,7 @@ router.use("/coaching", coachingGatewayRouter);
 router.use("/coaching", coachingMessagesRouter);
 router.use("/coaching", coachingTestsRouter);
 router.use("/coaching", coachingConsoleRouter);
+router.use(coachingAdminConsoleRouter);
 // Okass student portal: self-scoped reads for a student's own record.
 router.use(studentPortalRouter);
 router.use(studentLinkRouter); // redeem-code linking (PR #44 follow-up)
