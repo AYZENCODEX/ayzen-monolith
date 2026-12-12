@@ -12,7 +12,7 @@ Source-derived from the supplied ZIP on 2026-12-12. **No endpoint was called.** 
 ## 2. Auth column
 
 - **E** = the route declares `requireAuth`.
-- **I** = implicit. The route has no `requireAuth`; `req.user` is set only because an earlier router runs a pathless `router.use(requireAuth)` (see progress doc, finding F2). **29 of 117 routes** below are **I**.
+- Formerly **I** (implicit): 29 routes had no `requireAuth` and relied on a pathless `router.use(requireAuth)` in `new-engines.ts` / `acie.ts` (finding F2). **Phase 1B gave all 29 their own `requireAuth` (now **E**) and scoped those two calls to `/new-engines` and `/acie`.** Every one of the 117 routes below is now **E**.
 - All routes except `/coaching/plans`, `/me`, `/workspace` then call `requireCoachingPermission`.
 - "Who" comes from `packages/coaching-core/src/roles.mjs`. The Android app additionally admits only `role === "owner"`.
 
@@ -53,7 +53,7 @@ Source-derived from the supplied ZIP on 2026-12-12. **No endpoint was called.** 
 
 | Method | Path | Auth | Permission | Who | Request | Success response | Evidence (`src/routes/`) |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/coaching/console/summary` | **I** | console.view | owner + assistant | query days 7–60 (14) | {workspace, counts, money, attendance, messages, tests, series[], absences[]} — see §4 | `coaching-console.ts:15` |
+| GET | `/api/coaching/console/summary` | E | console.view | owner + assistant | query days 7–60 (14) | {workspace, counts, money, attendance, messages, tests, series[], absences[]} — see §4 | `coaching-console.ts:16` |
 
 ### Batches
 
@@ -114,8 +114,8 @@ Source-derived from the supplied ZIP on 2026-12-12. **No endpoint was called.** 
 
 | Method | Path | Auth | Permission | Who | Request | Success response | Evidence (`src/routes/`) |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/coaching/invoices/:id/pdf` | **I** | payments.view | owner only | — | binary PDF | `coaching-gateway.ts:63` |
-| POST | `/api/coaching/invoices/:id/gateway-link` | **I** | payments.verify (write) | owner only | UNVERIFIED body | {url, ref, amount, provider} — paid provider, out of scope | `coaching-gateway.ts:111` |
+| GET | `/api/coaching/invoices/:id/pdf` | E | payments.view | owner only | — | binary PDF | `coaching-gateway.ts:64` |
+| POST | `/api/coaching/invoices/:id/gateway-link` | E | payments.verify (write) | owner only | UNVERIFIED body | {url, ref, amount, provider} — paid provider, out of scope | `coaching-gateway.ts:112` |
 
 ### Operations: roster, guardians, teachers, requests, plans, owner admin
 
@@ -175,52 +175,52 @@ Source-derived from the supplied ZIP on 2026-12-12. **No endpoint was called.** 
 
 | Method | Path | Auth | Permission | Who | Request | Success response | Evidence (`src/routes/`) |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/coaching/subscription` | **I** | subscription.manage | owner only | — | {plans, overagePerStudentBdt, planKey, plan, subscription, studentCount, quote, upgrade, nearLimit, canEnrollMore, lapsed, periodEnd, messages, bills} | `coaching-billing.ts:56` |
-| POST | `/api/coaching/subscription` | **I** | subscription.manage (write) | owner only | body {planKey} | {subscription, changed, studentCount, quote} | `coaching-billing.ts:101` |
-| GET | `/api/coaching/bills` | **I** | subscription.manage | owner only | — | {bills} | `coaching-billing.ts:158` |
-| POST | `/api/coaching/bills/generate` | **I** | subscription.manage (write) | owner only | UNVERIFIED | {bill, created} | `coaching-billing.ts:168` |
-| POST | `/api/coaching/bills/:id/pay` | **I** | subscription.manage (write) | owner only | body {note} | {bill} | `coaching-billing.ts:208` |
+| GET | `/api/coaching/subscription` | E | subscription.manage | owner only | — | {plans, overagePerStudentBdt, planKey, plan, subscription, studentCount, quote, upgrade, nearLimit, canEnrollMore, lapsed, periodEnd, messages, bills} | `coaching-billing.ts:57` |
+| POST | `/api/coaching/subscription` | E | subscription.manage (write) | owner only | body {planKey} | {subscription, changed, studentCount, quote} | `coaching-billing.ts:102` |
+| GET | `/api/coaching/bills` | E | subscription.manage | owner only | — | {bills} | `coaching-billing.ts:159` |
+| POST | `/api/coaching/bills/generate` | E | subscription.manage (write) | owner only | UNVERIFIED | {bill, created} | `coaching-billing.ts:169` |
+| POST | `/api/coaching/bills/:id/pay` | E | subscription.manage (write) | owner only | body {note} | {bill} | `coaching-billing.ts:209` |
 
 ### Messaging
 
 | Method | Path | Auth | Permission | Who | Request | Success response | Evidence (`src/routes/`) |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/coaching/messages` | **I** | guardian.view | owner + assistant | query limit, q, status | {messages, counts, workspace, whatsapp} | `coaching-messages.ts:36` |
-| POST | `/api/coaching/messages/:id/retry` | **I** | messaging.send (write) | owner only | UNVERIFIED | {ok, id} | `coaching-messages.ts:88` |
-| POST | `/api/coaching/messages/run` | **I** | messaging.send (write) | owner only | UNVERIFIED | {ok, handled} | `coaching-messages.ts:106` |
+| GET | `/api/coaching/messages` | E | guardian.view | owner + assistant | query limit, q, status | {messages, counts, workspace, whatsapp} | `coaching-messages.ts:37` |
+| POST | `/api/coaching/messages/:id/retry` | E | messaging.send (write) | owner only | UNVERIFIED | {ok, id} | `coaching-messages.ts:89` |
+| POST | `/api/coaching/messages/run` | E | messaging.send (write) | owner only | UNVERIFIED | {ok, handled} | `coaching-messages.ts:107` |
 
 ### Privacy and audit
 
 | Method | Path | Auth | Permission | Who | Request | Success response | Evidence (`src/routes/`) |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/coaching/privacy/consents` | **I** | guardian.view | owner + assistant | — | {consents} | `coaching-privacy.ts:27` |
-| POST | `/api/coaching/privacy/consents` | **I** | settings.manage (write) | owner only | body {guardianId, note, status} | {consent} | `coaching-privacy.ts:46` |
-| GET | `/api/coaching/privacy/requests` | **I** | settings.manage | owner only | — | {requests} | `coaching-privacy.ts:87` |
-| POST | `/api/coaching/privacy/requests` | **I** | settings.manage (write) | owner only | body {kind, note, studentId} | {request} | `coaching-privacy.ts:96` |
-| POST | `/api/coaching/privacy/requests/:id/complete` | **I** | settings.manage (write) | owner only | body {note} | {request} | `coaching-privacy.ts:126` |
-| GET | `/api/coaching/privacy/audit` | **I** | settings.manage | owner only | query limit | {entries} | `coaching-privacy.ts:156` |
+| GET | `/api/coaching/privacy/consents` | E | guardian.view | owner + assistant | — | {consents} | `coaching-privacy.ts:28` |
+| POST | `/api/coaching/privacy/consents` | E | settings.manage (write) | owner only | body {guardianId, note, status} | {consent} | `coaching-privacy.ts:47` |
+| GET | `/api/coaching/privacy/requests` | E | settings.manage | owner only | — | {requests} | `coaching-privacy.ts:88` |
+| POST | `/api/coaching/privacy/requests` | E | settings.manage (write) | owner only | body {kind, note, studentId} | {request} | `coaching-privacy.ts:97` |
+| POST | `/api/coaching/privacy/requests/:id/complete` | E | settings.manage (write) | owner only | body {note} | {request} | `coaching-privacy.ts:127` |
+| GET | `/api/coaching/privacy/audit` | E | settings.manage | owner only | query limit | {entries} | `coaching-privacy.ts:157` |
 
 ### Tests (not in first-release roadmap)
 
 | Method | Path | Auth | Permission | Who | Request | Success response | Evidence (`src/routes/`) |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/coaching/tests` | **I** | students.view | owner + assistant | query batchId | {tests} | `coaching-tests.ts:57` |
-| GET | `/api/coaching/tests/:id` | **I** | students.view | owner + assistant | — | {test, students} | `coaching-tests.ts:100` |
-| POST | `/api/coaching/tests` | **I** | tests.enter (write) | owner + assistant | UNVERIFIED | {ok, id} | `coaching-tests.ts:156` |
-| PATCH | `/api/coaching/tests/:id` | **I** | tests.enter (write) | owner + assistant | body {maxMarks, testDate, title, topicId} | {ok, id} | `coaching-tests.ts:188` |
-| DELETE | `/api/coaching/tests/:id` | **I** | messaging.send (write) | owner only | — | {ok, id} | `coaching-tests.ts:224` |
-| POST | `/api/coaching/tests/:id/marks` | **I** | tests.enter (write) | owner + assistant | body {marks} | {ok, saved, results} | `coaching-tests.ts:238` |
-| POST | `/api/coaching/tests/:id/results/:studentId/file` | **I** | tests.enter (write) | owner + assistant | body {fileName, fileUrl} | {ok, id, fileUrl, fileName} | `coaching-tests.ts:336` |
-| GET | `/api/coaching/students/:id/progress` | **I** | students.view | owner + assistant | — | {student, points, summary, mastery} | `coaching-tests.ts:362` |
+| GET | `/api/coaching/tests` | E | students.view | owner + assistant | query batchId | {tests} | `coaching-tests.ts:58` |
+| GET | `/api/coaching/tests/:id` | E | students.view | owner + assistant | — | {test, students} | `coaching-tests.ts:101` |
+| POST | `/api/coaching/tests` | E | tests.enter (write) | owner + assistant | UNVERIFIED | {ok, id} | `coaching-tests.ts:157` |
+| PATCH | `/api/coaching/tests/:id` | E | tests.enter (write) | owner + assistant | body {maxMarks, testDate, title, topicId} | {ok, id} | `coaching-tests.ts:189` |
+| DELETE | `/api/coaching/tests/:id` | E | messaging.send (write) | owner only | — | {ok, id} | `coaching-tests.ts:225` |
+| POST | `/api/coaching/tests/:id/marks` | E | tests.enter (write) | owner + assistant | body {marks} | {ok, saved, results} | `coaching-tests.ts:239` |
+| POST | `/api/coaching/tests/:id/results/:studentId/file` | E | tests.enter (write) | owner + assistant | body {fileName, fileUrl} | {ok, id, fileUrl, fileName} | `coaching-tests.ts:337` |
+| GET | `/api/coaching/students/:id/progress` | E | students.view | owner + assistant | — | {student, points, summary, mastery} | `coaching-tests.ts:363` |
 
 ### Notes (not in first-release roadmap)
 
 | Method | Path | Auth | Permission | Who | Request | Success response | Evidence (`src/routes/`) |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/coaching/notes` | **I** | notes.manage | owner + assistant | query batchId, q, studentId | {notes} | `coaching-notes.ts:31` |
-| POST | `/api/coaching/notes` | **I** | notes.manage (write) | owner + assistant | body {batchId, body, pinned, studentId} | {note} | `coaching-notes.ts:52` |
-| PATCH | `/api/coaching/notes/:id` | **I** | notes.manage (write) | owner + assistant | body {body, pinned} | {note} | `coaching-notes.ts:91` |
-| DELETE | `/api/coaching/notes/:id` | **I** | notes.manage (write) | owner + assistant | — | {ok, id} | `coaching-notes.ts:128` |
+| GET | `/api/coaching/notes` | E | notes.manage | owner + assistant | query batchId, q, studentId | {notes} | `coaching-notes.ts:32` |
+| POST | `/api/coaching/notes` | E | notes.manage (write) | owner + assistant | body {batchId, body, pinned, studentId} | {note} | `coaching-notes.ts:53` |
+| PATCH | `/api/coaching/notes/:id` | E | notes.manage (write) | owner + assistant | body {body, pinned} | {note} | `coaching-notes.ts:92` |
+| DELETE | `/api/coaching/notes/:id` | E | notes.manage (write) | owner + assistant | — | {ok, id} | `coaching-notes.ts:129` |
 
 ### Syllabus (not in first-release roadmap)
 
@@ -251,9 +251,9 @@ Source-derived from the supplied ZIP on 2026-12-12. **No endpoint was called.** 
 
 Alternative first-party session flow (not selected): `POST /api/auth/login` → step-up → `POST /api/auth/login/step-up/verify` → `POST /api/auth/refresh` → `POST /api/auth/logout` (`routes/auth.ts`).
 
-## 7. Public webhooks (not used by the app, affected by F2)
+## 7. Public webhooks (not used by the app; reachable anonymously since Phase 1B)
 
-`POST /api/webhooks/coaching/gateway`, `GET|POST /api/webhooks/coaching/whatsapp`.
+`POST /api/webhooks/coaching/gateway` (HMAC, 503 if unconfigured), `GET|POST /api/webhooks/coaching/whatsapp` (verify token / HMAC, fail closed). Before 1B the pathless auth call was predicted to answer these with 401 to the provider; that is no longer the case. The other routes that became anonymously reachable are listed in the progress doc, "Phase 1B".
 
 ## 8. Web screen → endpoint map (`artifacts/ayzen/src/pages/coaching/`)
 

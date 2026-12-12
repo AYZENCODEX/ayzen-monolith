@@ -88,7 +88,7 @@ function serializeKey(key: typeof apiKeysTable.$inferSelect) {
 }
 
 // ── GET /api-keys/scopes — list available scopes (for building a create-key UI) ─
-router.get("/api-keys/scopes", (_req, res): void => {
+router.get("/api-keys/scopes", requireAuth, (_req, res): void => {
   res.json({ scopes: SCOPE_DEFINITIONS.map(({ id, label }) => ({ id, label })) });
 });
 

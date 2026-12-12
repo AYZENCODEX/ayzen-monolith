@@ -4,6 +4,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import {
   db, coachingConsentsTable, coachingDataRequestsTable, coachingGuardiansTable, coachingStudentsTable,
 } from "@workspace/db";
+import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { writeAudit, clientIp } from "../lib/coaching-audit";
 
@@ -24,7 +25,7 @@ function posId(v: unknown): number | null {
 }
 
 // GET /coaching/privacy/consents — every guardian with their current consent state.
-router.get("/coaching/privacy/consents", async (req, res) => {
+router.get("/coaching/privacy/consents", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "guardian.view");
   if (!m) return;
 
@@ -43,7 +44,7 @@ router.get("/coaching/privacy/consents", async (req, res) => {
 });
 
 // POST /coaching/privacy/consents { guardianId, status, note? }
-router.post("/coaching/privacy/consents", async (req, res) => {
+router.post("/coaching/privacy/consents", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "settings.manage", { write: true });
   if (!m) return;
 
@@ -84,7 +85,7 @@ router.post("/coaching/privacy/consents", async (req, res) => {
 });
 
 // GET /coaching/privacy/requests — export/delete queue.
-router.get("/coaching/privacy/requests", async (req, res) => {
+router.get("/coaching/privacy/requests", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "settings.manage");
   if (!m) return;
 
@@ -93,7 +94,7 @@ router.get("/coaching/privacy/requests", async (req, res) => {
 });
 
 // POST /coaching/privacy/requests { studentId, kind, note? }
-router.post("/coaching/privacy/requests", async (req, res) => {
+router.post("/coaching/privacy/requests", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "settings.manage", { write: true });
   if (!m) return;
 
@@ -123,7 +124,7 @@ router.post("/coaching/privacy/requests", async (req, res) => {
 });
 
 // POST /coaching/privacy/requests/:id/complete { note? } — marks the queue item done (no data is deleted here).
-router.post("/coaching/privacy/requests/:id/complete", async (req, res) => {
+router.post("/coaching/privacy/requests/:id/complete", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "settings.manage", { write: true });
   if (!m) return;
 
@@ -153,7 +154,7 @@ router.post("/coaching/privacy/requests/:id/complete", async (req, res) => {
 });
 
 // GET /coaching/privacy/audit?limit=100 — who changed what.
-router.get("/coaching/privacy/audit", async (req, res) => {
+router.get("/coaching/privacy/audit", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "settings.manage");
   if (!m) return;
 

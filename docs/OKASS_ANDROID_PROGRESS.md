@@ -5,7 +5,7 @@
 | Phase | Deliverable | Status |
 |---|---|---|
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
-| 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A COMPLETE** (2026-12-12) |
+| 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B COMPLETE** (2026-12-12) |
 | 2–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -15,7 +15,7 @@ The roadmap's Phase 1 is too large for one bounded session, so it is run as four
 | Sub-phase | Scope | Status |
 |---|---|---|
 | **1A** | F1: an ID token (and a logout token) must not be accepted as an API access token | **COMPLETE** (source + tests; see below) |
-| 1B | F2: add explicit `requireAuth` to the 29 implicit routes, **then** scope the two pathless `router.use(requireAuth)` calls; review later routers | NOT STARTED |
+| **1B** | F2: add explicit `requireAuth` to the 29 implicit routes, **then** scope the two pathless `router.use(requireAuth)` calls; review later routers | **COMPLETE** (source + structural tests; see below) |
 | 1C | Auth / wrong-role / owner tests; cross-workspace (IDOR) tests; owner-mutation review | NOT STARTED |
 | 1D | Owner decisions F3 (refresh grant), F4 (guardian phone in URL), F5 (audit entries); versioned API contract and response-shape tests | NOT STARTED |
 
@@ -64,7 +64,7 @@ Fix direction: mark access tokens (for example `typ: at+jwt`) and require it; re
 
 Related (source only): `requireAuth` checks neither audience nor scopes, so an access token issued to **any** approved client has the user's full `/api` access.
 
-### F2 — Pathless `router.use(requireAuth)` leaks to later routers (high, predicted)
+### F2 — Pathless `router.use(requireAuth)` leaks to later routers (high, predicted) — **FIXED in 1B** (see "Phase 1B" below)
 `routes/new-engines.ts:24` and `routes/acie.ts:7` call `router.use(requireAuth)` with no path, and both are mounted with no prefix before the coaching routers. By Express router semantics, every request that reaches them must authenticate. **Not confirmed at runtime** (Express not installable here).
 
 Predicted effects:
@@ -138,6 +138,13 @@ Phase 1A:
 - `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1A.md` (new)
 - `docs/OKASS_ANDROID_PROGRESS.md` (this file)
 
+Phase 1B:
+- `artifacts/api-server/src/routes/{coaching-console,coaching-gateway,coaching-billing,coaching-messages,coaching-privacy,coaching-tests,coaching-notes}.ts` (explicit `requireAuth` on 29 routes)
+- `artifacts/api-server/src/routes/new-engines.ts`, `acie.ts` (auth scoped to `/new-engines`, `/acie`)
+- `artifacts/api-server/src/routes/api-keys.ts` (`requireAuth` on `GET /api-keys/scopes`)
+- `artifacts/api-server/src/lib/route-auth-pipeline.test.ts` (new, 6 tests)
+- `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1B.md` (new), `docs/OKASS_ANDROID_API_MATRIX.md` (29 rows I→E), this file
+
 ## Phase 1A — F1 token-type separation (2026-12-12)
 
 **Status: COMPLETE** against the acceptance wording for this sub-phase: the fix is in source, a regression test fails on the original code and passes on the fixed code, and the existing tests that can run here show identical results before and after. Not yet run with the real `jsonwebtoken` package or against a live server (see "Blocked").
@@ -185,6 +192,88 @@ To finish: `pnpm install --frozen-lockfile`; `pnpm --filter @workspace/api-serve
 - **F8** — `verifyIdTokenHint()` (RP-initiated logout) does not check token type, so an access token is accepted as an `id_token_hint`. Low risk (the hint only identifies whose logout is requested and is corroborated against the caller's own session), left unchanged.
 - The existing tests named above are stale or broken independent of this work and should be repaired in a separate, small change.
 
+## Phase 1B — F2 explicit auth, then scoped auth (2026-12-12)
+
+**Status: COMPLETE** against the acceptance wording for this sub-phase: the 29 implicit routes now authenticate themselves, the two pathless calls are scoped, every router mounted after them was reviewed, and a regression test fails on the original code (5 of 6) and passes on the fixed code (6 of 6). Express, a database and the API typecheck are not available in this sandbox, so nothing here was run against a live server (see "Blocked").
+
+### What changed (and in what order)
+1. **Explicit auth first.** `requireAuth` added, in the repo's usual form `router.get(path, requireAuth, handler)`, to all 29 routes in `coaching-console` (1), `coaching-gateway` (2: invoice PDF, gateway-link), `coaching-billing` (5), `coaching-messages` (3), `coaching-privacy` (6), `coaching-tests` (8), `coaching-notes` (4), plus the import in each file. The two webhook routers that live in `coaching-gateway.ts` and `coaching-messages.ts` were **not** touched.
+2. **Then scope.** `routes/new-engines.ts`: `router.use(requireAuth)` → `router.use("/new-engines", requireAuth)`. `routes/acie.ts`: → `router.use("/acie", requireAuth)`. All 47 and 7 routes in those files are under those prefixes (checked by the test).
+3. **One extra line, deliberately.** `GET /api-keys/scopes` had no guard (a static list of scope ids and labels). It gets `requireAuth` so it keeps answering anonymous callers with 401, as it did while the leak existed. Without it, scoping would have made it public by accident.
+
+Both changes ship in the **same deploy**. The order only matters if they are deployed separately: scoping first would answer 401 to everyone on those 29 routes; explicit auth first is harmless. Code changed: 10 existing files, +1 test. No route path, handler body, DB, migration, env var, dependency or web-client behavior changed.
+
+### Review of every router mounted after the leak point
+`routes/index.ts` has 58 mount lines after `router.use(newEnginesRouter)` (515 route declarations scanned); routers mounted before it were never reached by the leak. A scan listed every route whose own arguments contain no authenticator (`requireAuth`, `requireDev`, `requireAdmin`, `requireRoles`, `requireSessionAuth`, `requireMcpApiKey`) and that is not covered by a path-scoped one. Result: **21 distinct routes** (the first scan printed 24 lines because it listed the two webhook routers twice). One of them, `GET /api-keys/scopes`, got a guard (see above); the other **20** are pinned in the test as intended-public. **None reads `req.user`, `getRequestUser` or `requireCoachingPermission` in its guards**, so none depended on the leak for identity.
+
+How deeply each was checked: I **read the code** for the coaching gateway and WhatsApp webhooks and their signature helpers, the Clerk and Resend webhooks, the vault OAuth callback and its helper, `shared.ts`, `mcp.ts`, the student-invite header and the student-app factory. I **did not read** the handlers of the finance receipt/invoice/payment-agreement links, the finance SMS webhook or the emergency-access links; those are classified only by "token in the path, no identity read in the guards". They are outside OKASS and should get their own review.
+
+| Routes | Why public (as classified) | Evidence |
+|---|---|---|
+| `POST /webhooks/coaching/gateway` | HMAC-SHA256 over the raw body, constant-time compare; 503 if gateway unconfigured | `coaching-gateway.ts`, `lib/coaching-gateway.ts` |
+| `GET\|POST /webhooks/coaching/whatsapp` | verify-token handshake / HMAC; `verifyWhatsappSignature` returns false with no secret | `coaching-messages.ts`, `lib/coaching-wa.ts` |
+| `POST /webhooks/clerk/:module` | Svix signature per module; 404 when no secret | `clerk-webhook.ts` |
+| `POST /webhooks/resend/inbound` | Svix signature **only if a secret is configured** — see **F9** | `resend-webhook.ts` |
+| `GET /vault/backup/cloud/:provider/callback` | OAuth redirect from Google/Dropbox; signed `state` carries the user (documented in `cloud-connection.ts`) | `vault/application/backup/cloud-connection.ts` |
+| `GET /shared/apps` | routing metadata; documented as public discovery | `shared.ts` |
+| `GET\|POST /portal/invites/:token`, `/claim` | one-time token, `publicLimiter`, no student data | `student-invite.ts` |
+| `GET /finance/receipt/:token` (+`/pdf`), `GET /finance/invoices/public/:token` (+`/pdf`), `GET /finance/payment-agreements/public/:token` (+`/evidence-pdf`) | share links by token | `finance.ts`, `finance-invoices.ts` |
+| `POST /finance/ai/sms-webhook/:token` | per-user token in the path | `finance.ts` |
+| `GET\|POST /emergency-access/view\|confirm/:token` | beneficiary link by token | `emergency-access.ts` |
+| `GET\|DELETE /mcp` | answers 405 only; `POST /mcp` has its own `requireMcpApiKey` | `mcp.ts` |
+
+The token-link and webhook routes are **designed** to be anonymous. If F2 behaves as predicted, they were answering 401 to every anonymous caller (a Resend or Clerk delivery, a shared receipt, an emergency-access link, the OAuth return). This deploy **turns them back on**. That is the intended behavior, but it is a visible change; see "Deploy notes".
+
+The test pins this list, so adding an anonymous route later fails the test until someone updates the list on purpose. `createStudentAppRouter` (not a plain router file) takes `auth: requireAuth` and applies it to all 6 of its routes.
+
+### New finding
+**F9 — Resend inbound webhook accepts unsigned payloads when no signing secret is set (medium; becomes reachable by this fix).** `routes/resend-webhook.ts` (about lines 72–87) verifies the Svix signature only `if (cfg.webhookSecret)`; otherwise it logs a warning and processes the payload ("lets you smoke-test"). The secret comes from the stored Resend config or `RESEND_WEBHOOK_SECRET`. While the leak answered 401 this was masked; after 1B an anonymous caller can post fake delivery events or inbound mail into the Resend handler if no secret is configured. **Owner action before deploy:** confirm the secret is set in production. **Proposed (not done, outside the OKASS scope of 1B):** fail closed when `NODE_ENV=production` and no secret exists, in 1D or a separate change.
+
+### Other observations
+- Anonymous requests to **unknown** `/api/...` paths probably go from 401 `NO_TOKEN` to the normal 404, because nothing authenticates them any more. UNVERIFIED (the not-found handler was not traced).
+- F7 is **unchanged and still open**: `requireAuth` checks neither audience nor scope. Needs your decision before 1D.
+- The route/ownership baseline (`scripts/src/ownership-gate-baseline.json`) keys on route text, which did not change.
+
+### Tests
+| Command | Result |
+|---|---|
+| `cd artifacts/api-server && tsx --test src/lib/route-auth-pipeline.test.ts` (new, 6 tests) on **fixed** code | exit 0; pass 6, fail 0 |
+| same file with only the `routes/` changes stashed (original route files) | exit 1; pass 1, fail 5: pathless call found, scoping absent, 29 routes lack `requireAuth`, public-route list differs, `/api-keys/scopes` unguarded. The webhook test passes on both, as expected |
+| `cd packages/coaching-core && node --test` | exit 0; tests 133, pass 133, fail 0 |
+| `tsx --test` for `coaching-okas-fixes` (5), `-invoice-fixes` (7), `-ten-fixes` (3), `okas-load-foundations` (4), `okas-source-regressions` (7) | each exit 0; 26 pass, 0 fail |
+| `esbuild --loader=ts` syntax parse of all 11 changed/new `.ts` files | all parse (syntax only; **not** a typecheck) |
+| `git diff --check` | clean |
+
+What the new test proves: the **shape** of the source (no pathless authenticator in any later router, scoped prefixes, 29 guards present, an exact reviewed list of unauthenticated routes). It does **not** prove runtime behavior; Express was not installable here, so a request was never sent.
+
+### Blocked (reported as BLOCKED, not PASS)
+- **API typecheck** (`pnpm --filter @workspace/api-server typecheck`): dependencies not installed. Inserting a middleware argument is the pattern used in `coaching-payments.ts`, so I expect no type change, but that is **unconfirmed**.
+- **`scripts/src/check-ownership-gate-coverage.ts`**: exits with module-not-found (`typescript` not installed). Not run.
+- **The 1A OIDC scripts** (`test-oidc-access-token-type.ts` and the three that passed in 1A): they now fail with `Cannot find package 'jsonwebtoken'`, with or without the 1B changes. 1A ran them against a `node:crypto` stand-in that was not shipped. Not rerun, so 1A's 14/14 is **not re-confirmed in this session**. 1B changes no OIDC file.
+- **Live request behavior** and the DB-backed tests (`coaching-gateway.db.test.ts`, `okas-regressions.db.test.ts`): no server, Express or PostgreSQL.
+
+To finish: `pnpm install --frozen-lockfile`; `pnpm --filter @workspace/api-server typecheck`; `cd artifacts/api-server && tsx --test src/lib/route-auth-pipeline.test.ts`; `pnpm --filter @workspace/scripts route-integration:check-ownership-gate-coverage`.
+
+### Deploy notes
+Pre-deploy: confirm `RESEND_WEBHOOK_SECRET` (or the stored Resend config secret) is set (F9). Optional baseline: `curl -i https://<api-host>/api/webhooks/coaching/whatsapp` (predicted before: 401 `NO_TOKEN`).
+
+Post-deploy, expect:
+- `GET /api/coaching/console/summary` with no token: 401 `NO_TOKEN`. With an owner access token: 200.
+- `GET /api/new-engines/...` and `GET /api/acie/health` with no token: 401.
+- `GET /api/webhooks/coaching/whatsapp` with no token: 503 `not_configured` or 403 `forbidden`, **not** 401 `NO_TOKEN`. `POST /api/webhooks/coaching/gateway` with no signature: 503 or 401 `Bad signature`.
+- `GET /api/api-keys/scopes` with no token: 401.
+If the anonymous webhook calls still answer 401 `NO_TOKEN`, the leak predicted in F2 was not what happened in production, and this change is hardening only.
+
+## Owner decisions (recorded 2026-12-12, after 1B)
+
+| Finding | Decision | Plan for 1D |
+|---|---|---|
+| F7 audience/scope | **Specific**: an allow-list of client IDs | Coaching routes accept an OIDC access token only if its `aud` is in an allow-list (start with `okass-android`; the web session and API keys are unaffected). Other approved clients such as `sylo` get 403 on `/api/coaching/*`. |
+| F3 refresh grant | **Owner's choice: "whichever is better" → add it** | `grant_type=refresh_token` on `/oidc/token`: public client, bound to `client_id`, rotation on every use, reuse of an old token revokes the family, revoked on logout. Avoids hourly re-login on the phone. |
+| F5 audit entries | **Left to me → add them** | `writeAudit` for payment verify/reject/void/reissue, invoice generation, bill pay, subscription change, student and batch create/edit/archive. Additive only, no phone numbers or amounts beyond ids in the detail, same transaction where the route already has one. Must land before Phase 10. |
+| F9 Resend webhook | **No change** | Accepted risk, left open. Mitigation is operational: keep `RESEND_WEBHOOK_SECRET` set. Not touched in 1D. |
+| F4 guardian phone in URL | **Not answered** | Default unless you object: Android never uses `GET /guardians/:phone`; 1D adds a lookup by guardian id (or a POST body) and the old route stays for the web client. |
+
 ## Next phase
 
-**1B** — F2, in this order: add explicit `requireAuth` to the 29 routes marked **I** in the matrix; then scope the two pathless `router.use(requireAuth)` calls (`routes/new-engines.ts:24`, `routes/acie.ts:7`); then review every router mounted after `router.use(newEnginesRouter)` for the same dependency. Confirm on a deployment with `curl -i https://<api-host>/api/webhooks/coaching/whatsapp` first if possible. Owner decision wanted for F7 before 1D.
+**1C** — auth / wrong-role / owner tests, cross-workspace (IDOR) tests, and the owner-mutation review. Most of it needs Express and PostgreSQL; with neither, mark the DB cases BLOCKED and ship reproducible commands. **1D** then implements the decisions above and the versioned API contract.
