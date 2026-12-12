@@ -12,14 +12,21 @@ export async function logActivity(
 ): Promise<void> {
   if (!userId || userId <= 0) return;
   try {
-    const metaJson = meta ? `'${JSON.stringify(meta).replace(/'/g, "''")}'` : "NULL";
-    const entityTypeVal = entityType ? `'${entityType.replace(/'/g, "''")}'` : "NULL";
-    const entityIdVal = entityId ? String(entityId) : "NULL";
-    const entityNameVal = entityName ? `'${entityName.replace(/'/g, "''")}'` : "NULL";
-    await db.execute(sql.raw(
-      `INSERT INTO user_activity (user_id, action, entity_type, entity_id, entity_name, meta, created_at)
-       VALUES (${userId}, '${action.replace(/'/g, "''")}', ${entityTypeVal}, ${entityIdVal}, ${entityNameVal}, ${metaJson}, NOW())`
-    ));
+    // Every value below is a bound parameter: the statement text is a constant, so no
+    // caller-supplied string can ever be parsed as SQL (independent of the server's
+    // standard_conforming_strings / escape-string settings).
+    await db.execute(sql`
+      INSERT INTO user_activity (user_id, action, entity_type, entity_id, entity_name, meta, created_at)
+      VALUES (
+        ${userId},
+        ${String(action)},
+        ${entityType ? String(entityType) : null},
+        ${entityId ? Number(entityId) : null},
+        ${entityName ? String(entityName) : null},
+        ${meta ? JSON.stringify(meta) : null},
+        NOW()
+      )
+    `);
   } catch (err) {
     if (opts?.throwOnError) throw err; // VLT-GAP-19: lets a caller retry; default stays fire-and-forget
   }

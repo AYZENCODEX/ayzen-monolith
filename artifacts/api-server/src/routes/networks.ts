@@ -21,19 +21,19 @@ router.get("/networks/enabled", requireAuth, async (_req, res): Promise<void> =>
 router.post("/networks", requireAdmin, async (req, res): Promise<void> => {
   const { name, networkId, chain, symbol, coingeckoId, rpcUrl, gasOracleUrl, enabled = true } = req.body;
   if (!name || !chain) { res.status(400).json({ error: "name and chain are required" }); return; }
-  const result = await db.execute(sql.raw(
-    `INSERT INTO networks (name, network_id, chain, symbol, coingecko_id, rpc_url, gas_oracle_url, enabled)
-     VALUES (
-       '${name.replace(/'/g, "''")}',
-       ${networkId ? `'${String(networkId).replace(/'/g, "''")}'` : "NULL"},
-       '${chain.replace(/'/g, "''")}',
-       ${symbol ? `'${symbol.replace(/'/g, "''")}'` : "NULL"},
-       ${coingeckoId ? `'${coingeckoId.replace(/'/g, "''")}'` : "NULL"},
-       ${rpcUrl ? `'${rpcUrl.replace(/'/g, "''")}'` : "NULL"},
-       ${gasOracleUrl ? `'${gasOracleUrl.replace(/'/g, "''")}'` : "NULL"},
-       ${Boolean(enabled)}
-     ) RETURNING *`
-  ));
+  const result = await db.execute(sql`
+    INSERT INTO networks (name, network_id, chain, symbol, coingecko_id, rpc_url, gas_oracle_url, enabled)
+    VALUES (
+      ${String(name)},
+      ${networkId ? String(networkId) : null},
+      ${String(chain)},
+      ${symbol ? String(symbol) : null},
+      ${coingeckoId ? String(coingeckoId) : null},
+      ${rpcUrl ? String(rpcUrl) : null},
+      ${gasOracleUrl ? String(gasOracleUrl) : null},
+      ${Boolean(enabled)}
+    ) RETURNING *`
+  );
   res.status(201).json(result.rows[0]);
 });
 
@@ -72,11 +72,11 @@ router.post("/health-rules", requireAdmin, async (req, res): Promise<void> => {
   const { name, description = "", ruleType = "entity", condition = "{}", severity = "warning", isActive = true } = req.body;
   if (!name) { res.status(400).json({ error: "name is required" }); return; }
   const condStr = typeof condition === "string" ? condition : JSON.stringify(condition);
-  const result = await db.execute(sql.raw(
-    `INSERT INTO health_rules (name, description, rule_type, condition, severity, is_active)
-     VALUES ('${name.replace(/'/g, "''")}', '${String(description).replace(/'/g, "''")}', '${ruleType.replace(/'/g, "''")}', '${condStr.replace(/'/g, "''")}', '${severity.replace(/'/g, "''")}', ${Boolean(isActive)})
-     RETURNING *`
-  ));
+  const result = await db.execute(sql`
+    INSERT INTO health_rules (name, description, rule_type, condition, severity, is_active)
+    VALUES (${String(name)}, ${String(description)}, ${String(ruleType)}, ${condStr}, ${String(severity)}, ${Boolean(isActive)})
+    RETURNING *`
+  );
   res.status(201).json(result.rows[0]);
 });
 
