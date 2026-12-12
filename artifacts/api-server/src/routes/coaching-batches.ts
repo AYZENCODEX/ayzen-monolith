@@ -5,6 +5,7 @@ import { validateBatchInput } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { enrolledCounts, HttpError } from "../lib/coaching-enroll";
+import { writeAudit, clientIp } from "../lib/coaching-audit";
 
 const router = Router();
 
@@ -95,6 +96,7 @@ router.post("/coaching/batches", requireAuth, async (req, res): Promise<void> =>
     const [row] = await db.insert(coachingBatchesTable)
       .values({ ...parsed.value, workspaceId: m.workspaceId, createdBy: m.userId })
       .returning();
+    await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "batch.created", entity: "coaching_batch", entityId: row.id, ip: clientIp(req) });
     res.status(201).json({ batch: toDto(row) });
   } catch (e) {
     if (isUniqueViolation(e)) { duplicateName(res); return; }
@@ -149,6 +151,7 @@ router.patch("/coaching/batches/:id", requireAuth, async (req, res): Promise<voi
         .returning();
       return toDto(row, enrolled);
     });
+    await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "batch.updated", entity: "coaching_batch", entityId: id, ip: clientIp(req) });
     res.json({ batch: result });
   } catch (e) {
     if (e instanceof HttpError) { res.status(e.status).json(e.body); return; }
@@ -169,6 +172,7 @@ async function setArchived(req: Parameters<typeof requireCoachingPermission>[0],
       .returning();
     if (!row) { res.status(404).json({ error: "Batch not found" }); return; }
     const counts = await enrolledCounts(m.workspaceId, [row.id]);
+    await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: archive ? "batch.archived" : "batch.unarchived", entity: "coaching_batch", entityId: row.id, ip: clientIp(req) });
     res.json({ batch: toDto(row, counts.get(row.id) ?? 0) });
   } catch (e) {
     if (isUniqueViolation(e)) { duplicateName(res); return; } // unarchive while another active batch has the name

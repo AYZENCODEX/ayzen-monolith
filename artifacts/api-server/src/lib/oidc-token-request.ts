@@ -44,6 +44,10 @@ export interface RawOidcTokenRequest {
   clientId: string | undefined;
   clientSecret: string | undefined;
   codeVerifier: string | undefined;
+  /** RFC 6749 §6 refresh-token grant (Phase 1D-Y, F3). */
+  refreshToken: string | undefined;
+  /** RFC 6749 §6: optional narrower scope on refresh (space-separated). */
+  scope: string | undefined;
 }
 
 /**
@@ -71,6 +75,8 @@ export function parseOidcTokenRequest(body: Record<string, unknown>): RawOidcTok
     clientId: firstBodyValue(body.client_id),
     clientSecret: firstBodyValue(body.client_secret),
     codeVerifier: firstBodyValue(body.code_verifier),
+    refreshToken: firstBodyValue(body.refresh_token),
+    scope: firstBodyValue(body.scope),
   };
 }
 

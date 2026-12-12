@@ -28,7 +28,7 @@ const schemaDir = resolve(here, "../../../../lib/db/src/schema");
 const WS = 1; // the caller's workspace (from membership)
 const DECOY = 424242; // another tenant's id, supplied by the "client"
 const MISSING = 999; // an id that does not belong to workspace 1
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date(Date.now() + 6 * 3_600_000).toISOString().slice(0, 10); // "today" in Dhaka (UTC+6, no DST), as the app computes it
 
 const FILES = ["coaching-batches", "coaching-billing", "coaching-console", "coaching-finance-comms", "coaching-gateway", "coaching-messages", "coaching-notes", "coaching-ops", "coaching-payments", "coaching-presence-report", "coaching-presence", "coaching-privacy", "coaching-students", "coaching-syllabus", "coaching-tests", "coaching"];
 

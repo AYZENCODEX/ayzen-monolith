@@ -5,7 +5,8 @@ export function any(label = "stub") {
     get(_t, key) {
       if (key === "then") return undefined; // never look like a thenable
       if (key === Symbol.toPrimitive) return () => `[stub ${label}]`;
-      if (key === Symbol.iterator || key === Symbol.asyncIterator) return undefined;
+      if (key === Symbol.iterator) return () => [][Symbol.iterator](); // iterating a stub yields nothing (module-level `new Map(stub)` etc.)
+      if (key === Symbol.asyncIterator) return undefined;
       if (key === "toString") return () => `[stub ${label}]`;
       return any(`${label}.${String(key)}`);
     },

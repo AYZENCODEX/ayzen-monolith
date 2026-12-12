@@ -15,6 +15,7 @@ import { enrolledCounts, HttpError, type Tx } from "../lib/coaching-enroll";
 import { parseId } from "../lib/coaching-syllabus";
 import { generateInvoices, invoiceGaps } from "../lib/coaching-invoices";
 import { sensitiveWriteLimiter } from "../middlewares/security";
+import { writeAudit, clientIp } from "../lib/coaching-audit";
 
 const router = Router();
 const B = coachingBatchesTable;
@@ -314,6 +315,7 @@ router.post("/coaching/payments/generate", requireAuth, sensitiveWriteLimiter, a
   const period = asked === undefined || asked === "" ? current : String(asked);
   if (!isPeriod(period) || period > current) { res.status(400).json({ error: "Pick this month or an earlier one (YYYY-MM)" }); return; }
   const { created } = await generateInvoices({ period, workspaceId: m.workspaceId });
+  await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "invoices.generated", entity: "coaching_invoice", meta: { period, created: Array.isArray(created) ? created.length : created }, ip: clientIp(req) });
   res.json({ period, created, ...(await invoiceGaps(m.workspaceId, period)) });
 });
 
@@ -336,6 +338,7 @@ router.post("/coaching/invoices", requireAuth, sensitiveWriteLimiter, (req, res)
     ON CONFLICT (batch_id, student_id, period) WHERE status <> 'void' DO NOTHING RETURNING id`);
   const id = (r?.rows ?? [])[0]?.id;
   if (!id) throw new HttpError(409, { error: "That student already has an invoice for this month in this batch" });
+  await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "invoice.created", entity: "coaching_invoice", entityId: id, meta: { studentId, batchId, period }, ip: clientIp(req) });
   return { id };
 }));
 
@@ -431,7 +434,7 @@ async function mutate(req: Request, res: Response, fn: (m: CoachingMembership) =
 router.post("/coaching/invoices/:id/claim", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
   const id = idParam(req);
   const note = readNote(req.body, "note");
-  return db.transaction(async (tx) => {
+  const out = await db.transaction(async (tx) => {
     const inv = await lockInvoice(tx, m.workspaceId, id);
     const next = targetStatus(inv, "claim");
     const now = new Date();
@@ -443,13 +446,15 @@ router.post("/coaching/invoices/:id/claim", requireAuth, sensitiveWriteLimiter, 
     await tx.update(I).set({ status: next, updatedAt: now }).where(eq(I.id, inv.id));
     return { invoice: { id: inv.id, status: next, amount: inv.amount, claimed: outstanding }, paymentId: pay.id };
   });
+  await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "payment.claimed", entity: "coaching_payment", entityId: out.paymentId, meta: { invoiceId: out.invoice.id }, ip: clientIp(req) });
+  return out;
 }));
 
 // POST /api/coaching/invoices/:id/mark-paid  { note? } — the teacher took the cash: claim + verify in one step.
 router.post("/coaching/invoices/:id/mark-paid", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
   const id = idParam(req);
   const note = readNote(req.body, "note");
-  return db.transaction(async (tx) => {
+  const out = await db.transaction(async (tx) => {
     const inv = await lockInvoice(tx, m.workspaceId, id);
     const next = targetStatus(inv, "mark_paid");
     const now = new Date();
@@ -464,18 +469,22 @@ router.post("/coaching/invoices/:id/mark-paid", requireAuth, sensitiveWriteLimit
     await tx.update(I).set({ status: next, paidAt: now, updatedAt: now }).where(eq(I.id, inv.id));
     return { invoice: { id: inv.id, status: next, amount: inv.amount, remaining: 0 }, paymentId: pay.id, collected: outstanding };
   });
+  await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "invoice.marked_paid", entity: "coaching_invoice", entityId: out.invoice.id, meta: { paymentId: out.paymentId }, ip: clientIp(req) });
+  return out;
 }));
 
 // POST /api/coaching/invoices/:id/void  { note? } — cancel an invoice that should never have been billed.
 router.post("/coaching/invoices/:id/void", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
   const id = idParam(req);
   const note = readNote(req.body, "note");
-  return db.transaction(async (tx) => {
+  const out = await db.transaction(async (tx) => {
     const inv = await lockInvoice(tx, m.workspaceId, id);
     const next = targetStatus(inv, "void");
     await tx.update(I).set({ status: next, voidNote: note, updatedAt: new Date() }).where(eq(I.id, inv.id));
     return { invoice: { id: inv.id, status: next } };
   });
+  await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "invoice.voided", entity: "coaching_invoice", entityId: out.invoice.id, ip: clientIp(req) });
+  return out;
 }));
 
 /** Confirm or reject one open claim. The invoice row is locked first, so two clicks (or two people) cannot both win. */
@@ -529,12 +538,16 @@ async function reviewClaim(m: CoachingMembership, paymentId: number, action: "co
 
 // POST /api/coaching/payments/:id/confirm — the cash arrived: invoice becomes paid.
 router.post("/coaching/payments/:id/confirm", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
-  return reviewClaim(m, idParam(req), "confirm", null);
+  const out = await reviewClaim(m, idParam(req), "confirm", null);
+  await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "payment.confirmed", entity: "coaching_payment", entityId: out.paymentId, meta: { invoiceId: out.invoice.id }, ip: clientIp(req) });
+  return out;
 }));
 
 // POST /api/coaching/payments/:id/reject  { reason? } — "payment ashe nai": invoice goes back to unpaid (status rejected).
 router.post("/coaching/payments/:id/reject", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
-  return reviewClaim(m, idParam(req), "reject", readNote(req.body, "reason"));
+  const out = await reviewClaim(m, idParam(req), "reject", readNote(req.body, "reason"));
+  await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "payment.rejected", entity: "coaching_payment", entityId: out.paymentId, meta: { invoiceId: out.invoice.id }, ip: clientIp(req) });
+  return out;
 }));
 
 export default router;

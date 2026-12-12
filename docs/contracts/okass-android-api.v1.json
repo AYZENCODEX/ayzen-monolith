@@ -1,0 +1,885 @@
+{
+  "contract": "okass-android-api",
+  "version": "1.0.0",
+  "status": "v1 — top-level shapes pinned; nested objects are pinned screen by screen in Phases 5-12",
+  "scope": "Owner-facing endpoints the Android app uses in v1. Anything not listed here is not part of the contract and may change without notice.",
+  "basePath": "/api",
+  "auth": {
+    "scheme": "Bearer",
+    "token": "OIDC access token issued to client_id okass-android (refresh_token grant supported), or a web session cookie",
+    "workspace": "Never sent by the client: resolved on the server from the signed-in user. A client-supplied workspace id is ignored.",
+    "ownerOnly": "Most finance, subscription and admin routes need the workspace owner; assistants get 403 FORBIDDEN. The permission per endpoint is in docs/OKASS_ANDROID_API_MATRIX.md and pinned by tests."
+  },
+  "conventions": {
+    "dates": "Calendar days are YYYY-MM-DD in Asia/Dhaka (UTC+6, no DST). Timestamps are ISO-8601 UTC strings ending in Z. Billing periods are YYYY-MM.",
+    "money": "Whole taka (BDT) as JSON integers. No decimals.",
+    "ids": "Positive JSON integers.",
+    "nullable": "A key that can have no value is sent as null, not omitted, unless an endpoint says otherwise.",
+    "pagination": "limit/offset query parameters with total, limit and offset in the response, on the endpoints marked pagination. Other lists are unpaginated; some carry a truncated boolean.",
+    "unknownFields": "Clients must ignore fields they do not know."
+  },
+  "errors": {
+    "envelope": {
+      "error": "string (human readable, English)",
+      "code": "string, optional (machine readable)",
+      "errors": "object, optional (field name -> message, on 400 validation errors)"
+    },
+    "cases": [
+      {
+        "status": 401,
+        "code": "NO_TOKEN",
+        "when": "no Authorization header or session"
+      },
+      {
+        "status": 401,
+        "code": "INVALID_TOKEN",
+        "when": "token expired, revoked or forged"
+      },
+      {
+        "status": 403,
+        "code": "CLIENT_NOT_ALLOWED",
+        "when": "OIDC token minted for a client other than the allow-listed ones"
+      },
+      {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "when": "the workspace role may not do this (for example an assistant on an owner-only route)"
+      },
+      {
+        "status": 403,
+        "code": "WORKSPACE_PAUSED",
+        "when": "a write while the workspace is paused; reads still work"
+      },
+      {
+        "status": 403,
+        "code": "PLATFORM_ADMIN_ONLY",
+        "when": "plan price or limit changes by a non-administrator"
+      },
+      {
+        "status": 404,
+        "needsSetup": true,
+        "when": "signed in but has no workspace yet (the app must not create one)"
+      },
+      {
+        "status": 400,
+        "when": "invalid input; body has error and, for forms, errors"
+      },
+      {
+        "status": 409,
+        "when": "state conflict, for example CLAIM_ALREADY_HANDLED, INVOICE_STATE_CONFLICT"
+      }
+    ],
+    "tokenEndpoint": "POST /oidc/token (bare origin, not under /api) answers {error} with one of invalid_request, invalid_client, invalid_grant, invalid_scope, unsupported_grant_type, always HTTP 400"
+  },
+  "enums": {
+    "invoice": [
+      "pending",
+      "claimed",
+      "paid",
+      "rejected",
+      "void"
+    ],
+    "payment": [
+      "claimed",
+      "verified",
+      "rejected"
+    ],
+    "paymentMethod": [
+      "cash",
+      "gateway"
+    ],
+    "attendance": [
+      "present",
+      "absent",
+      "late"
+    ],
+    "enrollment": [
+      "active",
+      "dropped"
+    ],
+    "batch": [
+      "active",
+      "archived"
+    ],
+    "absenceRequest": [
+      "pending",
+      "approved",
+      "rejected",
+      "cancelled"
+    ],
+    "backupClass": [
+      "pending",
+      "scheduled",
+      "declined",
+      "cancelled",
+      "completed"
+    ],
+    "message": [
+      "queued",
+      "sending",
+      "sent",
+      "failed",
+      "skipped"
+    ],
+    "weekDays": [
+      "sat",
+      "sun",
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri"
+    ],
+    "role": [
+      "owner",
+      "assistant"
+    ]
+  },
+  "endpoints": [
+    {
+      "id": "GET /api/coaching/plans",
+      "method": "GET",
+      "path": "/api/coaching/plans",
+      "localPath": "/coaching/plans",
+      "routeFile": "coaching",
+      "response": {
+        "status": 200,
+        "keys": {
+          "overagePerStudentBdt": "number",
+          "plans": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/me",
+      "method": "GET",
+      "path": "/api/coaching/me",
+      "localPath": "/coaching/me",
+      "routeFile": "coaching",
+      "response": {
+        "status": 200,
+        "keys": {
+          "nav": "array",
+          "role": "string",
+          "workspace": "object"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/batches",
+      "method": "GET",
+      "path": "/api/coaching/batches",
+      "localPath": "/coaching/batches",
+      "routeFile": "coaching-batches",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batches": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/batches/:id",
+      "method": "GET",
+      "path": "/api/coaching/batches/:id",
+      "localPath": "/coaching/batches/:id",
+      "routeFile": "coaching-batches",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batch": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/subscription",
+      "method": "GET",
+      "path": "/api/coaching/subscription",
+      "localPath": "/coaching/subscription",
+      "routeFile": "coaching-billing",
+      "response": {
+        "status": 200,
+        "keys": {
+          "bills": "any",
+          "canEnrollMore": "any",
+          "lapsed": "any",
+          "messages": "any",
+          "nearLimit": "any",
+          "overagePerStudentBdt": "any",
+          "periodEnd": "any",
+          "plan": "any",
+          "planKey": "any",
+          "plans": "any",
+          "quote": "any",
+          "studentCount": "any",
+          "subscription": "any",
+          "upgrade": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/bills",
+      "method": "GET",
+      "path": "/api/coaching/bills",
+      "localPath": "/coaching/bills",
+      "routeFile": "coaching-billing",
+      "response": {
+        "status": 200,
+        "keys": {
+          "bills": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/console/summary",
+      "method": "GET",
+      "path": "/api/coaching/console/summary",
+      "localPath": "/console/summary",
+      "routeFile": "coaching-console",
+      "response": {
+        "status": 200,
+        "keys": {
+          "absences": "any",
+          "attendance": "any",
+          "counts": "any",
+          "messages": "any",
+          "money": "any",
+          "series": "any",
+          "tests": "any",
+          "workspace": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/dashboard/batches",
+      "method": "GET",
+      "path": "/api/coaching/dashboard/batches",
+      "localPath": "/coaching/dashboard/batches",
+      "routeFile": "coaching-ops",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batches": "array",
+          "today": "string"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/batches/:id/roster",
+      "method": "GET",
+      "path": "/api/coaching/batches/:id/roster",
+      "localPath": "/coaching/batches/:id/roster",
+      "routeFile": "coaching-ops",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batch": "any",
+          "students": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/students/:id/quick-view",
+      "method": "GET",
+      "path": "/api/coaching/students/:id/quick-view",
+      "localPath": "/coaching/students/:id/quick-view",
+      "routeFile": "coaching-ops",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batches": "any",
+          "guardians": "any",
+          "metrics": "any",
+          "payment": "any",
+          "student": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/students/:id/full",
+      "method": "GET",
+      "path": "/api/coaching/students/:id/full",
+      "localPath": "/coaching/students/:id/full",
+      "routeFile": "coaching-ops",
+      "response": {
+        "status": 200,
+        "keys": {
+          "attendance": "any",
+          "batches": "any",
+          "guardians": "any",
+          "invoices": "any",
+          "metrics": "any",
+          "payment": "any",
+          "payments": "any",
+          "progress": "any",
+          "student": "any",
+          "tests": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/guardians",
+      "method": "GET",
+      "path": "/api/coaching/guardians",
+      "localPath": "/coaching/guardians",
+      "routeFile": "coaching-ops",
+      "response": {
+        "status": 200,
+        "keys": {
+          "guardians": "array",
+          "totals": "object",
+          "withoutGuardian": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/guardians/link/:id",
+      "method": "GET",
+      "path": "/api/coaching/guardians/link/:id",
+      "localPath": "/coaching/guardians/link/:id",
+      "routeFile": "coaching-ops",
+      "response": {
+        "status": 200,
+        "keys": {
+          "guardian": "any",
+          "payments": "any",
+          "students": "any",
+          "totals": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/absence-requests",
+      "method": "GET",
+      "path": "/api/coaching/absence-requests",
+      "localPath": "/coaching/absence-requests",
+      "routeFile": "coaching-ops",
+      "response": {
+        "status": 200,
+        "keys": {
+          "requests": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/backup-requests",
+      "method": "GET",
+      "path": "/api/coaching/backup-requests",
+      "localPath": "/coaching/backup-requests",
+      "routeFile": "coaching-ops",
+      "response": {
+        "status": 200,
+        "keys": {
+          "requests": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/teachers",
+      "method": "GET",
+      "path": "/api/coaching/teachers",
+      "localPath": "/coaching/teachers",
+      "routeFile": "coaching-ops",
+      "response": {
+        "status": 200,
+        "keys": {
+          "payroll": "number",
+          "teachers": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/payments/overview",
+      "method": "GET",
+      "path": "/api/coaching/payments/overview",
+      "localPath": "/coaching/payments/overview",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batches": "array",
+          "canGenerate": "boolean",
+          "currentPeriod": "string",
+          "dueDay": "number",
+          "pendingClaims": "number",
+          "period": "string",
+          "periods": "array",
+          "today": "string",
+          "totals": "object"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/payments/due",
+      "method": "GET",
+      "path": "/api/coaching/payments/due",
+      "localPath": "/coaching/payments/due",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "invoices": "array",
+          "scope": "string",
+          "summary": "object",
+          "today": "string",
+          "truncated": "boolean"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/invoices",
+      "method": "GET",
+      "path": "/api/coaching/invoices",
+      "localPath": "/coaching/invoices",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "invoices": "any",
+          "limit": "any",
+          "offset": "any",
+          "period": "any",
+          "summary": "any",
+          "today": "any",
+          "total": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      },
+      "pagination": {
+        "style": "limit-offset",
+        "request": [
+          "limit",
+          "offset"
+        ],
+        "response": [
+          "total",
+          "limit",
+          "offset"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/payments/history",
+      "method": "GET",
+      "path": "/api/coaching/payments/history",
+      "localPath": "/coaching/payments/history",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "limit": "number",
+          "offset": "number",
+          "payments": "array",
+          "total": "number"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      },
+      "pagination": {
+        "style": "limit-offset",
+        "request": [
+          "limit",
+          "offset"
+        ],
+        "response": [
+          "total",
+          "limit",
+          "offset"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/payments/revenue",
+      "method": "GET",
+      "path": "/api/coaching/payments/revenue",
+      "localPath": "/coaching/payments/revenue",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batches": "array",
+          "methods": "array",
+          "monthly": "array",
+          "months": "number"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/payments/claims",
+      "method": "GET",
+      "path": "/api/coaching/payments/claims",
+      "localPath": "/coaching/payments/claims",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "claims": "array",
+          "today": "string"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "POST /api/coaching/payments/generate",
+      "method": "POST",
+      "path": "/api/coaching/payments/generate",
+      "localPath": "/coaching/payments/generate",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "created": "any",
+          "period": "string"
+        },
+        "extraKeysPossible": true,
+        "note": "also returns the invoice-gap fields (students without an invoice and why)",
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "POST /api/coaching/invoices",
+      "method": "POST",
+      "path": "/api/coaching/invoices",
+      "localPath": "/coaching/invoices",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "id": "number"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "POST /api/coaching/invoices/:id/claim",
+      "method": "POST",
+      "path": "/api/coaching/invoices/:id/claim",
+      "localPath": "/coaching/invoices/:id/claim",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "invoice": "object",
+          "paymentId": "number"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "POST /api/coaching/invoices/:id/mark-paid",
+      "method": "POST",
+      "path": "/api/coaching/invoices/:id/mark-paid",
+      "localPath": "/coaching/invoices/:id/mark-paid",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "invoice": "object",
+          "paymentId": "number",
+          "collected": "number"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "POST /api/coaching/invoices/:id/void",
+      "method": "POST",
+      "path": "/api/coaching/invoices/:id/void",
+      "localPath": "/coaching/invoices/:id/void",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "invoice": "object"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "POST /api/coaching/payments/:id/confirm",
+      "method": "POST",
+      "path": "/api/coaching/payments/:id/confirm",
+      "localPath": "/coaching/payments/:id/confirm",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "invoice": "object",
+          "paymentId": "number"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "POST /api/coaching/payments/:id/reject",
+      "method": "POST",
+      "path": "/api/coaching/payments/:id/reject",
+      "localPath": "/coaching/payments/:id/reject",
+      "routeFile": "coaching-payments",
+      "response": {
+        "status": 200,
+        "keys": {
+          "invoice": "object",
+          "paymentId": "number"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/presence/report",
+      "method": "GET",
+      "path": "/api/coaching/presence/report",
+      "localPath": "/coaching/presence/report",
+      "routeFile": "coaching-presence-report",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batchId": "null",
+          "batches": "array",
+          "days": "array",
+          "from": "string",
+          "students": "array",
+          "summary": "object",
+          "to": "string",
+          "today": "string",
+          "truncated": "object"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/batches/:id/attendance",
+      "method": "GET",
+      "path": "/api/coaching/batches/:id/attendance",
+      "localPath": "/coaching/batches/:id/attendance",
+      "routeFile": "coaching-presence",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batch": "any",
+          "date": "any",
+          "isClassDay": "any",
+          "minDate": "any",
+          "session": "any",
+          "students": "any",
+          "summary": "any",
+          "today": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/presence/today",
+      "method": "GET",
+      "path": "/api/coaching/presence/today",
+      "localPath": "/coaching/presence/today",
+      "routeFile": "coaching-presence",
+      "response": {
+        "status": 200,
+        "keys": {
+          "batches": "any",
+          "pendingAlerts": "any",
+          "today": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/privacy/consents",
+      "method": "GET",
+      "path": "/api/coaching/privacy/consents",
+      "localPath": "/coaching/privacy/consents",
+      "routeFile": "coaching-privacy",
+      "response": {
+        "status": 200,
+        "keys": {
+          "consents": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/privacy/requests",
+      "method": "GET",
+      "path": "/api/coaching/privacy/requests",
+      "localPath": "/coaching/privacy/requests",
+      "routeFile": "coaching-privacy",
+      "response": {
+        "status": 200,
+        "keys": {
+          "requests": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/privacy/audit",
+      "method": "GET",
+      "path": "/api/coaching/privacy/audit",
+      "localPath": "/coaching/privacy/audit",
+      "routeFile": "coaching-privacy",
+      "response": {
+        "status": 200,
+        "keys": {
+          "entries": "array"
+        },
+        "verifiedBy": [
+          "source",
+          "runtime-empty-data"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/students",
+      "method": "GET",
+      "path": "/api/coaching/students",
+      "localPath": "/coaching/students",
+      "routeFile": "coaching-students",
+      "response": {
+        "status": 200,
+        "keys": {
+          "limit": "any",
+          "offset": "any",
+          "students": "any",
+          "total": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      },
+      "pagination": {
+        "style": "limit-offset",
+        "request": [
+          "limit",
+          "offset"
+        ],
+        "response": [
+          "total",
+          "limit",
+          "offset"
+        ]
+      }
+    },
+    {
+      "id": "GET /api/coaching/students/:id",
+      "method": "GET",
+      "path": "/api/coaching/students/:id",
+      "localPath": "/coaching/students/:id",
+      "routeFile": "coaching-students",
+      "response": {
+        "status": 200,
+        "keys": {
+          "enrollments": "any",
+          "guardians": "any",
+          "student": "any"
+        },
+        "verifiedBy": [
+          "source"
+        ]
+      }
+    }
+  ]
+}

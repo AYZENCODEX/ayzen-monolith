@@ -5,7 +5,7 @@
 | Phase | Deliverable | Status |
 |---|---|---|
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
-| 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X COMPLETE** (2026-12-12) |
+| 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
 | 2–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -18,7 +18,7 @@ The roadmap's Phase 1 is too large for one bounded session, so it is run as four
 | **1B** | F2: add explicit `requireAuth` to the 29 implicit routes, **then** scope the two pathless `router.use(requireAuth)` calls; review later routers | **COMPLETE** (source + structural tests; see below) |
 | **1C** | Auth / wrong-role / owner tests (**1C-X**); cross-workspace (IDOR) tests (**1C-Y**); owner-mutation review | **COMPLETE** at the route-gate and query-shape level; DB-backed cases **BLOCKED** (see below) |
 | **1D-X** | F7 client allow-list, F10 platform-admin-only plan changes, F4 guardian lookup by id | **COMPLETE** (source + tests; typecheck BLOCKED) |
-| 1D-Y | F3 refresh-token grant, F5 audit entries, versioned API contract + response-shape tests | NOT STARTED |
+| **1D-Y** | F3 refresh-token grant, F5 audit entries, versioned API contract + response-shape tests | **COMPLETE** (source + tests; typecheck and DB runs BLOCKED) |
 
 ## Snapshot
 
@@ -359,6 +359,50 @@ Mutation checks (each makes the named tests fail): allow-list check disabled; `/
 ### Changed files (1D-X)
 `artifacts/api-server/src/lib/coaching-client-policy.ts` (new), `lib/coaching-access.ts`, `routes/coaching.ts`, `routes/coaching-ops.ts`, the two test files, the harness (`tableRows`, test-only), `docs/OKASS_ANDROID_API_MATRIX.md`, this file, `docs/changes/CHANGES_OKASS_ANDROID_PHASE_1D_X.md`.
 
+## Phase 1D-Y — refresh grant, audit trail, API contract (2026-12-12)
+
+**Status: COMPLETE** at source and harness-test level. API typecheck and every PostgreSQL-backed check are **BLOCKED** (no dependencies, no database here).
+
+### F3 — refresh-token grant (`POST /oidc/token`, `grant_type=refresh_token`)
+- Rotation on every use: redeeming consumes the token (one atomic `UPDATE ... SET revoked_at = NOW() WHERE token_hash AND client_id AND revoked_at IS NULL AND expires_at > NOW() RETURNING`) and issues a new access token and a **new** refresh token. No schema change: a rotated token is a revoked one.
+- Reuse detection: presenting an already-consumed token is refused (`invalid_grant`) and revokes every live refresh token of that client **and user** (`oidc.refresh.reuse_detected` is logged). Cost: a user signed in on two phones with the same client loses both. A different client replaying a token cannot touch the owner's sessions.
+- Scope may narrow, never widen (`invalid_scope`); the rotated token keeps the originally granted scopes. A client mismatch or unknown client never consumes the token. If the new refresh token cannot be stored, the answer degrades to access-token-only.
+- Logout: Android calls the existing `POST /oidc/revoke` with its refresh token (public client, no secret); tested end to end with the grant.
+- Discovery now advertises `["authorization_code","refresh_token"]`; the two scripts that pin the list were updated (`test-oidc-discovery-metadata` 20 pass; `test-oidc-conformance` has 3 failures that also fail on the untouched baseline).
+- Known limits: the refresh lifetime is 30 days **per token**, so an active session slides indefinitely (no absolute cap yet); a client that loses the response of a successful refresh and retries is treated as reuse and must sign in again; the user's account status is not re-checked on refresh (the code grant does not check it either).
+
+### F5 — audit trail
+`writeAudit` now also records: `invoices.generated`, `invoice.created`, `payment.claimed`, `invoice.marked_paid`, `invoice.voided`, `payment.confirmed`, `payment.rejected`, `student.created`, `student.updated`, `enrollment.created`, `enrollment.updated`, `batch.created`, `batch.updated`, `batch.archived`, `batch.unarchived` (bill generation/payment and subscription changes already had entries). Detail holds ids, a period or a status only; a test forbids phone numbers, names, notes and student money in the detail. Entries are written **after** the mutation commits and are best effort (a failed audit write is logged, never a 500), as `lib/coaching-audit.ts` already worked. Not audited yet: teachers, discounts, expenses, messaging settings, support tickets.
+
+### Versioned API contract
+`docs/contracts/okass-android-api.v1.json` (version 1.0.0): 37 owner-facing endpoints, conventions (Dhaka calendar days, UTC timestamps, whole-taka integers, nullable rule, limit/offset pagination), the error envelope and every error code, the status enums, and the top-level response keys per endpoint. `coaching-android-contract.test.ts` ties it to the code: every endpoint is a real authenticated route; the keys equal what the route's `res.json` literals send (a rename fails); 20 endpoints are called for real on an empty workspace and checked for keys **and** value types; enums equal the core's; every error code is sent by the code and the live gates answer in the documented envelope. Depth is **top-level keys**; nested objects (for example the fields inside `student` or `invoice`) are pinned by each screen's phase (5-12) as it consumes them.
+
+### Bug found and fixed along the way
+`coaching-tests.ts` used the UTC date as "today", so between 00:00 and 06:00 in Dhaka a test dated today was rejected with "Test date cannot be in the future". It now uses `todayInDhaka()`; a test pins it. (`lib/coaching-inbound.ts` still builds a reminder dedupe key from the UTC date; harmless, left alone.)
+
+### Decisions applied
+F10 admin-only (1D-X). **F11 left as is** (decided "better" by me on your "hai"): owners can still mark their own AYZEN bills paid; it is now audited (`bill.paid`). Say so if you want it blocked.
+
+### Tests run
+| Command | Result |
+|---|---|
+| `pnpm --filter @workspace/api-server test:coaching-gates` (five files) | exit 0; tests 46, pass 46, fail 0 |
+| `tsx src/test-oidc-discovery-metadata.ts` (scripts) | 20 pass |
+| `tsx src/test-oidc-conformance.ts` (scripts) | 25 pass, 3 fail (same 3 fail on the untouched baseline) |
+| `git diff --check` | clean |
+Mutation checks (tests fail when broken): no cascade on reuse; claim ignoring `revoked_at`; scope widening allowed; no new refresh token; dropping an audit call; renaming a response key; adding a status to the core; changing a documented type; renaming an error code. One mutation was equivalent (client-mismatch labelling), see test comments.
+
+### Changed files (1D-Y)
+`lib/oidc-token-request.ts`, `lib/oidc-refresh-tokens.ts`, `routes/oidc-token.ts`, `lib/oidc-discovery.ts`, `routes/coaching-payments.ts`, `coaching-students.ts`, `coaching-batches.ts`, `coaching-tests.ts`; scripts `test-oidc-conformance.ts`, `test-oidc-discovery-metadata.ts`; new tests `oidc-refresh-grant`, `coaching-audit-coverage`, `coaching-android-contract`; test support (`coaching-route-table.ts`, `source-shapes.mjs`, OIDC stubs); `docs/contracts/okass-android-api.v1.json`; `package.json` script; docs.
+
+## Phase 1 — overall
+
+**COMPLETE** at the level this environment can prove: unauthenticated, wrong-role and owner gates for all 121 coaching routes; tenant scope of every query the handlers issue; the three F decisions implemented; a versioned contract tied to the code. **BLOCKED until a machine with dependencies and PostgreSQL** (do before Phase 3 ships):
+1. `pnpm install --frozen-lockfile` then `pnpm --filter @workspace/api-server typecheck` (none of the edited TypeScript routes has been compiled; only `coaching-client-policy.ts` was type-checked).
+2. The two DB suites (`coaching-gateway.db.test.ts`, `okas-regressions.db.test.ts`) and the OIDC scripts under `scripts/src/test-oidc-*` that need a database.
+3. A DB-backed cross-tenant test per resource (owner of workspace A requests an id from workspace B), and a true concurrent refresh redemption test (two parallel requests, exactly one wins).
+4. Register the `okass-android` public client (PKCE, redirect URI scheme, scopes) and set `COACHING_OIDC_CLIENT_IDS` accordingly (Phase 3).
+
 ## Next phase
 
-**1D-Y** — F3 refresh-token grant on `/oidc/token` (rotation, reuse detection, revoke on logout), F5 audit entries, the versioned API contract for the Android endpoints and response-shape tests; plus F11 if you want it blocked.
+**Phase 2** — native Android foundation and reproducible build.

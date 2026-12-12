@@ -317,3 +317,7 @@ Paths are relative to `/api/coaching`. Extracted statically from imports of the 
 ## 6. Client allow-list (added in 1D, F7)
 
 An OIDC access token is accepted on every `/api/coaching/*` route (except the two signature-authenticated webhooks) only if the client it was minted for is on `COACHING_OIDC_CLIENT_IDS` (comma separated; unset = `okass-android`). Otherwise: **403 `CLIENT_NOT_ALLOWED`**, before any query. Web sessions, API keys and legacy tokens are not affected. The check runs in `requireCoachingCaller` / `requireCoachingPermission` (`lib/coaching-access.ts`, policy in `lib/coaching-client-policy.ts`).
+
+## 7. Token endpoint grants (1D-Y, F3)
+
+`POST /oidc/token` (bare origin, form-encoded) supports `authorization_code` and, new, `refresh_token` (rotation: each use returns a new refresh token; reuse of a used token revokes that client's and user's refresh tokens). Logout: `POST /oidc/revoke` with the refresh token. Machine-readable contract of the Android endpoints: `docs/contracts/okass-android-api.v1.json`.

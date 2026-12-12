@@ -28,6 +28,13 @@ const isForced = (s) => FORCE.has(s) || s.startsWith("drizzle-orm/");
 const REPLACE_BY_SUFFIX = [
   ["/src/lib/identity-service.ts", "identity-service.mjs"],
   ["/src/lib/auth-utils.ts", "auth-utils.mjs"],
+  // OIDC token endpoint tests (1D-Y): everything with keys, a database or a log sink is replaced; the refresh-token store,
+  // the request parser and the route handler under test are the REAL files.
+  ["/src/lib/oidc-token-client-auth.ts", "oidc-token-client-auth.mjs"],
+  ["/src/lib/oidc-access-token.ts", "oidc-access-token.mjs"],
+  ["/src/lib/oidc-id-token.ts", "oidc-id-token.mjs"],
+  ["/src/lib/oidc-login-attempts.ts", "oidc-login-attempts.mjs"],
+  ["/src/lib/logger.ts", "logger.mjs"],
 ];
 // Heavy policy / telemetry wiring that middlewares/auth.ts imports for requireAdmin/requireRoles only.
 const GENERIC_BY_PREFIX = ["/src/lib/policy/", "/src/lib/policy-decision-events.ts"];
@@ -68,8 +75,8 @@ function stubSource(specifier) {
   }
   if (specifier === "@workspace/db") {
     const dbUrl = JSON.stringify(pathToFileURL(join(here, "stubs", "workspace-db.mjs")).href);
-    out += `import { db, table } from ${dbUrl};\nexport { db };\n`;
-    for (const n of names.filter((x) => x !== "db")) {
+    out += `import { db, table, pool } from ${dbUrl};\nexport { db, pool };\n`;
+    for (const n of names.filter((x) => x !== "db" && x !== "pool")) {
       out += /Table$/.test(n) ? `export const ${n} = table(${JSON.stringify(n)});\n` : `export const ${n} = any(${JSON.stringify(`${specifier}#${n}`)});\n`;
     }
     return out;

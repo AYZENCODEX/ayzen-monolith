@@ -55,3 +55,6 @@ export const db = {
   transaction(fn) { state().dbCalls.push("transaction"); return fn(db); },
   query: new Proxy({}, { get: () => ({ findFirst: async () => { state().dbCalls.push("query"); return undefined; }, findMany: async () => { state().dbCalls.push("query"); return []; } }) }),
 };
+
+// `pool.query` is configured per test (an in-memory emulation of the few statements the code under test runs).
+export const pool = { query: (...a) => state().poolQuery(...a) };

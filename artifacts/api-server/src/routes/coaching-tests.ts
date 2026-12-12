@@ -9,7 +9,7 @@ import {
   percentOf,
   validateTestInput,
 } from "@ayzen/coaching-core";
-import { testResultDedupeKey } from "@ayzen/coaching-core";
+import { testResultDedupeKey, todayInDhaka } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { notifyStudent } from "../lib/coaching-messaging";
@@ -23,8 +23,9 @@ import { notifyStudent } from "../lib/coaching-messaging";
  */
 const router = Router();
 
+/** "Today" is the teacher's day in Dhaka. The UTC date lags by 6 hours: from 00:00 to 06:00 in Dhaka it said yesterday, so today's test was rejected as "in the future". */
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInDhaka();
 }
 
 async function refreshMastery(workspaceId: number, studentId: number, topicId: number | null): Promise<void> {

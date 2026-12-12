@@ -22,136 +22,8 @@ import { can, PERMISSIONS } from "@ayzen/coaching-core";
  * the table is updated on purpose.
  */
 
-const W = true; // the route passes { write: true }: blocked while the workspace is paused
-const PUBLIC = "public" as const; // authenticated by a signature, not by a user (webhooks)
-const AUTH_ONLY = "auth-only" as const; // requireAuth only: workspace bootstrap / price list
-
-type Spec = [file: string, method: string, path: string, perm: string | typeof PUBLIC | typeof AUTH_ONLY, write?: boolean];
-
-const EXPECTED: Spec[] = [
-  ["coaching-batches", "GET", "/coaching/batches", "batches.view"],
-  ["coaching-batches", "GET", "/coaching/batches/:id", "batches.view"],
-  ["coaching-batches", "POST", "/coaching/batches", "batches.manage", W],
-  ["coaching-batches", "PATCH", "/coaching/batches/:id", "batches.manage", W],
-  ["coaching-batches", "POST", "/coaching/batches/:id/archive", "batches.manage", W],
-  ["coaching-batches", "POST", "/coaching/batches/:id/unarchive", "batches.manage", W],
-  ["coaching-billing", "GET", "/coaching/subscription", "subscription.manage"],
-  ["coaching-billing", "POST", "/coaching/subscription", "subscription.manage", W],
-  ["coaching-billing", "GET", "/coaching/bills", "subscription.manage"],
-  ["coaching-billing", "POST", "/coaching/bills/generate", "subscription.manage", W],
-  ["coaching-billing", "POST", "/coaching/bills/:id/pay", "subscription.manage", W],
-  ["coaching-console", "GET", "/console/summary", "console.view"],
-  ["coaching-finance-comms", "GET", "/coaching/discounts", "payments.view"],
-  ["coaching-finance-comms", "POST", "/coaching/discounts", "payments.verify", W],
-  ["coaching-finance-comms", "POST", "/coaching/discounts/:id/active", "payments.verify", W],
-  ["coaching-finance-comms", "DELETE", "/coaching/discounts/:id", "payments.verify", W],
-  ["coaching-finance-comms", "GET", "/coaching/expenses", "payments.view"],
-  ["coaching-finance-comms", "POST", "/coaching/expenses", "payments.verify", W],
-  ["coaching-finance-comms", "DELETE", "/coaching/expenses/:id", "payments.verify", W],
-  ["coaching-finance-comms", "GET", "/coaching/message-templates", "guardian.view"],
-  ["coaching-finance-comms", "POST", "/coaching/message-templates", "settings.manage", W],
-  ["coaching-finance-comms", "DELETE", "/coaching/message-templates/:id", "settings.manage", W],
-  ["coaching-finance-comms", "POST", "/coaching/broadcast", "settings.manage", W],
-  ["coaching-gateway", "GET", "/invoices/:id/pdf", "payments.view"],
-  ["coaching-gateway", "POST", "/invoices/:id/gateway-link", "payments.verify", W],
-  ["coaching-gateway", "POST", "/gateway", PUBLIC],
-  ["coaching-messages", "GET", "/messages", "guardian.view"],
-  ["coaching-messages", "POST", "/messages/:id/retry", "messaging.send", W],
-  ["coaching-messages", "POST", "/messages/run", "messaging.send", W],
-  ["coaching-messages", "GET", "/whatsapp", PUBLIC],
-  ["coaching-messages", "POST", "/whatsapp", PUBLIC],
-  ["coaching-notes", "GET", "/coaching/notes", "notes.manage"],
-  ["coaching-notes", "POST", "/coaching/notes", "notes.manage", W],
-  ["coaching-notes", "PATCH", "/coaching/notes/:id", "notes.manage", W],
-  ["coaching-notes", "DELETE", "/coaching/notes/:id", "notes.manage", W],
-  ["coaching-ops", "GET", "/coaching/dashboard/batches", "batches.view"],
-  ["coaching-ops", "GET", "/coaching/batches/:id/roster", "students.view"],
-  ["coaching-ops", "GET", "/coaching/students/:id/quick-view", "students.view"],
-  ["coaching-ops", "GET", "/coaching/students/:id/full", "students.view"],
-  ["coaching-ops", "POST", "/coaching/batches/merge/preview", "batches.merge"],
-  ["coaching-ops", "POST", "/coaching/batches/merge", "batches.merge", W],
-  ["coaching-ops", "POST", "/coaching/students/:id/migrate", "students.migrate", W],
-  ["coaching-ops", "GET", "/coaching/guardians", "guardian.view"],
-  ["coaching-ops", "GET", "/coaching/guardians/:phone", "guardian.view"],
-  ["coaching-ops", "GET", "/coaching/guardians/link/:id", "guardian.view"],
-  ["coaching-ops", "GET", "/coaching/plans/tiers", "console.view"],
-  ["coaching-ops", "PUT", "/coaching/plans/tiers/:key", "plans.manage", W],
-  ["coaching-ops", "GET", "/coaching/absence-requests", "requests.view"],
-  ["coaching-ops", "POST", "/coaching/absence-requests", "requests.create", W],
-  ["coaching-ops", "PATCH", "/coaching/absence-requests/:id", "requests.decide", W],
-  ["coaching-ops", "GET", "/coaching/backup-requests", "requests.view"],
-  ["coaching-ops", "POST", "/coaching/backup-requests", "requests.create", W],
-  ["coaching-ops", "PATCH", "/coaching/backup-requests/:id", "requests.decide", W],
-  ["coaching-ops", "GET", "/coaching/admin/costs", "admin.view"],
-  ["coaching-ops", "POST", "/coaching/admin/costs", "admin.view", W],
-  ["coaching-ops", "DELETE", "/coaching/admin/costs/:id", "admin.view", W],
-  ["coaching-ops", "GET", "/coaching/teachers", "admin.view"],
-  ["coaching-ops", "POST", "/coaching/teachers", "admin.view", W],
-  ["coaching-ops", "PUT", "/coaching/teachers/:id", "admin.view", W],
-  ["coaching-ops", "DELETE", "/coaching/teachers/:id", "admin.view", W],
-  ["coaching-ops", "PUT", "/coaching/teachers/:id/batches", "admin.view", W],
-  ["coaching-ops", "GET", "/coaching/teachers/:id/students", "admin.view"],
-  ["coaching-ops", "GET", "/coaching/admin/orders", "admin.view"],
-  ["coaching-ops", "POST", "/coaching/admin/orders", "subscription.manage", W],
-  ["coaching-ops", "PATCH", "/coaching/admin/orders/:id", "billing.pay", W],
-  ["coaching-ops", "GET", "/coaching/admin/overview", "admin.view"],
-  ["coaching-ops", "GET", "/coaching/admin/support", "admin.view"],
-  ["coaching-ops", "POST", "/coaching/admin/support", "admin.view", W],
-  ["coaching-ops", "PATCH", "/coaching/admin/support/:id", "admin.support", W],
-  ["coaching-payments", "GET", "/coaching/payments/overview", "payments.view"],
-  ["coaching-payments", "GET", "/coaching/payments/due", "payments.view"],
-  ["coaching-payments", "GET", "/coaching/invoices", "payments.view"],
-  ["coaching-payments", "GET", "/coaching/payments/history", "payments.view"],
-  ["coaching-payments", "GET", "/coaching/payments/revenue", "payments.view"],
-  ["coaching-payments", "GET", "/coaching/payments/claims", "payments.verify"],
-  ["coaching-payments", "POST", "/coaching/payments/generate", "payments.verify", W],
-  ["coaching-payments", "POST", "/coaching/invoices", "payments.verify", W],
-  ["coaching-payments", "PUT", "/coaching/payments/settings", "payments.verify", W],
-  ["coaching-payments", "POST", "/coaching/invoices/:id/claim", "payments.verify", W],
-  ["coaching-payments", "POST", "/coaching/invoices/:id/mark-paid", "payments.verify", W],
-  ["coaching-payments", "POST", "/coaching/invoices/:id/void", "payments.verify", W],
-  ["coaching-payments", "POST", "/coaching/payments/:id/confirm", "payments.verify", W],
-  ["coaching-payments", "POST", "/coaching/payments/:id/reject", "payments.verify", W],
-  ["coaching-presence-report", "GET", "/coaching/presence/report", "presence.view"],
-  ["coaching-presence", "GET", "/coaching/batches/:id/attendance", "presence.view"],
-  ["coaching-presence", "PUT", "/coaching/batches/:id/attendance/:date", "presence.mark", W],
-  ["coaching-presence", "GET", "/coaching/presence/today", "presence.view"],
-  ["coaching-privacy", "GET", "/coaching/privacy/consents", "guardian.view"],
-  ["coaching-privacy", "POST", "/coaching/privacy/consents", "settings.manage", W],
-  ["coaching-privacy", "GET", "/coaching/privacy/requests", "settings.manage"],
-  ["coaching-privacy", "POST", "/coaching/privacy/requests", "settings.manage", W],
-  ["coaching-privacy", "POST", "/coaching/privacy/requests/:id/complete", "settings.manage", W],
-  ["coaching-privacy", "GET", "/coaching/privacy/audit", "settings.manage"],
-  ["coaching-students", "GET", "/coaching/students", "students.view"],
-  ["coaching-students", "GET", "/coaching/students/:id", "students.view"],
-  ["coaching-students", "POST", "/coaching/students", "students.enroll", W],
-  ["coaching-students", "PATCH", "/coaching/students/:id", "students.enroll", W],
-  ["coaching-students", "POST", "/coaching/students/:id/enrollments", "students.enroll", W],
-  ["coaching-students", "PATCH", "/coaching/enrollments/:id", "batches.manage", W],
-  ["coaching-syllabus", "GET", "/coaching/batches/:id/syllabus", "batches.view"],
-  ["coaching-syllabus", "GET", "/coaching/syllabus/overview", "batches.view"],
-  ["coaching-syllabus", "POST", "/coaching/batches/:id/topics", "syllabus.manage", W],
-  ["coaching-syllabus", "POST", "/coaching/batches/:id/topics/bulk", "syllabus.manage", W],
-  ["coaching-syllabus", "POST", "/coaching/batches/:id/topics/reorder", "syllabus.manage", W],
-  ["coaching-syllabus", "PATCH", "/coaching/batches/:id/topics/:topicId", "syllabus.manage", W],
-  ["coaching-syllabus", "DELETE", "/coaching/batches/:id/topics/:topicId", "syllabus.manage", W],
-  ["coaching-syllabus", "PUT", "/coaching/batches/:id/sessions/:date/target", "syllabus.manage", W],
-  ["coaching-syllabus", "POST", "/coaching/batches/:id/sessions/:date/held", "syllabus.manage", W],
-  ["coaching-syllabus", "POST", "/coaching/batches/:id/sessions/:date/cancel", "syllabus.manage", W],
-  ["coaching-syllabus", "POST", "/coaching/batches/:id/sessions/:date/reopen", "syllabus.manage", W],
-  ["coaching-tests", "GET", "/tests", "students.view"],
-  ["coaching-tests", "GET", "/tests/:id", "students.view"],
-  ["coaching-tests", "POST", "/tests", "tests.enter", W],
-  ["coaching-tests", "PATCH", "/tests/:id", "tests.enter", W],
-  ["coaching-tests", "DELETE", "/tests/:id", "messaging.send", W],
-  ["coaching-tests", "POST", "/tests/:id/marks", "tests.enter", W],
-  ["coaching-tests", "POST", "/tests/:id/results/:studentId/file", "tests.enter", W],
-  ["coaching-tests", "GET", "/students/:id/progress", "students.view"],
-  ["coaching", "GET", "/coaching/plans", AUTH_ONLY],
-  ["coaching", "GET", "/coaching/me", AUTH_ONLY],
-  ["coaching", "POST", "/coaching/workspace", AUTH_ONLY],
-];
-
+import { EXPECTED, W as _W, PUBLIC, AUTH_ONLY, type Spec } from "./test-support/coaching-route-table.ts";
+void _W;
 const PLATFORM_ADMIN_ONLY_ROUTES = new Set(["coaching-ops PUT /coaching/plans/tiers/:key"]); // F10 (1D): owner holds plans.manage but is refused after the gate
 
 const FILES = [...new Set(EXPECTED.map((e) => e[0]))];
@@ -430,4 +302,13 @@ test("F4: a guardian page can be fetched by link id, scoped to the workspace, wi
   assert.equal(missing.status, 404, "an id outside the workspace (or unknown) is simply not found");
   const asst = await invoke(route, { token: ASSISTANT.token, params: { id: "1" } });
   assert.equal(asst.status === 403 ? asst.body?.code : "ok", can("assistant", "guardian.view") ? "ok" : "FORBIDDEN");
+});
+
+test("tests route: \"today\" is the Dhaka day, so a test dated today is accepted right after Dhaka midnight (UTC still on the previous day)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../routes/coaching-tests.ts", import.meta.url), "utf8");
+  assert.match(src, /function todayIso\(\): string \{\s*return todayInDhaka\(\);/);
+  assert.doesNotMatch(src, /new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/, "a UTC date must not be used as the app's today");
+  const { todayInDhaka } = await import("@ayzen/coaching-core");
+  assert.equal(todayInDhaka(new Date("2026-12-12T20:30:00Z")), "2026-12-13", "20:30 UTC is already 02:30 on the 13th in Dhaka");
 });
