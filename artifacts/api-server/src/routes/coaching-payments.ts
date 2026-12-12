@@ -14,6 +14,7 @@ import { requireCoachingPermission, type CoachingMembership } from "../lib/coach
 import { enrolledCounts, HttpError, type Tx } from "../lib/coaching-enroll";
 import { parseId } from "../lib/coaching-syllabus";
 import { generateInvoices, invoiceGaps } from "../lib/coaching-invoices";
+import { sensitiveWriteLimiter } from "../middlewares/security";
 
 const router = Router();
 const B = coachingBatchesTable;
@@ -305,7 +306,7 @@ router.get("/coaching/payments/claims", requireAuth, async (req, res): Promise<v
 
 // POST /api/coaching/payments/generate  { period? } — create the missing invoices of a month (default: this one) for my workspace.
 // Also says why some students got none (fee 0), so an empty result is never a mystery.
-router.post("/coaching/payments/generate", requireAuth, async (req, res): Promise<void> => {
+router.post("/coaching/payments/generate", requireAuth, sensitiveWriteLimiter, async (req, res): Promise<void> => {
   const m = await requireCoachingPermission(req, res, "payments.verify", { write: true });
   if (!m) return;
   const current = periodOf(todayInDhaka());
@@ -317,7 +318,7 @@ router.post("/coaching/payments/generate", requireAuth, async (req, res): Promis
 });
 
 // POST /api/coaching/invoices  { studentId, batchId, period, amount, dueAt? } — one invoice by hand (fee 0 batches, extras, back-dating).
-router.post("/coaching/invoices", requireAuth, (req, res) => mutate(req, res, async (m) => {
+router.post("/coaching/invoices", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
   const b = (req.body ?? {}) as { studentId?: unknown; batchId?: unknown; period?: unknown; amount?: unknown; dueAt?: unknown };
   const studentId = Number(b.studentId), batchId = Number(b.batchId), amount = Number(b.amount);
   const period = String(b.period ?? periodOf(todayInDhaka()));
@@ -339,7 +340,7 @@ router.post("/coaching/invoices", requireAuth, (req, res) => mutate(req, res, as
 }));
 
 // PUT /api/coaching/payments/settings  { invoiceDueDay } — applies to invoices created from now on.
-router.put("/coaching/payments/settings", requireAuth, async (req, res): Promise<void> => {
+router.put("/coaching/payments/settings", requireAuth, sensitiveWriteLimiter, async (req, res): Promise<void> => {
   const m = await requireCoachingPermission(req, res, "payments.verify", { write: true });
   if (!m) return;
   const parsed = validateDueDay((req.body as { invoiceDueDay?: unknown } | undefined)?.invoiceDueDay);
@@ -427,7 +428,7 @@ async function mutate(req: Request, res: Response, fn: (m: CoachingMembership) =
 
 // POST /api/coaching/invoices/:id/claim  { note? } — "the guardian says they paid cash"; waits on Verify Requests.
 // (Phase 5 adds the same claim from a guardian's WhatsApp "paid" reply.)
-router.post("/coaching/invoices/:id/claim", requireAuth, (req, res) => mutate(req, res, async (m) => {
+router.post("/coaching/invoices/:id/claim", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
   const id = idParam(req);
   const note = readNote(req.body, "note");
   return db.transaction(async (tx) => {
@@ -445,7 +446,7 @@ router.post("/coaching/invoices/:id/claim", requireAuth, (req, res) => mutate(re
 }));
 
 // POST /api/coaching/invoices/:id/mark-paid  { note? } — the teacher took the cash: claim + verify in one step.
-router.post("/coaching/invoices/:id/mark-paid", requireAuth, (req, res) => mutate(req, res, async (m) => {
+router.post("/coaching/invoices/:id/mark-paid", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
   const id = idParam(req);
   const note = readNote(req.body, "note");
   return db.transaction(async (tx) => {
@@ -466,7 +467,7 @@ router.post("/coaching/invoices/:id/mark-paid", requireAuth, (req, res) => mutat
 }));
 
 // POST /api/coaching/invoices/:id/void  { note? } — cancel an invoice that should never have been billed.
-router.post("/coaching/invoices/:id/void", requireAuth, (req, res) => mutate(req, res, async (m) => {
+router.post("/coaching/invoices/:id/void", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
   const id = idParam(req);
   const note = readNote(req.body, "note");
   return db.transaction(async (tx) => {
@@ -527,12 +528,12 @@ async function reviewClaim(m: CoachingMembership, paymentId: number, action: "co
 }
 
 // POST /api/coaching/payments/:id/confirm — the cash arrived: invoice becomes paid.
-router.post("/coaching/payments/:id/confirm", requireAuth, (req, res) => mutate(req, res, async (m) => {
+router.post("/coaching/payments/:id/confirm", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
   return reviewClaim(m, idParam(req), "confirm", null);
 }));
 
 // POST /api/coaching/payments/:id/reject  { reason? } — "payment ashe nai": invoice goes back to unpaid (status rejected).
-router.post("/coaching/payments/:id/reject", requireAuth, (req, res) => mutate(req, res, async (m) => {
+router.post("/coaching/payments/:id/reject", requireAuth, sensitiveWriteLimiter, (req, res) => mutate(req, res, async (m) => {
   return reviewClaim(m, idParam(req), "reject", readNote(req.body, "reason"));
 }));
 

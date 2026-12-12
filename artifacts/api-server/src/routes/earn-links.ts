@@ -50,11 +50,11 @@ router.post("/earn-links", requireAuth, async (req, res): Promise<void> => {
   if (!targetUrl?.trim()) { res.status(400).json({ error: "targetUrl required" }); return; }
   try {
     let code = randomCode();
-    const r = await db.execute(sql.raw(
-      `INSERT INTO earn_links (user_id, title, target_url, code, azn_per_click)
-       VALUES (${userId}, '${(title || "My Link").replace(/'/g, "''")}', '${targetUrl.trim().replace(/'/g, "''")}', '${code}', ${Math.max(0, Number(aznPerClick))})
-       RETURNING *`
-    ));
+    const r = await db.execute(sql`
+      INSERT INTO earn_links (user_id, title, target_url, code, azn_per_click)
+      VALUES (${userId}, ${String(title || "My Link")}, ${String(targetUrl.trim())}, ${code}, ${Math.max(0, Number(aznPerClick))})
+      RETURNING *`
+    );
     res.json(r.rows[0]);
   } catch (e: any) { res.status(500).json({ error: e?.message }); }
 });
@@ -83,9 +83,9 @@ router.delete("/earn-links/:id", requireAuth, requireEarnLinkOwnership("earn_lin
 router.get("/r/:code", requirePublicAudit("earn_link.redirect", { onDecision: pepDecisionObserver }), async (req, res): Promise<void> => {
   const code = (Array.isArray(req.params.code) ? req.params.code[0] : req.params.code ?? "").trim();
   try {
-    const r = await db.execute(sql.raw(
-      `SELECT * FROM earn_links WHERE code = '${code.replace(/'/g, "''")}' AND is_active = true LIMIT 1`
-    ));
+    // Public, unauthenticated route: the path segment is bound, never spliced into SQL.
+    const r = await db.execute(sql`
+      SELECT * FROM earn_links WHERE code = ${code} AND is_active = true LIMIT 1`);
     const link = r.rows[0] as any;
     if (!link) { res.status(404).send("Link not found"); return; }
 

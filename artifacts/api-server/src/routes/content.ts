@@ -68,9 +68,11 @@ router.post("/content/memory/:projectId", requireAdmin, async (req, res): Promis
   if (!contentType || !content) { res.status(400).json({ error: "contentType and content are required" }); return; }
   const validTypes = ["context", "post", "hashtag", "question"];
   if (!validTypes.includes(contentType)) { res.status(400).json({ error: `contentType must be one of: ${validTypes.join(", ")}` }); return; }
-  const result = await db.execute(sql.raw(
-    `INSERT INTO project_memory (project_id, content_type, content) VALUES (${projectId}, '${contentType.replace(/'/g, "''")}', '${content.replace(/'/g, "''")}') RETURNING *`
-  ));
+  const result = await db.execute(sql`
+    INSERT INTO project_memory (project_id, content_type, content)
+    VALUES (${projectId}, ${String(contentType)}, ${String(content)})
+    RETURNING *`
+  );
   res.status(201).json(result.rows[0]);
 });
 
@@ -137,9 +139,11 @@ Write authentic, engaging ${type}s for crypto/Web3 community farming. Use the pr
 
   const promptUsed = userPrompt.slice(0, 500);
 
-  const insertResult = await db.execute(sql.raw(
-    `INSERT INTO generated_content (project_id, type, prompt_used, output) VALUES (${Number(projectId)}, '${type}', '${promptUsed.replace(/'/g, "''")}', '${output.replace(/'/g, "''")}') RETURNING *`
-  ));
+  const insertResult = await db.execute(sql`
+    INSERT INTO generated_content (project_id, type, prompt_used, output)
+    VALUES (${Number(projectId)}, ${String(type)}, ${String(promptUsed)}, ${String(output)})
+    RETURNING *`
+  );
 
   await db.update(creditsTable).set({ balance: credits.balance - 1, totalSpent: credits.totalSpent + 1 }).where(eq(creditsTable.userId, userId));
   await db.insert(creditTransactionsTable).values({ userId, type: "spend", method: "content_generation", credits: 1, aznAmount: 0, status: "completed", notes: `Generated ${type} for project ${projectId}` });
@@ -161,7 +165,7 @@ router.get("/content/plan-limits", requireAuth, async (req, res): Promise<void> 
   await syncSubscriptionExpiry(userId);
   const subResult = await db.execute(sql.raw(`SELECT plan FROM subscriptions WHERE user_id = ${userId} LIMIT 1`));
   const plan = (subResult.rows[0] as any)?.plan ?? "free";
-  const limitsResult = await db.execute(sql.raw(`SELECT * FROM plan_limits WHERE plan = '${plan}'`));
+  const limitsResult = await db.execute(sql`SELECT * FROM plan_limits WHERE plan = ${String(plan)}`);
   const [credits] = await db.select().from(creditsTable).where(eq(creditsTable.userId, userId));
   res.json({ plan, limits: limitsResult.rows, credits: { balance: credits?.balance ?? 0, aznBalance: credits?.aznBalance ?? 0 } });
 });

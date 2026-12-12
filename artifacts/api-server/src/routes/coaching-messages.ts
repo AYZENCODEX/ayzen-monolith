@@ -6,6 +6,12 @@ import { requireCoachingPermission } from "../lib/coaching-access";
 import { handleInboundMessage } from "../lib/coaching-inbound";
 import { messageSummary, runMessageSweep } from "../lib/coaching-messaging";
 import { verifyWhatsappSignature, whatsappConfigured } from "../lib/coaching-wa";
+import {
+  INBOUND_FAILED_OUTCOME,
+  INBOUND_PENDING_OUTCOME,
+  claimedByInsert,
+  deriveInboundMessageKey,
+} from "../lib/inbound-webhook-idempotency";
 
 /**
  * Phase 5 — message log, manual retry, and the inbound WhatsApp webhook.
@@ -174,21 +180,60 @@ coachingWhatsappWebhookRouter.post("/whatsapp", async (req, res) => {
 
   const messages = inboxOf(payload);
   const handled: Array<{ id: string; intent: string; outcome: string }> = [];
+  const duplicates: string[] = [];
 
   for (const msg of messages) {
-    // The phone number decides the workspace, and ambiguity is a refusal: a "paid" or a STOP that lands in another
-    // teacher's workspace hits the wrong student. See lib/coaching-inbound.ts.
-    const result = await handleInboundMessage({ from: msg.from, text: msg.text });
+    // Idempotency BEFORE side effects. A valid signature proves the payload is
+    // genuine, not that it is new: Meta retries until it sees a 2xx, and a
+    // captured body+signature can be replayed. handleInboundMessage() can open a
+    // "paid" claim on an invoice and send messages, so the claim row is inserted
+    // first and only the delivery that actually inserts it is processed.
+    const providerMessageId = deriveInboundMessageKey(msg);
+    const claim = await db.execute(sql`
+      INSERT INTO coaching_whatsapp_inbound (workspace_id, from_phone, body, intent, outcome, provider_message_id, guardian_id)
+      VALUES (NULL, ${msg.from}, ${msg.text}, NULL, ${INBOUND_PENDING_OUTCOME}, ${providerMessageId}, NULL)
+      ON CONFLICT (provider_message_id) DO NOTHING
+      RETURNING id
+    `);
+    if (!claimedByInsert(claim.rows.length)) {
+      duplicates.push(providerMessageId);
+      continue;
+    }
+    const claimId = Number((claim.rows[0] as { id: number }).id);
+
+    let result: Awaited<ReturnType<typeof handleInboundMessage>>;
+    try {
+      // The phone number decides the workspace, and ambiguity is a refusal: a "paid" or a STOP that lands in another
+      // teacher's workspace hits the wrong student. See lib/coaching-inbound.ts.
+      result = await handleInboundMessage({ from: msg.from, text: msg.text });
+    } catch (error) {
+      // Keep the claim row (so the delivery is not re-run) and surface it: a
+      // duplicate invoice claim is worse than one message an operator has to
+      // requeue by hand. See docs/security/OKAS_SECURITY_REVIEW.md.
+      await db.execute(sql`
+        UPDATE coaching_whatsapp_inbound SET outcome = ${INBOUND_FAILED_OUTCOME}
+         WHERE id = ${claimId}::int AND outcome = ${INBOUND_PENDING_OUTCOME}
+      `);
+      console.error(
+        "[coaching-whatsapp] inbound handler failed",
+        providerMessageId,
+        error instanceof Error ? error.message : typeof error,
+      );
+      return res.status(500).json({ error: "inbound_failed" });
+    }
 
     await db.execute(sql`
-      INSERT INTO coaching_whatsapp_inbound (workspace_id, from_phone, body, intent, outcome, provider_message_id, guardian_id)
-      VALUES (${result.workspaceId}::int, ${msg.from}, ${msg.text}, ${result.intent}, ${result.outcome},
-              ${msg.id || null}, ${result.guardianId}::int)
-      ON CONFLICT (provider_message_id) DO NOTHING
+      UPDATE coaching_whatsapp_inbound
+         SET workspace_id = ${result.workspaceId}::int,
+             intent = ${result.intent},
+             outcome = ${result.outcome},
+             guardian_id = ${result.guardianId}::int
+       WHERE id = ${claimId}::int
     `);
 
     handled.push({ id: msg.id, intent: result.intent, outcome: result.outcome });
   }
 
-  return res.status(200).json({ ok: true, handled });
+  // duplicates is reported so an operator can see retries instead of guessing.
+  return res.status(200).json({ ok: true, handled, duplicates });
 });

@@ -57,6 +57,7 @@ import {
 import { apiKeyScopeGate } from "./middlewares/api-key-scope";
 import { roleHostApiGate, roleHostPageGate } from "./middlewares/role-host";
 import { moduleHostApiGuard, moduleHostHeaders, moduleHostPageGuard } from "./lib/module-host-guard";
+import { apiJsonHardening, portalNoStore } from "./lib/api-response-hardening";
 import mcpRouter from "./routes/mcp";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
@@ -301,6 +302,14 @@ app.use(oidcRevokeRouter);
 app.use((req, res, next) => (isApiHost(req.hostname) ? (mcpRouter as unknown as RequestHandler)(req, res, next) : next()));
 
 // W2-P1: another module's API path is a plain 404 for a request acting for this module (lib/module-host-guard.ts; off by default).
+// SECURITY (lib/api-response-hardening.ts): every JSON answer under /api gets a
+// document-blocking CSP (`default-src 'none'; frame-ancestors 'none'`) plus
+// nosniff, and /api/portal/* answers get `Cache-Control: no-store` unless the
+// route set its own. Mounted BEFORE the router and the rate limiter so 401/404/
+// 429 JSON bodies carry the same headers. helmet's CSP stays off globally
+// because the same process serves the SPA shell; scoping it to JSON is the part
+// that is safe (a JSON body is never a document).
+app.use("/api", apiJsonHardening, portalNoStore);
 app.use("/api", globalLimiter, moduleHostApiGuard, roleHostApiGate, apiKeyScopeGate, router);
 
 app.use("/api/{*splat}", notFoundHandler);

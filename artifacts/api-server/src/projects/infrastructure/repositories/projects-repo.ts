@@ -3,6 +3,7 @@
 import { db, projectsTable, tasksTable, userProjectsTable } from "@workspace/db";
 import { eq, sql, ilike, and, count } from "drizzle-orm";
 import type { ProjectListQuery } from "../../domain/project";
+import { buildProjectListTextConditions } from "../sql/project-list-filters";
 
 export async function findProjectById(projectId: number) {
   const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, projectId));
@@ -21,9 +22,11 @@ export async function listProjectsPage(filters: ProjectListQuery, limitNum: numb
   const conditions = [];
   if (tier) conditions.push(eq(projectsTable.tier, tier));
   if (search) conditions.push(ilike(projectsTable.name, `%${search}%`));
-  if (type && type !== "all") conditions.push(sql.raw(`project_type = '${type.replace(/'/g,"''")}'`));
-  if (exchangeSubType) conditions.push(sql.raw(`exchange_sub_type = '${exchangeSubType.replace(/'/g,"''")}'`));
-  if (accountCategory && accountCategory !== "all") conditions.push(sql.raw(`(account_category = '${accountCategory.replace(/'/g,"''")}' OR account_category = 'both')`));
+  // SECURITY: these three columns are not in the Drizzle table definition, so they need raw SQL.
+  // They are built as parameterised fragments (see sql/project-list-filters.ts) instead of being
+  // string-concatenated with hand-rolled quote escaping: GET /projects is unauthenticated, so
+  // `type`/`exchangeSubType`/`accountCategory` are attacker-controlled and must never be parsed as SQL.
+  conditions.push(...buildProjectListTextConditions({ type, exchangeSubType, accountCategory }));
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
   const projects = await db.select().from(projectsTable).where(where).limit(limitNum).offset(offset);

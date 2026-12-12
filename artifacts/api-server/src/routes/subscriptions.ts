@@ -8,6 +8,7 @@ import { syncSubscriptionExpiry } from "../services/sync";
 import { creditAdminWalletIfNew } from "../services/admin-wallet";
 import { requireAuth, requireAdmin, getRequestUser } from "../middlewares/auth";
 import { getAppUrl } from "../lib/app-url";
+import { sensitiveWriteLimiter } from "../middlewares/security";
 
 const router = Router();
 
@@ -67,7 +68,7 @@ router.get("/subscription", requireAuth, async (req, res): Promise<void> => {
   }
 });
 
-router.post("/subscription/upgrade", requireAuth, async (req, res): Promise<void> => {
+router.post("/subscription/upgrade", requireAuth, sensitiveWriteLimiter, async (req, res): Promise<void> => {
   const userId = getRequestUser(req)!.userId;
   const { plan } = req.body;
   if (!plan || !PLANS[plan as keyof typeof PLANS]) {
@@ -175,7 +176,7 @@ router.post("/subscription/check", requireAuth, async (req, res): Promise<void> 
 });
 
 // ─── POST /api/subscription/manual-upgrade — pay via BKash/Nagad/USDT ────────
-router.post("/subscription/manual-upgrade", requireAuth, async (req, res): Promise<void> => {
+router.post("/subscription/manual-upgrade", requireAuth, sensitiveWriteLimiter, async (req, res): Promise<void> => {
   const userId = getRequestUser(req)!.userId;
   const { plan, method, referenceId, senderNumber } = req.body as {
     plan?: string; method?: string; referenceId?: string; senderNumber?: string;
@@ -238,7 +239,7 @@ router.get("/admin/subscriptions", requireAdmin, async (req, res): Promise<void>
 });
 
 // ─── ADMIN: POST /api/admin/subscriptions/:userId/approve ────────────────────
-router.post("/admin/subscriptions/:userId/approve", requireAdmin, async (req, res): Promise<void> => {
+router.post("/admin/subscriptions/:userId/approve", requireAdmin, sensitiveWriteLimiter, async (req, res): Promise<void> => {
 
   const targetUserId = parseInt(Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId, 10);
   const [sub] = await db.select().from(subscriptionsTable).where(eq(subscriptionsTable.userId, targetUserId));
@@ -266,7 +267,7 @@ router.post("/admin/subscriptions/:userId/approve", requireAdmin, async (req, re
 });
 
 // ─── ADMIN: POST /api/admin/subscriptions/:userId/reject ─────────────────────
-router.post("/admin/subscriptions/:userId/reject", requireAdmin, async (req, res): Promise<void> => {
+router.post("/admin/subscriptions/:userId/reject", requireAdmin, sensitiveWriteLimiter, async (req, res): Promise<void> => {
 
   const targetUserId = parseInt(Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId, 10);
   const { reason } = req.body as { reason?: string };
