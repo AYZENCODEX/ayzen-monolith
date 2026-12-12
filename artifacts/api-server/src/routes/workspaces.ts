@@ -3,6 +3,7 @@ import { requireAuth, requireSessionAuth } from "../middlewares/auth";
 import { requireWorkspaceAccess } from "../middlewares/workspace";
 import { createWorkspace, listWorkspacesForUser } from "../lib/workspace-service";
 import { beginIdempotentRequest, completeIdempotentRequest, failIdempotentRequest } from "../lib/idempotency-service";
+import { sensitiveWriteLimiter } from "../middlewares/security";
 
 const router = Router();
 
@@ -10,7 +11,7 @@ router.get("/workspaces", requireAuth, async (req, res): Promise<void> => {
   res.json(await listWorkspacesForUser(req.user!.userId));
 });
 
-router.post("/workspaces", requireSessionAuth, async (req, res): Promise<void> => {
+router.post("/workspaces", requireSessionAuth, sensitiveWriteLimiter, async (req, res): Promise<void> => {
   const { name, kind } = req.body as { name?: unknown; kind?: unknown };
   if (typeof name !== "string" || (kind !== "personal" && kind !== "organization")) {
     res.status(400).json({ error: "name and kind (personal|organization) are required", code: "INVALID_WORKSPACE_INPUT" });
