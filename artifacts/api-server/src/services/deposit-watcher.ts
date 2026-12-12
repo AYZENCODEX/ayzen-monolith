@@ -118,7 +118,7 @@ const ERC20_TRANSFER_TOPIC = ethers.id("Transfer(address,address,uint256)");
 const providers = new Map<string, ethers.JsonRpcProvider>();
 function getProvider(cfg: ChainConfig): ethers.JsonRpcProvider {
   let p = providers.get(cfg.chain);
-  if (!p) { p = new ethers.JsonRpcProvider(cfg.rpcUrl, cfg.chainId); providers.set(cfg.chain, p); }
+  if (!p) { p = new ethers.JsonRpcProvider(cfg.rpcUrl, cfg.chainId, { staticNetwork: true, batchMaxCount: 1 }); providers.set(cfg.chain, p); }
   return p;
 }
 
@@ -299,6 +299,7 @@ async function pollChain(cfg: ChainConfig): Promise<void> {
 let started = false;
 export function startDepositWatcher(): void {
   if (started) return;
+  if (process.env.AYZEN_DISABLE_DEPOSIT_WATCHER === "true") { logger.warn("Deposit watcher disabled via AYZEN_DISABLE_DEPOSIT_WATCHER"); return; }
   started = true;
 
   // Give startup migrations (chain_deposits / chain_scan_cursor tables) a
