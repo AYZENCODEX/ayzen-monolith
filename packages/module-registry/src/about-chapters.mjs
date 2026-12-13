@@ -16,12 +16,9 @@ const esc = (s) =>
 
 /** The OKAS mark, inlined (no network request). Gradient ids are prefixed so they cannot clash with a landing page. */
 export const OKAS_LOGO_SVG = (size = 28) =>
-  `<svg class="ab-mark" width="${size}" height="${size}" viewBox="20 30 160 150" aria-hidden="true" focusable="false"><defs>` +
-  `<linearGradient id="abg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2FB872"/><stop offset="1" stop-color="#0E7A4A"/></linearGradient>` +
-  `<linearGradient id="aba" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5FCF2E"/><stop offset="1" stop-color="#B8F23C"/></linearGradient>` +
-  `</defs><g fill="none" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">` +
-  `<path d="M38 50V138C72 138 90 145 100 162 110 145 128 138 162 138V114M38 50L100 102" stroke="url(#abg)"/>` +
-  `<path d="M100 102L158 54M130 50H162V82" stroke="url(#aba)"/></g></svg>`;
+  `<svg class="ab-mark" width="${Math.round((size * 237) / 166)}" height="${size}" viewBox="0 0 237 166" role="img" aria-label="Okass" focusable="false">` +
+  `<path d="M153 0V24L118 43V70L51 166H0V74Z" fill="#1F2328"/>` +
+  `<path d="M138 41H154L237 85V166H195L138 70Z" fill="#17894B"/></svg>`;
 
 /**
  * Twelve chapters. Each chapter: { id (anchor), nav (short label), title (h2), kicker (small label), lead (one line),

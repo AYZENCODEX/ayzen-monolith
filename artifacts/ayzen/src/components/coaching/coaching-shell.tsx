@@ -12,7 +12,7 @@ import { boundedFetch } from "@/lib/coaching-http";
 import { useConsoleSummary } from "@/lib/coaching-extras-api";
 import { isOkassMe, summaryCounts } from "@/lib/okass-payload";
 import { Av } from "@/components/coaching/okas/ui";
-import { OkassMark } from "@/components/coaching/okas/logo";
+import { OkassLogo, OkassMark } from "@/components/coaching/okas/logo";
 import "@/styles/okas.css";
 
 interface MeResponse {
@@ -69,7 +69,7 @@ function SetupWorkspace() {
   return (
     <div className="okas" style={{ display: "grid", placeItems: "center", minHeight: "100vh", padding: 20 }}>
       <div className="okas-card" style={{ width: "100%", maxWidth: 380, padding: 20 }}>
-        <div style={{ marginBottom: 12 }}><OkassMark size={40} /></div>
+        <div style={{ marginBottom: 12 }}><OkassLogo height={34} /></div>
         <h1 className="okas-h1" style={{ fontSize: 20 }}>Coaching setup</h1>
         <p className="okas-sub" style={{ marginBottom: 14 }}>Tomar coaching/centre er naam dao.</p>
         <input className="okas-input" style={{ width: "100%", height: 36 }} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Rahim Sir's Academy" />
@@ -316,9 +316,8 @@ function NavList({
 function Brand() {
   return (
     <div className="okas-brand">
-      <OkassMark size={30} />
+      <OkassLogo height={26} />
       <div>
-        <div className="okas-brand-name">okass</div>
         <div className="okas-brand-sub">Coaching console</div>
       </div>
     </div>

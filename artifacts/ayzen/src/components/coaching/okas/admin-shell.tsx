@@ -40,7 +40,7 @@ import {
   type OkasAdminNavSection,
   type OkasAdminView,
 } from "@/lib/okas-admin-nav";
-import { OkassMark } from "@/components/coaching/okas/logo";
+import { OkassLogo, OkassMark } from "@/components/coaching/okas/logo";
 import { Av, fmtInt, initials } from "@/components/coaching/okas/admin-ui";
 import "@/styles/okas-admin.css";
 
@@ -354,10 +354,10 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
       <div className="oax-shell">
         <aside className="oax-side">
           <div className="oax-brand">
-            <OkassMark size={26} />
+            <OkassLogo height={22} tone="reversed" />
             <div>
               <div className="oax-brand-name">
-                Okass <span className="oax-brand-pro">PRO</span>
+                <span className="oax-brand-pro">PRO</span>
               </div>
               <div className="oax-brand-sub">
                 <i /> owner console
@@ -473,8 +473,7 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
           <button type="button" className="oax-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />
           <div className="oax-drawer" role="dialog" aria-modal="true">
             <div className="oax-drawer-head">
-              <OkassMark size={22} />
-              <span style={{ fontWeight: 700, color: "#fff", fontSize: 14 }}>Okass</span>
+              <OkassLogo height={20} tone="reversed" />
               <button type="button" className="oax-ibtn" onClick={() => setDrawer(false)} aria-label="Close">
                 <X size={15} />
               </button>
