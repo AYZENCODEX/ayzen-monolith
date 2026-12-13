@@ -1,7 +1,9 @@
 name: OKASS Android
 
 on:
+  # Branches are built through their pull request; this avoids two runs per push.
   push:
+    branches: [main]
     paths: ["okass-android/**", ".github/workflows/okass-android.yml"]
   pull_request:
     paths: ["okass-android/**", ".github/workflows/okass-android.yml"]
@@ -49,6 +51,10 @@ jobs:
         run: |
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0"
+      # Download and compile before the emulator boots, so build errors show up early.
+      - name: Build the test APKs
+        working-directory: okass-android
+        run: ./gradlew assembleDevDebug assembleDevDebugAndroidTest --no-daemon --stacktrace
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
