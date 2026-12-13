@@ -4,4 +4,12 @@
     <string name="okass_retry">Try again</string>
     <string name="okass_retrying">Trying again…</string>
     <string name="okass_offline">No connection. Check your network and try again.</string>
+    <string name="okass_value_missing">—</string>
+    <string name="okass_value_missing_description">Not available</string>
+    <string name="okass_clear">Clear</string>
+    <string name="okass_cancel">Cancel</string>
+    <string name="okass_working">Working…</string>
+    <string name="okass_select_dates">Select dates</string>
+    <string name="okass_apply">Apply</string>
+    <string name="okass_date_range">%1$s – %2$s</string>
 </resources>

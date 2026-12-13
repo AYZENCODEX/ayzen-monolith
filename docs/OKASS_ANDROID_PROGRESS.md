@@ -715,3 +715,13 @@ Next: Part 4B (adaptive app shell and navigation).
 To finish: open the app on a phone and a tablet emulator.
 
 Next: Part 4C (reusable components).
+
+## Part 4C — Reusable components (2026-12-13)
+
+**Status: PARTIAL.** Code and previews are written; see the CI result for the build. Previews have **not** been looked at in Android Studio.
+
+**Added (`core/designsystem/component`)**: `OkassCard`, `MetricTile` (null shows "—"), `ListRow`, `FilterChipRow`, `SearchField`, `ConfirmationDialog` (both buttons disabled while busy), `DateRangeSelector` with `DateRange` (calendar days, no time zone), and light/dark previews for each in `ComponentPreviews.kt`. No screen uses them yet; no new dependency.
+
+**Tests**: `DateRangeTest` (3). Compose and semantics tests are Part 4D.
+
+Next: Part 4D (accessibility and Compose tests, Phase 4 gate).
