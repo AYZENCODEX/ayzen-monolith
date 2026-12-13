@@ -1,4 +1,5 @@
 import "./lib/express-async-errors"; // FIN F12: idempotent; keeps tests that import app directly safe
+import { staticAssetCacheControl } from "./lib/static-cache";
 import * as Sentry from "@sentry/node"; // sentry express error handler (init happens in index.ts)
 import express, { type Express, type RequestHandler } from "express";
 import pinoHttp from "pino-http";
@@ -512,7 +513,12 @@ if (process.env.NODE_ENV === "production") {
     res.setHeader("Cache-Control", "no-store");
     res.type("html").send(page);
   });
-  app.use(express.static(distPath));
+  // Cache-Control for the SPA build. Honoured when this Express app serves
+  // dist/public itself (self-hosted / direct Node). On the Vercel deployment it
+  // is NOT the response header: the edge/CDN layer sets it, and live checks on
+  // www.ayzen.tech still returned `public, max-age=0, must-revalidate` for
+  // /assets/* after this change, so treat the Vercel win as unproven.
+  app.use(express.static(distPath, { setHeaders: (res, filePath) => { res.setHeader("Cache-Control", staticAssetCacheControl(filePath)); } }));
   app.get("/{*splat}", (req, res) => {
     const homePath = SPLIT_APP_HOME_BY_HOST.get(req.hostname);
     if ((req.path === "/" || req.path === "") && homePath) {
