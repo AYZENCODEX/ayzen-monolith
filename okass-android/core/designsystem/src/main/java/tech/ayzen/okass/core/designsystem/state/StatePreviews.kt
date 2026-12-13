@@ -48,7 +48,9 @@ private fun EmptyPreview() = PreviewFrame { EmptyState(title = "Nothing here yet
 @OkassPreviews
 @Composable
 private fun EmptyWithActionPreview() = PreviewFrame {
-    EmptyState(title = "No results", message = "Try a different filter.", action = { OutlinedButton(onClick = {}) { Text("Clear filter") } })
+    EmptyState(title = "No results", message = "Try a different filter.", action = {
+        OutlinedButton(onClick = {}) { Text("Clear filter") }
+    })
 }
 
 @OkassPreviews

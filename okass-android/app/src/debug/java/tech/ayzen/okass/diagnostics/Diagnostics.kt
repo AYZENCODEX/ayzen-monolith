@@ -34,11 +34,7 @@ private val buildInfo = BuildInfo(
 )
 
 /** Debug builds only. The screen reads token-free snapshots, so it cannot show a token. */
-fun NavGraphBuilder.diagnosticsDestination(
-    session: () -> SessionDiagnostics,
-    workspace: () -> WorkspaceUiState,
-    onBack: () -> Unit,
-) {
+fun NavGraphBuilder.diagnosticsDestination(session: () -> SessionDiagnostics, workspace: () -> WorkspaceUiState, onBack: () -> Unit) {
     composable(ROUTE) { DiagnosticsScreen(session, workspace, onBack) }
 }
 

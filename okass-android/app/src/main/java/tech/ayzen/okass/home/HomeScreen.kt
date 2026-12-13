@@ -23,11 +23,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tech.ayzen.okass.BuildConfig
 import tech.ayzen.okass.R
-import tech.ayzen.okass.diagnostics.HomeExtra
 import tech.ayzen.okass.core.workspace.SubscriptionStatus
 import tech.ayzen.okass.core.workspace.UnreachableCause
 import tech.ayzen.okass.core.workspace.WorkspaceResult
 import tech.ayzen.okass.core.workspace.WorkspaceStatus
+import tech.ayzen.okass.diagnostics.HomeExtra
 import tech.ayzen.okass.workspace.WorkspaceUiState
 
 /** One screen per workspace state. Owner content exists only in the [WorkspaceResult.Owner] branch. */

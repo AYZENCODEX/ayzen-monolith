@@ -8,13 +8,7 @@ import tech.ayzen.okass.workspace.WorkspaceUiState
 import kotlin.math.abs
 
 /** Build settings shown on the screen. All of them are public values, none is a secret. */
-data class BuildInfo(
-    val environment: String,
-    val clientId: String,
-    val issuerUrl: String,
-    val apiBaseUrl: String,
-    val redirectUri: String,
-)
+data class BuildInfo(val environment: String, val clientId: String, val issuerUrl: String, val apiBaseUrl: String, val redirectUri: String)
 
 class DiagnosticsRow(val label: String, val value: String)
 
@@ -53,6 +47,7 @@ object DiagnosticsReport {
 
     fun workspaceLabel(state: WorkspaceUiState): String = when (state) {
         WorkspaceUiState.Loading -> "loading"
+
         is WorkspaceUiState.Loaded -> when (val result = state.result) {
             is WorkspaceResult.Owner -> "owner, ${result.workspace.status.name.lowercase()}, subscription ${result.subscription.name.lowercase()}"
             WorkspaceResult.NotOwner -> "not owner"

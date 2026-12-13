@@ -17,7 +17,8 @@ import tech.ayzen.okass.session.testManager
 import tech.ayzen.okass.workspace.WorkspaceUiState
 
 class DiagnosticsReportTest {
-    private val build = BuildInfo("dev", "okass-android", "http://localhost:3000", "http://10.0.2.2:3000", "tech.ayzen.okass.dev:/oauth2redirect")
+    private val build =
+        BuildInfo("dev", "okass-android", "http://localhost:3000", "http://10.0.2.2:3000", "tech.ayzen.okass.dev:/oauth2redirect")
 
     private fun rows(session: SessionDiagnostics, workspace: WorkspaceUiState = WorkspaceUiState.Loading) =
         DiagnosticsReport.rows(session, workspace, build).associate { it.label to it.value }

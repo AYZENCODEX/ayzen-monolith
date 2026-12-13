@@ -51,13 +51,7 @@ fun LoadingState(modifier: Modifier = Modifier, message: String = stringResource
  * the button is disabled, so a second tap cannot start a second request.
  */
 @Composable
-fun ErrorState(
-    title: String,
-    message: String,
-    modifier: Modifier = Modifier,
-    onRetry: (() -> Unit)? = null,
-    retrying: Boolean = false,
-) {
+fun ErrorState(title: String, message: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null, retrying: Boolean = false) {
     val spacing = OkassDesign.spacing
     CenteredColumn(modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
@@ -131,7 +125,11 @@ fun OfflineBanner(
         ) {
             Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             if (onRetry != null) {
-                TextButton(onClick = onRetry, enabled = !retrying, modifier = Modifier.heightIn(min = OkassComponentTokens.minTouchTarget)) {
+                TextButton(
+                    onClick = onRetry,
+                    enabled = !retrying,
+                    modifier = Modifier.heightIn(min = OkassComponentTokens.minTouchTarget),
+                ) {
                     Text(stringResource(if (retrying) R.string.okass_retrying else R.string.okass_retry))
                 }
             }
