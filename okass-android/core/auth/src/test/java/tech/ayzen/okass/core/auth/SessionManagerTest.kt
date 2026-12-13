@@ -517,4 +517,50 @@ class SessionManagerTest {
         assertFalse(m.state.toString().contains("ACCESS-SECRET"))
         assertNotNull(store.savedTokens)
     }
+
+    // ---- diagnostics ---------------------------------------------------------------------------------------------
+
+    @Test
+    fun diagnosticsDescribeTheSessionWithoutAnyTokenValue() {
+        store.stored = StoredSession.Found(tokens(access = "ACCESS-SECRET", refresh = "REFRESH-SECRET", expiresInMillis = 120_000))
+        val m = manager(FakeRefresher())
+        m.restore()
+
+        val d = m.diagnostics()
+        assertEquals(SessionState.SignedIn, d.state)
+        assertTrue(d.hasAccessToken && d.hasRefreshToken)
+        assertEquals(120_000L, d.accessTokenExpiresInMillis)
+        assertEquals("openid profile email", d.scope)
+        assertFalse(d.refreshCoolingDown)
+        assertFalse(d.toString().contains("SECRET"))
+
+        clock.now += 150_000
+        assertEquals(-30_000L, m.diagnostics().accessTokenExpiresInMillis)
+    }
+
+    @Test
+    fun diagnosticsAfterSignOutHaveNoTokensAndTheReason() {
+        store.stored = StoredSession.Found(tokens())
+        val m = manager(FakeRefresher())
+        m.restore()
+        m.signOut()
+
+        val d = m.diagnostics()
+        assertEquals(SessionState.SignedOut(SignedOutReason.USER_SIGNED_OUT), d.state)
+        assertFalse(d.hasAccessToken || d.hasRefreshToken)
+        assertEquals(null, d.accessTokenExpiresInMillis)
+        assertEquals(null, d.scope)
+        assertEquals(StoredSession.None, store.load())
+    }
+
+    @Test
+    fun diagnosticsShowTheCooldownAfterAFailedRefresh() {
+        store.stored = StoredSession.Found(tokens(expiresInMillis = 1_000))
+        val m = manager(FakeRefresher())
+        m.restore()
+        assertEquals(TokenResult.Unavailable, m.accessToken())
+        assertTrue(m.diagnostics().refreshCoolingDown)
+        clock.now += 20_000
+        assertFalse(m.diagnostics().refreshCoolingDown)
+    }
 }

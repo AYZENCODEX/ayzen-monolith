@@ -61,3 +61,18 @@ fun interface SessionListener {
     /** Called on whichever thread changed the session, after the change; read [SessionManager.state] for the latest. */
     fun onSessionStateChanged(state: SessionState)
 }
+
+/**
+ * A read-only picture of the session for debug diagnostics. It says whether tokens exist and when the access token
+ * runs out, never what they are: there is no token field, so nothing here can leak one.
+ */
+data class SessionDiagnostics(
+    val state: SessionState,
+    val hasAccessToken: Boolean,
+    val hasRefreshToken: Boolean,
+    /** Milliseconds until the access token expires; negative once it has. Null when there is no token or no expiry. */
+    val accessTokenExpiresInMillis: Long?,
+    val scope: String?,
+    /** True while refreshing is paused after a failed attempt. */
+    val refreshCoolingDown: Boolean,
+)

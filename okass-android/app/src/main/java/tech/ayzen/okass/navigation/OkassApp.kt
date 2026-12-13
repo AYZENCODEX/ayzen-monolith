@@ -19,6 +19,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import tech.ayzen.okass.R
 import tech.ayzen.okass.core.auth.SessionState
+import tech.ayzen.okass.diagnostics.diagnosticsDestination
+import tech.ayzen.okass.diagnostics.diagnosticsLink
 import tech.ayzen.okass.home.HomeScreen
 import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInRoute
@@ -42,7 +44,7 @@ fun OkassApp(signInViewModel: SignInViewModel, sessionViewModel: SessionViewMode
             // Reading the saved session takes a moment; do not flash the sign-in screen at someone who is signed in.
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
-            AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel::signOut, Modifier.padding(padding))
+            AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel, Modifier.padding(padding))
         }
     }
 }
@@ -53,7 +55,7 @@ private fun AppNavigation(
     session: SessionState,
     signInViewModel: SignInViewModel,
     workspaceViewModel: WorkspaceViewModel,
-    onSignOut: () -> Unit,
+    sessionViewModel: SessionViewModel,
     modifier: Modifier,
 ) {
     val navController = rememberNavController()
@@ -63,9 +65,10 @@ private fun AppNavigation(
         val current = navController.currentDestination?.route
         if (signedIn && current == SIGN_IN_ROUTE) {
             navController.navigate(HOME_ROUTE) { popUpTo(SIGN_IN_ROUTE) { inclusive = true } }
-        } else if (!signedIn && current == HOME_ROUTE) {
+        } else if (!signedIn && current != null && current != SIGN_IN_ROUTE) {
+            // Any signed-in screen, including the debug diagnostics, leaves the back stack when the session ends.
             signInViewModel.onSessionEnded()
-            navController.navigate(SIGN_IN_ROUTE) { popUpTo(HOME_ROUTE) { inclusive = true } }
+            navController.navigate(SIGN_IN_ROUTE) { popUpTo(0) { inclusive = true } }
         }
     }
     NavHost(navController = navController, startDestination = startRoute, modifier = modifier) {
@@ -75,7 +78,18 @@ private fun AppNavigation(
         }
         composable(HOME_ROUTE) {
             LaunchedEffect(signedIn) { if (signedIn) workspaceViewModel.start() }
-            HomeScreen(state = workspaceViewModel.state, onReload = workspaceViewModel::reload, onSignOut = onSignOut)
+            HomeScreen(
+                state = workspaceViewModel.state,
+                onReload = workspaceViewModel::reload,
+                onSignOut = sessionViewModel::signOut,
+                extra = diagnosticsLink(navController),
+            )
         }
+        // Registered in debug builds only; release has an empty stand-in.
+        diagnosticsDestination(
+            session = sessionViewModel::diagnostics,
+            workspace = { workspaceViewModel.state },
+            onBack = { navController.popBackStack() },
+        )
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tech.ayzen.okass.BuildConfig
 import tech.ayzen.okass.R
+import tech.ayzen.okass.diagnostics.HomeExtra
 import tech.ayzen.okass.core.workspace.SubscriptionStatus
 import tech.ayzen.okass.core.workspace.UnreachableCause
 import tech.ayzen.okass.core.workspace.WorkspaceResult
@@ -31,7 +32,13 @@ import tech.ayzen.okass.workspace.WorkspaceUiState
 
 /** One screen per workspace state. Owner content exists only in the [WorkspaceResult.Owner] branch. */
 @Composable
-fun HomeScreen(state: WorkspaceUiState, onReload: () -> Unit, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    state: WorkspaceUiState,
+    onReload: () -> Unit,
+    onSignOut: () -> Unit,
+    modifier: Modifier = Modifier,
+    extra: HomeExtra = {},
+) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -53,6 +60,7 @@ fun HomeScreen(state: WorkspaceUiState, onReload: () -> Unit, onSignOut: () -> U
         OutlinedButton(onClick = onSignOut) {
             Text(stringResource(R.string.home_sign_out))
         }
+        extra()
         if (BuildConfig.ENVIRONMENT != "prod") {
             Text(
                 stringResource(R.string.home_environment, BuildConfig.ENVIRONMENT),

@@ -24,6 +24,8 @@ class SessionViewModel @Inject constructor(private val holder: SessionHolder) : 
 
     fun signOut() = holder.signOut()
 
+    fun diagnostics() = holder.diagnostics()
+
     override fun onCleared() {
         holder.stopObserving(observer)
     }

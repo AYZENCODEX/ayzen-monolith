@@ -1,6 +1,7 @@
 package tech.ayzen.okass.session
 
 import tech.ayzen.okass.core.auth.AuthTokens
+import tech.ayzen.okass.core.auth.SessionDiagnostics
 import tech.ayzen.okass.core.auth.SessionManager
 import tech.ayzen.okass.core.auth.SessionState
 import java.util.concurrent.CopyOnWriteArrayList
@@ -20,6 +21,9 @@ class SessionHolder @Inject constructor(private val manager: SessionManager, pri
     }
 
     val state: SessionState get() = manager.state
+
+    /** Token-free snapshot for the debug diagnostics screen. */
+    fun diagnostics(): SessionDiagnostics = manager.diagnostics()
 
     /** Called on the main thread with the latest state after each change. */
     fun observe(observer: (SessionState) -> Unit) {

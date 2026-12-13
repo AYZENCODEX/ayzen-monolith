@@ -100,6 +100,20 @@ class SessionManager(
         }
     }
 
+    /** In-memory only: no disk, no network, no token values. Safe on any thread. */
+    fun diagnostics(): SessionDiagnostics = synchronized(lock) {
+        val now = clock.nowMillis()
+        val current = tokens
+        SessionDiagnostics(
+            state = state,
+            hasAccessToken = current != null,
+            hasRefreshToken = current?.refreshToken != null,
+            accessTokenExpiresInMillis = current?.accessTokenExpiresAtMillis?.minus(now),
+            scope = current?.scope,
+            refreshCoolingDown = now < retryNotBeforeMillis,
+        )
+    }
+
     /** A token to send with a request now, renewing it first if it has run out. */
     fun accessToken(): TokenResult = obtain(rejected = null)
 

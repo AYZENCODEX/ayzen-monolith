@@ -7,7 +7,7 @@
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
 | 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
 | 2 | Native Android foundation | **COMPLETE** — 2A COMPLETE (2026-12-13); 2A–2D COMPLETE (CI, 2026-12-13); Phase 2 gate passed |
-| 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3C code written; Gradle build and live sign-in **UNVERIFIED** (see below) |
+| 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3D code written; Gradle build, device run and live sign-in **UNVERIFIED** (Phase 3 gate NOT passed) (see below) |
 | 4–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -631,3 +631,35 @@ The workspace is held in memory only and dropped when the session ends; a late a
 - `HomeScreen.kt`, the Hilt wiring and the new module's Gradle file are unchecked until CI runs.
 
 Next: Part 3D (auth tests on a device or emulator, debug diagnostics).
+
+## Part 3D — Auth tests and debug diagnostics (2026-12-13)
+
+**Status: PARTIAL.** Code and JVM tests are written and pass in a stand-in harness. The Gradle build, lint, Compose screens, an emulator/device run and a live sign-in have **not** run, so the Phase 3 gate is **not** passed.
+
+**Added**
+- `SessionManager.diagnostics()` and `SessionDiagnostics` (core/auth): in-memory snapshot (state, token present/absent, time to expiry, scope, refresh cool-down). It has no token field, so it cannot leak one.
+- `OwnerGuard.kt`: `WorkspaceUiState.ownerWorkspaceOrNull()`. Only a server `Owner` answer opens owner screens; loading, every refusal and every failure keep them closed.
+- Debug-only diagnostics (`app/src/debug`): screen + `DiagnosticsReport` (environment, client id, issuer, API, redirect URI, session, token presence and expiry, workspace state, owner guard). The workspace name is not shown. Release (`app/src/release`) has empty stand-ins: no route, no link, no screen code.
+- Navigation: any signed-in screen (including diagnostics) now returns to sign-in and clears the back stack when the session ends.
+
+**Tests (new)**
+| Test | Covers |
+|---|---|
+| `SessionManagerTest` +3 | diagnostics have no token values; after sign-out no tokens and storage empty; refresh cool-down shown |
+| `OwnerGuardTest` (2) | owner opens; NotOwner, NoWorkspace, AppNotAllowed, SignedOut, both Unreachable and Loading stay closed |
+| `DiagnosticsReportTest` (5, `src/testDebug`) | labels, expiry text, workspace name hidden, a real session snapshot contains no token text |
+
+Existing coverage already in place: restore, refresh rotation, expiry, revocation, sign-out (`SessionManagerTest` 37, `SessionHolderTest`, `WorkspaceViewModelTest`, `SignedOutNoticeTest`).
+
+**Checks**
+| Check | Result |
+|---|---|
+| `SessionManagerTest` (40), `OwnerGuardTest` (2), `DiagnosticsReportTest` (5)... 45 tests in total, Kotlin 2.0.21 from Gradle's libraries, JUnit 4.13.2, stand-ins for javax.inject and `WorkspaceUiState` | 45 pass |
+| `./gradlew qualityCheck`, `assembleDebug`, `testDebug`, `testRelease`, emulator, live server | **NOT RUN** (no Android SDK; `dl.google.com` refused) |
+
+**Known limits**
+- `diagnosticsDestination`/`diagnosticsLink` and the release stand-ins are unchecked until a Gradle build compiles both variants.
+- Phase 3 gate items still open: real owner sign-in on a device, logout clearing data on a device, expiry/revocation return to sign-in on a device. Owner must register OIDC client `okass-android` and its redirect URI first.
+
+Next: run CI and an emulator pass for the Phase 3 gate; then Phase 4.
+
