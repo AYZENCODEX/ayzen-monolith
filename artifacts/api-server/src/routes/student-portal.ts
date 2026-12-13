@@ -13,14 +13,18 @@
  *      can set to name another student.
  *   2. Teacher notes are filtered to `visibility = 'student'` in SQL and again
  *      in `toStudentVisibleNotes`. Private notes never leave the server.
- *   3. The only routes that accept a student id are the teacher/admin routes,
- *      and those sit behind `requireAdmin` (the repo's PDP-backed role check).
+ *   3. The only routes that accept a student id are the teacher/office routes,
+ *      and those resolve the caller's *own* coaching workspace through
+ *      `requireCoachingPermission` and pass that workspace into every query.
+ *      A platform `requireAdmin` role is NOT enough: it is not a tenant bound.
  *   4. A user with no linked student record gets 403 `no_student_record`, not an
  *      empty dashboard and not a broader view.
  */
 
 import { Router, type Request, type Response } from "express";
-import { requireAdmin, requireAuth, getRequestUserId } from "../middlewares/auth";
+import { requireAuth, getRequestUserId } from "../middlewares/auth";
+import { requireCoachingPermission } from "../lib/coaching-access";
+import { writeAudit, clientIp } from "../lib/coaching-audit";
 import { PortalAccessError } from "../portal/portal-authz";
 import { assertStudentSurfaceRole, StudentAppError } from "../portal/student-app";
 import {
@@ -156,23 +160,36 @@ router.get("/portal/student/invoices", requireAuth, async (req, res) => {
   }
 });
 
-// ── Teacher / office side (admin-gated; the only place a student id is read) ──
+// ── Teacher / office side (tenant-scoped; the only place a student id is read) ─
+//
+// These four legacy routes used to sit behind `requireAdmin`, which is a
+// *platform* role check, and their service calls matched rows on the bare
+// student id. So an AYZEN admin token could list every coaching centre's
+// students in one call, write a student-visible note onto any centre's student,
+// and rebind or revoke any centre's portal access — with no workspace in the
+// query and no audit row. They now resolve the caller's own coaching workspace
+// through `requireCoachingPermission` and pass that workspace into every
+// statement, so a foreign id is simply "not found".
 
-router.get("/portal/teacher/students", requireAdmin, async (_req, res) => {
+router.get("/portal/teacher/students", requireAuth, async (req, res) => {
   try {
-    res.json({ students: await listStudentsForTeacher() });
+    const m = await requireCoachingPermission(req, res, "students.view");
+    if (!m) return;
+    res.json({ students: await listStudentsForTeacher(m.workspaceId) });
   } catch (error) {
     sendError(res, error);
   }
 });
 
-router.post("/portal/teacher/students/:studentId/notes", requireAdmin, async (req, res) => {
+router.post("/portal/teacher/students/:studentId/notes", requireAuth, async (req, res) => {
   try {
     const studentId = Number.parseInt(String(req.params.studentId), 10);
     if (!Number.isInteger(studentId) || studentId <= 0) {
       res.status(400).json({ error: "invalid_student", code: "INVALID_STUDENT" });
       return;
     }
+    const m = await requireCoachingPermission(req, res, "notes.manage", { write: true });
+    if (!m) return;
     const { title, body, subject, visibility } = req.body ?? {};
     if (typeof title !== "string" || title.trim().length === 0 || title.length > 200) {
       res.status(400).json({ error: "invalid_title", code: "INVALID_TITLE" });
@@ -183,22 +200,23 @@ router.post("/portal/teacher/students/:studentId/notes", requireAdmin, async (re
       return;
     }
     const vis = visibility === "student" ? "student" : "private";
-    if (!(await studentExists(studentId))) {
+    if (!(await studentExists(studentId, m.workspaceId))) {
       res.status(404).json({ error: "student_not_found", code: "STUDENT_NOT_FOUND" });
       return;
     }
-    const teacherUserId = getRequestUserId(req);
-    if (!teacherUserId) {
-      res.status(401).json({ error: "Unauthorized", code: "NO_TOKEN" });
-      return;
-    }
     const created = await createTeacherNote({
+      workspaceId: m.workspaceId,
       studentId,
-      teacherUserId,
+      teacherUserId: m.userId,
       subject: typeof subject === "string" && subject.trim() ? subject.trim().slice(0, 120) : null,
       title: title.trim(),
       body: body.trim(),
       visibility: vis,
+    });
+    await writeAudit({
+      workspaceId: m.workspaceId, actorUserId: m.userId, action: "note.created",
+      entity: "coaching_note", entityId: created.id,
+      meta: { studentId, source: "portal" }, ip: clientIp(req),
     });
     res.status(201).json(created);
   } catch (error) {
@@ -208,7 +226,7 @@ router.post("/portal/teacher/students/:studentId/notes", requireAdmin, async (re
 
 /** POST /portal/teacher/students/:studentId/link { userId } — give a student
  *  account access to its own portal (or move it to another account). */
-router.post("/portal/teacher/students/:studentId/link", requireAdmin, async (req, res) => {
+router.post("/portal/teacher/students/:studentId/link", requireAuth, async (req, res) => {
   try {
     const studentId = Number.parseInt(String(req.params.studentId), 10);
     const userId = Number.parseInt(String(req.body?.userId ?? ""), 10);
@@ -220,7 +238,9 @@ router.post("/portal/teacher/students/:studentId/link", requireAdmin, async (req
       res.status(400).json({ error: "invalid_user", code: "INVALID_USER" });
       return;
     }
-    if (!(await studentExists(studentId))) {
+    const m = await requireCoachingPermission(req, res, "students.enroll", { write: true });
+    if (!m) return;
+    if (!(await studentExists(studentId, m.workspaceId))) {
       res.status(404).json({ error: "student_not_found", code: "STUDENT_NOT_FOUND" });
       return;
     }
@@ -228,11 +248,15 @@ router.post("/portal/teacher/students/:studentId/link", requireAdmin, async (req
       res.status(404).json({ error: "user_not_found", code: "USER_NOT_FOUND" });
       return;
     }
-    const linked = await linkStudentToUser(studentId, userId);
+    const linked = await linkStudentToUser(studentId, userId, m.workspaceId);
     if (!linked) {
       res.status(404).json({ error: "student_not_found", code: "STUDENT_NOT_FOUND" });
       return;
     }
+    await writeAudit({
+      workspaceId: m.workspaceId, actorUserId: m.userId, action: "student.portal_linked",
+      entity: "coaching_student", entityId: studentId, meta: { userId }, ip: clientIp(req),
+    });
     res.json({ ok: true, ...linked });
   } catch (error) {
     // The one-row-per-account index is the guard here; report it as a conflict.
@@ -245,18 +269,24 @@ router.post("/portal/teacher/students/:studentId/link", requireAdmin, async (req
 });
 
 /** DELETE /portal/teacher/students/:studentId/link — revoke portal access. */
-router.delete("/portal/teacher/students/:studentId/link", requireAdmin, async (req, res) => {
+router.delete("/portal/teacher/students/:studentId/link", requireAuth, async (req, res) => {
   try {
     const studentId = Number.parseInt(String(req.params.studentId), 10);
     if (!Number.isInteger(studentId) || studentId <= 0) {
       res.status(400).json({ error: "invalid_student", code: "INVALID_STUDENT" });
       return;
     }
-    const linked = await linkStudentToUser(studentId, null);
+    const m = await requireCoachingPermission(req, res, "students.enroll", { write: true });
+    if (!m) return;
+    const linked = await linkStudentToUser(studentId, null, m.workspaceId);
     if (!linked) {
       res.status(404).json({ error: "student_not_found", code: "STUDENT_NOT_FOUND" });
       return;
     }
+    await writeAudit({
+      workspaceId: m.workspaceId, actorUserId: m.userId, action: "student.portal_unlinked",
+      entity: "coaching_student", entityId: studentId, meta: {}, ip: clientIp(req),
+    });
     res.json({ ok: true, ...linked });
   } catch (error) {
     sendError(res, error);
