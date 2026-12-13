@@ -692,7 +692,7 @@ Next: Part 4B (adaptive app shell and navigation).
 
 ## Part 4B — Adaptive app shell and navigation (2026-12-13)
 
-**Status: PARTIAL.** Code and tests are written. The Gradle build, Android lint, the instrumented shell tests and a narrow/large emulator run have **not** run (`dl.google.com` unreachable), so the done-condition is not yet proven.
+**Status: PARTIAL (CI passed).** At `1a372e0` the GitHub Actions `OKASS Android` jobs passed: `build` (`qualityCheck`, `assembleDebug`) and `launch` (`connectedDevDebugAndroidTest`, API 35 emulator). Not done: a visual check on phone and tablet emulators or a device. The shell tests force window sizes on one emulator; test logs were not read.
 
 **Added (app module)**
 - `navigation/ShellLayout.kt`: width < 600dp bottom bar, 600–839dp rail, 840dp+ permanent drawer; `TopDestination`.
@@ -709,8 +709,9 @@ Next: Part 4B (adaptive app shell and navigation).
 | ktlint 1.8.0, all `*.kt` / `*.kts` | clean |
 | `ShellLayoutTest` with kotlinc 2.4.21 and a two-method JUnit stand-in | 2 pass |
 | `git diff --check` | clean |
-| `./gradlew qualityCheck`, `assembleDebug`, `connectedDevDebugAndroidTest`, emulators, device | **NOT RUN** |
+| CI `build` and `launch` jobs at `1a372e0` | PASS |
+| Visual check on narrow and large emulators, device | **NOT RUN** |
 
-To finish: push and read the GitHub Actions result; open the app on a phone and a tablet emulator.
+To finish: open the app on a phone and a tablet emulator.
 
 Next: Part 4C (reusable components).
