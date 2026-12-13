@@ -200,7 +200,7 @@ export async function notifyStudent(opts: {
 }
 
 /** Invoices created in the last two days with no message yet -> `invoice_created`. */
-export async function queueInvoiceMessages(limit = MESSAGE_LIMITS.batchSize): Promise<number> {
+export async function queueInvoiceMessages(workspaceId?: number, limit = MESSAGE_LIMITS.batchSize): Promise<number> {
   const res = await db.execute(sql`
     SELECT i.id, i.workspace_id, i.student_id, i.period, i.amount, i.due_at,
            s.full_name, b.name AS batch_title
@@ -208,6 +208,7 @@ export async function queueInvoiceMessages(limit = MESSAGE_LIMITS.batchSize): Pr
     JOIN coaching_students s ON s.id = i.student_id
     LEFT JOIN coaching_batches b ON b.id = i.batch_id
     WHERE i.status NOT IN ('void', 'paid', 'claimed')
+      ${workspaceId === undefined ? sql`` : sql`AND i.workspace_id = ${workspaceId}::int`}
       AND i.created_at > NOW() - INTERVAL '2 days'
       AND NOT EXISTS (
         SELECT 1 FROM coaching_messages m
@@ -250,7 +251,7 @@ export async function queueInvoiceMessages(limit = MESSAGE_LIMITS.batchSize): Pr
  * An alert whose message can never be sent (opted out, no guardian, the plan does not include this alert) is `cancelled`
  * instead of pending forever: the reason stays on the message row and the alert stops starving the batch.
  */
-export async function queueAlertMessages(limit = MESSAGE_LIMITS.batchSize): Promise<number> {
+export async function queueAlertMessages(workspaceId?: number, limit = MESSAGE_LIMITS.batchSize): Promise<number> {
   const res = await db.execute(sql`
     SELECT a.id, a.workspace_id, a.kind, at.minutes_late, at.student_id, sess.session_date, s.full_name
     FROM coaching_alert_queue a
@@ -258,6 +259,7 @@ export async function queueAlertMessages(limit = MESSAGE_LIMITS.batchSize): Prom
     JOIN coaching_class_sessions sess ON sess.id = at.session_id
     JOIN coaching_students s ON s.id = at.student_id
     WHERE a.status = 'pending'
+      ${workspaceId === undefined ? sql`` : sql`AND a.workspace_id = ${workspaceId}::int`}
     ORDER BY a.id ASC
     LIMIT ${limit}::int
   `);
@@ -376,11 +378,12 @@ async function releaseHeldMessage(
  * Send the queued messages that are due. `FOR UPDATE SKIP LOCKED` keeps two instances from claiming the same row; rows
  * move to `sending` before the network call so a crash mid-send retries after the backoff instead of stalling.
  */
-export async function drainMessages(limit = MESSAGE_LIMITS.batchSize): Promise<{ sent: number; failed: number; skipped: number }> {
+export async function drainMessages(workspaceId?: number, limit = MESSAGE_LIMITS.batchSize): Promise<{ sent: number; failed: number; skipped: number }> {
   const claimed = await db.execute(sql`
     WITH picked AS (
       SELECT id FROM coaching_messages
       WHERE status = 'queued' AND next_attempt_at <= NOW()
+        ${workspaceId === undefined ? sql`` : sql`AND workspace_id = ${workspaceId}::int`}
       ORDER BY next_attempt_at ASC, id ASC
       FOR UPDATE SKIP LOCKED
       LIMIT ${limit}::int
@@ -446,12 +449,12 @@ export async function drainMessages(limit = MESSAGE_LIMITS.batchSize): Promise<{
 }
 
 /** One sweep: invoice messages, alert messages, then send. Safe to call from a cron and from the manual "Run now". */
-export async function runMessageSweep(): Promise<{
+export async function runMessageSweep(workspaceId?: number): Promise<{
   invoicesQueued: number; alertsQueued: number; sent: number; failed: number; skipped: number;
 }> {
-  const invoicesQueued = await queueInvoiceMessages();
-  const alertsQueued = await queueAlertMessages();
-  const { sent, failed, skipped } = await drainMessages();
+  const invoicesQueued = await queueInvoiceMessages(workspaceId);
+  const alertsQueued = await queueAlertMessages(workspaceId);
+  const { sent, failed, skipped } = await drainMessages(workspaceId);
   return { invoicesQueued, alertsQueued, sent, failed, skipped };
 }
 

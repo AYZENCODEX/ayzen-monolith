@@ -11,6 +11,8 @@ import { Link, useLocation } from "wouter";
 import {
   Bell,
   ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -40,11 +42,13 @@ import {
   type OkasAdminNavSection,
   type OkasAdminView,
 } from "@/lib/okas-admin-nav";
-import { OkassMark } from "@/components/coaching/okas/logo";
+import { OkassLogo, OkassMark } from "@/components/coaching/okas/logo";
 import { Av, fmtInt, initials } from "@/components/coaching/okas/admin-ui";
 import "@/styles/okas-admin.css";
 
 const OPEN_KEY = "okas.admin.nav.open";
+/** Sidebar collapsed state (demo page 31). Persisted so the choice survives a reload. */
+const COLLAPSE_KEY = "okas.admin.nav.collapsed";
 
 export type AdminShellProps = {
   view: OkasAdminView;
@@ -67,6 +71,14 @@ const GROUP_ICONS: Record<string, ReactNode> = {
   money: <Wallet size={14} />,
   support: <LifeBuoy size={14} />,
 };
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function readOpen(): Record<string, boolean> {
   try {
@@ -243,6 +255,18 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
   const counts = useNavCounts();
   const overview = useAdminOverview(30);
   const [open, setOpen] = useState<Record<string, boolean>>(() => (typeof localStorage === "undefined" ? {} : readOpen()));
+  const [collapsed, setCollapsed] = useState<boolean>(() => (typeof localStorage === "undefined" ? false : readCollapsed()));
+  const toggleCollapsed = () => {
+    setCollapsed((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+      } catch {
+        /* private mode: the sidebar still collapses for this session */
+      }
+      return next;
+    });
+  };
   const [drawer, setDrawer] = useState(false);
   const [q, setQ] = useState("");
 
@@ -313,7 +337,7 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
         <div className="oax-gate-card">
           <div className="oax-gate-t">Workspace setup baki</div>
           <div className="oax-gate-s">Ei account er kono coaching workspace nei. Setup korte /coaching e jao.</div>
-          <Link href="/coaching" className="oax-btn" data-v="primary">
+          <Link href="/teacher" className="oax-btn" data-v="primary">
             Open coaching console
           </Link>
         </div>
@@ -351,21 +375,31 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
 
   return (
     <div className="oax">
-      <div className="oax-shell">
-        <aside className="oax-side">
+      <div className="oax-shell" data-collapsed={collapsed ? "true" : undefined}>
+        <aside className="oax-side" data-collapsed={collapsed ? "true" : undefined}>
           <div className="oax-brand">
-            <OkassMark size={26} />
+            <OkassLogo height={22} tone="reversed" />
             <div>
               <div className="oax-brand-name">
-                Okass <span className="oax-brand-pro">PRO</span>
+                <span className="oax-brand-pro">PRO</span>
               </div>
               <div className="oax-brand-sub">
                 <i /> owner console
               </div>
             </div>
+            <button
+              type="button"
+              className="oax-collapse"
+              onClick={toggleCollapsed}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+            >
+              {collapsed ? <ChevronsRight size={13} /> : <ChevronsLeft size={13} />}
+            </button>
           </div>
 
-          <Link href="/admin" className="oax-ws">
+          <Link href="/admin" className="oax-ws" title="Workspace overview">
             <span className="oax-ws-tile">{initials(ws.name)}</span>
             <span style={{ minWidth: 0 }}>
               <span className="oax-ws-name">{ws.name}</span>
@@ -386,7 +420,7 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
                 </div>
                 <div className="oax-who-role">{data.role.replace(/_/g, " ")}</div>
               </div>
-              <Link href="/coaching" className="oax-ibtn" title="Teacher console" style={{ marginLeft: "auto", width: 27, height: 27, background: "rgba(255,255,255,.06)", borderColor: "rgba(255,255,255,.1)", color: "#dbe7e0" }}>
+              <Link href="/teacher" className="oax-ibtn" title="Teacher console" style={{ marginLeft: "auto", width: 27, height: 27, background: "rgba(255,255,255,.06)", borderColor: "rgba(255,255,255,.1)", color: "#dbe7e0" }}>
                 <LogOut size={12} />
               </Link>
             </div>
@@ -447,7 +481,7 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
                 <Bell size={15} />
                 {openTickets > 0 ? <span className="oax-ibtn-dot">{openTickets > 9 ? "9+" : openTickets}</span> : null}
               </Link>
-              <Link href="/coaching" className="oax-me" title="Teacher console">
+              <Link href="/teacher" className="oax-me" title="Teacher console">
                 <Av name={ownerName} id={ws.id} />
                 <div>
                   <div className="oax-me-name">{ownerName}</div>
@@ -473,8 +507,7 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
           <button type="button" className="oax-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />
           <div className="oax-drawer" role="dialog" aria-modal="true">
             <div className="oax-drawer-head">
-              <OkassMark size={22} />
-              <span style={{ fontWeight: 700, color: "#fff", fontSize: 14 }}>Okass</span>
+              <OkassLogo height={20} tone="reversed" />
               <button type="button" className="oax-ibtn" onClick={() => setDrawer(false)} aria-label="Close">
                 <X size={15} />
               </button>

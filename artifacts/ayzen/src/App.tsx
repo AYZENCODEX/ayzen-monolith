@@ -37,6 +37,7 @@ import { getRoleHostRedirect } from "@/lib/role-hosts";
 import { isOkasAdminContext, isOkasHost, okasAdminCanonicalPath, resolveOkasPostLoginPath } from "@/lib/okas-admin";
 import { OkasHomeRedirect, OkasStudentGuard } from "@/components/coaching/okas/home-redirect";
 import { OKAS_HOME_PATH } from "@/lib/okas-home";
+import { OkasSsoStart } from "@/components/coaching/okas/sso-start";
 // OIDC Roadmap — Season 3, Phase 5b-a/5b-b.
 import { startSyloOidcLogin } from "@/lib/sylo-oidc-login";
 // OIDC Roadmap — Season 3, Phase 5c-c: dual-run gate — reads the same
@@ -312,6 +313,14 @@ function Router() {
           : user ? <OkasHomeRedirect user={user} />
           : isLoading ? <FullScreenLoader label="Loading" />
           : <Redirect to="/login" />}
+      </Route>
+
+      {/* Okass "Continue with AYZEN" entry (linked from the static sign-in page). */}
+      <Route path="/portal/sso">
+        {!isOkasHost(subdomainApp?.id) ? <Redirect to="/login" />
+          : user ? <Redirect to={OKAS_HOME_PATH} />
+          : isLoading ? <FullScreenLoader label="Loading" />
+          : <OkasSsoStart />}
       </Route>
 
       {/* Public */}

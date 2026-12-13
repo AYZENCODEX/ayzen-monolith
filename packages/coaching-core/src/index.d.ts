@@ -4,6 +4,11 @@ export function monthlyMessageCapForPlan(plan: { unlimitedAlerts?: boolean } | n
 export type Role = "owner" | "assistant";
 export const ROLES: readonly Role[];
 export const OWNER_ONLY_PERMISSIONS: readonly string[];
+/**
+ * The permission set per role: the owner holds "*", the assistant holds the listed verbs.
+ * The /admin role matrix reads this to show what each role can actually do.
+ */
+export const PERMISSIONS: { readonly owner: string; readonly assistant: readonly string[] };
 export function isOwnerOnly(permission: string): boolean;
 export function can(role: string, permission: string): boolean;
 

@@ -116,7 +116,9 @@ router.post("/messages/run", requireAuth, async (req, res) => {
   if (!whatsappConfigured()) {
     return res.status(503).json({ error: "WhatsApp is not configured yet.", code: "WHATSAPP_NOT_CONFIGURED" });
   }
-  const result = await runMessageSweep();
+  // A manual sweep is the caller's sweep: queueing and draining every other tenant's pending
+  // messages let any single workspace push (and spend) another workspace's WhatsApp traffic.
+  const result = await runMessageSweep(m.workspaceId);
   return res.json({ ok: true, ...result });
 });
 

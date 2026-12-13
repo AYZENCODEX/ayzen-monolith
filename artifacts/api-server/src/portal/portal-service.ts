@@ -419,7 +419,7 @@ export async function buildOverview(identity: StudentIdentity): Promise<PortalOv
   };
 }
 
-// ── Teacher / admin side (only reachable behind requireAdmin) ────────────────
+// ── Teacher / office side (only reachable behind the caller's coaching workspace) ──
 
 export interface TeacherStudentRow {
   studentId: number;
@@ -429,9 +429,12 @@ export interface TeacherStudentRow {
   portalLinked: boolean;
 }
 
-/** The office's linking list: every student in every workspace, with whether
- *  they can already sign in to the portal. */
-export async function listStudentsForTeacher(limit = 200): Promise<TeacherStudentRow[]> {
+/** The office's linking list: every student in MY workspace, with whether they
+ *  can already sign in to the portal. `workspaceId` is required (not optional,
+ *  not defaulted) so there is no call shape that can ask for every tenant —
+ *  before this the query had no WHERE at all and answered any caller with the
+ *  first 500 students across every coaching centre. */
+export async function listStudentsForTeacher(workspaceId: number, limit = 200): Promise<TeacherStudentRow[]> {
   const data = await rows<{
     id: number;
     full_name: string;
@@ -443,9 +446,11 @@ export async function listStudentsForTeacher(limit = 200): Promise<TeacherStuden
            (SELECT string_agg(DISTINCT b.name, ', ' ORDER BY b.name)
               FROM coaching_enrollments e
               JOIN coaching_batches b ON b.id = e.batch_id
-             WHERE e.student_id = s.id AND e.status = 'active') AS batch_names,
+             WHERE e.student_id = s.id AND e.status = 'active'
+               AND e.workspace_id = ${workspaceId} AND b.workspace_id = ${workspaceId}) AS batch_names,
            s.portal_user_id
       FROM coaching_students s
+     WHERE s.workspace_id = ${workspaceId}
      ORDER BY s.full_name ASC
      LIMIT ${Math.min(Math.max(limit, 1), 500)}
   `);
@@ -458,14 +463,18 @@ export async function listStudentsForTeacher(limit = 200): Promise<TeacherStuden
   }));
 }
 
-export async function studentExists(studentId: number): Promise<boolean> {
+/** Does this student exist *inside my workspace*? Never answer for a bare id:
+ *  the caller passes the workspace it resolved from its own session, so a
+ *  foreign id is indistinguishable from a missing one. */
+export async function studentExists(studentId: number, workspaceId: number): Promise<boolean> {
   const data = await rows<{ id: number }>(sql`
-    SELECT id FROM coaching_students WHERE id = ${studentId} LIMIT 1
+    SELECT id FROM coaching_students WHERE id = ${studentId} AND workspace_id = ${workspaceId} LIMIT 1
   `);
   return data.length === 1;
 }
 
 export async function createTeacherNote(input: {
+  workspaceId: number;
   studentId: number;
   teacherUserId: number;
   subject: string | null;
@@ -477,23 +486,26 @@ export async function createTeacherNote(input: {
     INSERT INTO coaching_notes (workspace_id, student_id, title, body, pinned, author_user_id, visibility)
     SELECT s.workspace_id, s.id, ${input.title}, ${input.body}, 'no', ${input.teacherUserId}, ${input.visibility}
       FROM coaching_students s
-     WHERE s.id = ${input.studentId}
+     WHERE s.id = ${input.studentId} AND s.workspace_id = ${input.workspaceId}
     RETURNING id, visibility
   `);
   return data[0];
 }
 
 /** Links an AYZEN account to a student record. The unique index on
- *  portal_user_id is what stops one account from owning two students. */
+ *  portal_user_id is what stops one account from owning two students; the
+ *  workspace predicate is what stops a caller rebinding a student that belongs
+ *  to another coaching centre (the old UPDATE matched on `id` alone). */
 export async function linkStudentToUser(
   studentId: number,
   userId: number | null,
+  workspaceId: number,
 ): Promise<{ studentId: number; portalUserId: number | null } | null> {
   const data = await rows<{ id: number; portal_user_id: number | null }>(sql`
     UPDATE coaching_students
        SET portal_user_id = ${userId},
            updated_at = NOW()
-     WHERE id = ${studentId}
+     WHERE id = ${studentId} AND workspace_id = ${workspaceId}
     RETURNING id, portal_user_id
   `);
   if (data.length !== 1) return null;

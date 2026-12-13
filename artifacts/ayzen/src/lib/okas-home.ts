@@ -24,3 +24,8 @@ export function okasHomePath({ role, isMember, isStudent }: OkasHomeInput): "/ad
   // Neither yet: the coaching console is where a workspace gets set up.
   return "/teacher";
 }
+
+/** Where a sign-in started from the login page goes back to: a same-site path only. */
+export function okasSsoReturnPath(next: string | null): string {
+  return next && /^\/(?![\/\\])[^\\]*$/.test(next) ? next : OKAS_HOME_PATH;
+}

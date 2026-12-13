@@ -39,6 +39,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { getSyloOidcClientConfig } from "@/lib/sylo-oidc-config";
 import { getSyloOidcProviderMetadata } from "@/lib/sylo-oidc-discovery";
 import { startSyloOidcLogin } from "@/lib/sylo-oidc-login";
+import { isOkasHost } from "@/lib/okas-admin";
+import { OKAS_HOME_PATH } from "@/lib/okas-home";
+import { getCurrentSubdomainApp } from "@/lib/subdomain-app";
 import { exchangeCodeForTokens } from "@/lib/oidc-client";
 import { exchangeSyloSessionCookie } from "@/lib/sylo-oidc-session-exchange";
 import { ModuleAuthError, exchangeModuleOidcSession, getModuleAuthOptions } from "@/lib/module-auth-api";
@@ -176,7 +179,7 @@ export default function OidcCallback() {
         <p className="text-sm text-muted-foreground">{state.description}</p>
         <div className="flex flex-col gap-2 pt-2">
           {state.canRetry && (
-            <Button onClick={() => { void startSyloOidcLogin("/"); }}>
+            <Button onClick={() => { void startSyloOidcLogin(isOkasHost(getCurrentSubdomainApp()?.id) ? OKAS_HOME_PATH : "/"); }}>
               Try again
             </Button>
           )}

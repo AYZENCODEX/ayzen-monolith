@@ -75,7 +75,7 @@ router.post("/coaching/privacy/consents", requireAuth, async (req, res) => {
 
   await db.update(coachingGuardiansTable)
     .set({ whatsappOptIn: status === "opted_in", updatedAt: now })
-    .where(eq(coachingGuardiansTable.id, guardianId));
+    .where(and(eq(coachingGuardiansTable.id, guardianId), eq(coachingGuardiansTable.workspaceId, m.workspaceId)));
 
   await writeAudit({
     workspaceId: m.workspaceId, actorUserId: m.userId, action: "consent.changed",
