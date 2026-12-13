@@ -505,7 +505,7 @@ Next: Phase 3, Part 3A. Before it: register the OIDC client `okass-android`, cho
 
 ## Part 3A — OIDC sign-in with PKCE (2026-12-13)
 
-**Status: PARTIAL.** The sign-in code is written and checked as far as this environment allows. The roadmap's done-condition (a real account completes the browser flow and receives tokens) is **BLOCKED** on owner actions and a real build. Branch `feat/okass-android-phase-02-foundation`; not pushed from this session.
+**Status: PARTIAL.** The sign-in code is written and checked as far as this environment allows. The roadmap's done-condition (a real account completes the browser flow and receives tokens) is **BLOCKED** on owner actions and a real build. Branch `feat/okass-android-phase-02-foundation`; pushed together with 3B (commit `432d552`).
 
 **Flow used (Phase 0/1 verified in source, not run end to end):** OIDC Authorization Code + PKCE S256, public client `okass-android`, system browser, scopes `openid profile email`. Library: AppAuth-Android 0.11.1 (Apache-2.0; the newest published release, 2022 — unmaintained upstream, so watch for Android-version issues). AppAuth generates `state`, `nonce` and the PKCE verifier, checks `state` on return, and validates the ID token (issuer, audience, expiry, nonce) against the discovery document. No client secret, no password endpoint, no mock login.
 
@@ -541,3 +541,51 @@ Next: Phase 3, Part 3A. Before it: register the OIDC client `okass-android`, cho
 4. Confirm the application ID `tech.ayzen.okass` (the redirect scheme follows it).
 
 Next: push the branch and read the CI result, complete the owner actions, then try a real sign-in. After that, Part 3B (token storage and session lifecycle).
+
+## Part 3B — Secure token storage and session lifecycle (2026-12-13)
+
+**Status: PARTIAL.** Code and unit tests are written and the pure logic is run here. The Gradle build, lint, instrumented test and a real refresh/logout against the server have **not** run: CI is blocked (see "CI blocked"). Pushed to PR 86 as `d3d82a8`.
+
+**Server behavior this follows (Phase 1D-Y, read in `routes/oidc-token.ts`, `oidc-revoke.ts`, `oidc-discovery.ts`)**
+- Every refresh spends the refresh token and issues a new one. Presenting a spent token revokes every refresh token of that user on the client. The client therefore: stores the new session before using it; never keeps a spent token (a refresh answer without a new `refresh_token` leaves the session without one); runs one refresh at a time; removes the old file if the new one cannot be written.
+- Every refresh failure is `400`. Only `invalid_grant` ends the session. Network, timeout, 5xx, unreadable answers and client misconfiguration keep it, with a 15 s cool-down.
+- Logout: `POST <revocation_endpoint>` (from discovery) with `token`, `token_type_hint`, `client_id`; `200` always. The endpoint must have the issuer's own scheme, host and port or no token is sent.
+
+**Added**
+- `core/auth`: `SessionManager` (restore, `accessToken()`, `onAccessTokenRejected()`, `signOut()`, listeners), `SessionStore`/`FileSessionStore` (atomic write of one encrypted file), `SecretBox`/`AesGcmSecretBox` (AES-256-GCM, random IV, purpose bound as associated data), `AndroidKeystoreKey` (non-exportable Keystore key, no user-auth requirement), `SessionCodec`, `AppAuthTokenService` (refresh grant through AppAuth, RFC 7009 revocation), `RefreshFailureClassifier`, `RevocationRequest`, `AuthClock`. Shared connection builders extracted from the 3A gateway.
+- App: `SessionHolder` (moved to `session/`; background executor, results on main), `SessionViewModel`, start-up waits for restore, a Sign out button, and sign-in notices for expiry/revocation/unreadable storage. `AuthModule` wires it.
+- Stored: access token, refresh token, expiry, scope. **Not stored:** ID token. Nothing prints a token (`toString` redacts). Backup is off (`allowBackup=false`).
+
+**Behavior**
+| Situation | Result |
+|---|---|
+| Launch, valid saved session | Signed in, no network |
+| Launch, expired access token | Signed in; refreshed on first use |
+| Launch, unreadable/lost-key file | File removed, sign-in with notice |
+| Refresh `invalid_grant` | Local session and file removed, sign-in with notice |
+| Refresh network/server failure | Session kept, `Unavailable`, 15 s cool-down |
+| API 401 on an older token | One forced refresh, retry once |
+| API 401 on a token issued < 10 s ago | Session ended (no refresh loop) |
+| Sign out | Local session and file cleared first, then server revocation of refresh and access token; offline sign-out still works |
+| Sign out during a refresh | Late answer discarded, its new refresh token revoked |
+
+**Checks run in this environment**
+| Check | Result |
+|---|---|
+| Kotlin 2.4.21 compile + run of `core/auth` tests (SessionManager, AesGcmSecretBox, SessionCodec, FileSessionStore, RevocationRequest, RefreshFailureClassifier) with a JUnit shim and hand-written AppAuth/Android stubs | 75 pass |
+| Mutation checks on `SessionManager` (keep spent token; no refresh lock; ignore late result; keep stale file; end session on any failure; no cool-down; no fresh-token guard; sign-out ordering) | each caught by a test |
+| ktlint 1.8.0 with `okass-android/.editorconfig`, all `*.kt`/`*.kts` | clean |
+| `./gradlew qualityCheck`, `assembleDebug`, emulator test, app-module unit tests, real device | **NOT RUN** |
+
+**CI blocked.** PR 86 reports `mergeable_state: dirty`: `main` moved (PRs 88–90) and `artifacts/api-server/src/routes/coaching-tests.ts` conflicts in one hunk (`DELETE /tests/:id`: this branch has `requireAuth` + `messaging.send`, `main` has `settings.manage`). GitHub does not start pull-request workflows until that is resolved. It is an authorization decision, so it was not resolved in this session.
+
+**Known risks and limits**
+- Compile risks I could not rule out without the Android toolchain: SAM conversion of AppAuth callbacks, Hilt/KSP wiring of `SessionManager`, `AndroidKeystoreKey` on real devices/emulators.
+- A refresh whose answer is lost on the network is treated by the server as reuse; the user must sign in again (server limit, noted in 1D-Y).
+- Server revocation at sign-out is best effort. If it fails the tokens are gone from the device but stay valid until they expire; no pending revocation is stored, so a secret does not stay on disk after logout.
+- AppAuth reports on the main thread, so token calls must never run there (checked; they throw instead of deadlocking).
+- No absolute session lifetime: refresh tokens slide for 30 days per token (server side).
+- Nothing yet calls `accessToken()` or `onAccessTokenRejected()`; the API client (Phase 5) and `/coaching/me` (3C) will.
+
+Next: resolve the merge conflict and read the CI result; then Part 3C (`/coaching/me`, owner guard, network-failure state).
+
