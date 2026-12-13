@@ -77,13 +77,9 @@ private val DarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFF8E9E6),
 )
 
-internal fun okassColorScheme(darkTheme: Boolean): ColorScheme =
-    if (darkTheme) DarkColors else LightColors
+internal fun okassColorScheme(darkTheme: Boolean): ColorScheme = if (darkTheme) DarkColors else LightColors
 
 @Composable
-fun OkassTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
+fun OkassTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = okassColorScheme(darkTheme), content = content)
 }
