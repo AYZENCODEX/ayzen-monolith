@@ -61,6 +61,10 @@ const SUBDOMAIN_APPS: Record<string, Omit<SubdomainApp, "id">> = Object.fromEntr
   ]),
 );
 
+// A module's production host comes from the registry: it is not always
+// `<id>.ayzen.tech` (Okass is okass.ayzen.tech). VITE_<ID>_HOSTS overrides it.
+const DEFAULT_HOSTS: Record<string, string> = Object.fromEntries(MODULES.map((m) => [m.id, m.defaultHost]));
+
 // Pages that make sense to reach from ANY subdomain regardless of scope —
 // auth, the public status page, and every public/unauthenticated token-link
 // page (emergency access, receipts). None of these go through the
@@ -101,7 +105,7 @@ export function getCurrentSubdomainApp(): SubdomainApp | null {
   const host = window.location.hostname;
 
   for (const [id, app] of Object.entries(SUBDOMAIN_APPS)) {
-    const configuredHosts = ((import.meta.env[`VITE_${id.toUpperCase()}_HOSTS`] as string | undefined) ?? `${id}.ayzen.tech`)
+    const configuredHosts = ((import.meta.env[`VITE_${id.toUpperCase()}_HOSTS`] as string | undefined) ?? DEFAULT_HOSTS[id])
       .split(",")
       .map((h) => h.trim().toLowerCase())
       .filter(Boolean);
@@ -136,8 +140,7 @@ export function getAllModules(): Array<SubdomainApp & { id: string }> {
 
 function configuredHostsFor(id: string): string[] {
   const envValue = import.meta.env[`VITE_${id.toUpperCase()}_HOSTS`] as string | undefined;
-  const fallback = `${id}.ayzen.tech`;
-  return (envValue ?? fallback)
+  return (envValue ?? DEFAULT_HOSTS[id])
     .split(",")
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);

@@ -337,7 +337,7 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
         <div className="oax-gate-card">
           <div className="oax-gate-t">Workspace setup baki</div>
           <div className="oax-gate-s">Ei account er kono coaching workspace nei. Setup korte /coaching e jao.</div>
-          <Link href="/coaching" className="oax-btn" data-v="primary">
+          <Link href="/teacher" className="oax-btn" data-v="primary">
             Open coaching console
           </Link>
         </div>
@@ -420,7 +420,7 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
                 </div>
                 <div className="oax-who-role">{data.role.replace(/_/g, " ")}</div>
               </div>
-              <Link href="/coaching" className="oax-ibtn" title="Teacher console" style={{ marginLeft: "auto", width: 27, height: 27, background: "rgba(255,255,255,.06)", borderColor: "rgba(255,255,255,.1)", color: "#dbe7e0" }}>
+              <Link href="/teacher" className="oax-ibtn" title="Teacher console" style={{ marginLeft: "auto", width: 27, height: 27, background: "rgba(255,255,255,.06)", borderColor: "rgba(255,255,255,.1)", color: "#dbe7e0" }}>
                 <LogOut size={12} />
               </Link>
             </div>
@@ -481,7 +481,7 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
                 <Bell size={15} />
                 {openTickets > 0 ? <span className="oax-ibtn-dot">{openTickets > 9 ? "9+" : openTickets}</span> : null}
               </Link>
-              <Link href="/coaching" className="oax-me" title="Teacher console">
+              <Link href="/teacher" className="oax-me" title="Teacher console">
                 <Av name={ownerName} id={ws.id} />
                 <div>
                   <div className="oax-me-name">{ownerName}</div>
