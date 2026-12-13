@@ -2,6 +2,7 @@ package tech.ayzen.okass.signin
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +25,7 @@ import tech.ayzen.okass.core.auth.SignInFailure
 
 /** Wires the ViewModel to the browser launch. Everything visible is in [SignInScreen]. */
 @Composable
-fun SignInRoute(viewModel: SignInViewModel, onSignedIn: () -> Unit, modifier: Modifier = Modifier) {
+fun SignInRoute(viewModel: SignInViewModel, @StringRes notice: Int?, modifier: Modifier = Modifier) {
     val state = viewModel.state
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         viewModel.onBrowserResult(result.resultCode, result.data)
@@ -36,16 +37,14 @@ fun SignInRoute(viewModel: SignInViewModel, onSignedIn: () -> Unit, modifier: Mo
                 viewModel.onBrowserLaunched()
             }
 
-            SignInUiState.SignedIn -> onSignedIn()
-
             else -> Unit
         }
     }
-    SignInScreen(state = state, onSignIn = viewModel::onSignInClicked, modifier = modifier)
+    SignInScreen(state = state, onSignIn = viewModel::onSignInClicked, notice = notice, modifier = modifier)
 }
 
 @Composable
-fun SignInScreen(state: SignInUiState, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
+fun SignInScreen(state: SignInUiState, onSignIn: () -> Unit, @StringRes notice: Int?, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -58,6 +57,14 @@ fun SignInScreen(state: SignInUiState, onSignIn: () -> Unit, modifier: Modifier 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (notice != null) {
+            Text(
+                stringResource(notice),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+        }
         Button(onClick = onSignIn, enabled = !state.isBusy && state !is SignInUiState.SignedIn) {
             Text(stringResource(R.string.signin_button))
         }

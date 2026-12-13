@@ -14,10 +14,6 @@ import net.openid.appauth.AuthorizationServiceConfiguration
 import net.openid.appauth.ResponseTypeValues
 import net.openid.appauth.TokenResponse
 import net.openid.appauth.connectivity.ConnectionBuilder
-import net.openid.appauth.connectivity.DefaultConnectionBuilder
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URI
 
 /**
  * Authorization Code + PKCE (S256) in the system browser, through AppAuth for Android.
@@ -27,11 +23,8 @@ import java.net.URI
  * go to the caller and are never logged here.
  */
 class AppAuthSignInGateway(private val context: Context, private val config: AuthConfig) : SignInGateway {
-    private val connectionBuilder: ConnectionBuilder = if (config.devMode) DevConnectionBuilder else DefaultConnectionBuilder.INSTANCE
-    private val appAuthConfiguration: AppAuthConfiguration = AppAuthConfiguration.Builder()
-        .setConnectionBuilder(connectionBuilder)
-        .setSkipIssuerHttpsCheck(config.devMode)
-        .build()
+    private val connectionBuilder: ConnectionBuilder = connectionBuilderFor(config)
+    private val appAuthConfiguration: AppAuthConfiguration = appAuthConfigurationFor(config)
 
     private var service: AuthorizationService? = null
 
@@ -130,23 +123,5 @@ class AppAuthSignInGateway(private val context: Context, private val config: Aut
     private fun releaseService() {
         service?.dispose()
         service = null
-    }
-
-    /** Dev builds only: allows plain HTTP, but only to the local dev hosts. */
-    private object DevConnectionBuilder : ConnectionBuilder {
-        override fun openConnection(uri: Uri): HttpURLConnection {
-            val plainHttp = uri.scheme == "http"
-            if (uri.scheme != "https" && !(plainHttp && uri.host in AuthConfig.DEV_HOSTS)) {
-                throw IOException("Plain HTTP is allowed only for the local dev hosts")
-            }
-            return (URI(uri.toString()).toURL().openConnection() as HttpURLConnection).apply {
-                connectTimeout = CONNECT_TIMEOUT_MILLIS
-                readTimeout = READ_TIMEOUT_MILLIS
-                instanceFollowRedirects = false
-            }
-        }
-
-        private const val CONNECT_TIMEOUT_MILLIS = 15_000
-        private const val READ_TIMEOUT_MILLIS = 10_000
     }
 }

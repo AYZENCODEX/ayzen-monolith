@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import tech.ayzen.okass.core.auth.SignInGateway
 import tech.ayzen.okass.core.auth.SignInOutcome
 import tech.ayzen.okass.core.auth.StartResult
+import tech.ayzen.okass.session.SessionHolder
 import javax.inject.Inject
 
 @HiltViewModel
@@ -35,17 +36,20 @@ class SignInViewModel @Inject constructor(private val gateway: SignInGateway, pr
     fun onBrowserResult(resultCode: Int, data: Intent?) {
         state = SignInUiState.Exchanging
         gateway.complete(resultCode, data) { outcome ->
-            state = when (outcome) {
-                is SignInOutcome.Success -> {
-                    session.onSignedIn(outcome.tokens)
-                    SignInUiState.SignedIn
-                }
+            when (outcome) {
+                // The session is stored (encrypted) before the screen moves on.
+                is SignInOutcome.Success -> session.onSignedIn(outcome.tokens) { state = SignInUiState.SignedIn }
 
-                SignInOutcome.Cancelled -> SignInUiState.Idle
+                SignInOutcome.Cancelled -> state = SignInUiState.Idle
 
-                is SignInOutcome.Failed -> SignInUiState.Failed(outcome.failure)
+                is SignInOutcome.Failed -> state = SignInUiState.Failed(outcome.failure)
             }
         }
+    }
+
+    /** The session ended (sign-out, expiry, revocation): make the sign-in button usable again. */
+    fun onSessionEnded() {
+        if (state is SignInUiState.SignedIn) state = SignInUiState.Idle
     }
 
     override fun onCleared() {

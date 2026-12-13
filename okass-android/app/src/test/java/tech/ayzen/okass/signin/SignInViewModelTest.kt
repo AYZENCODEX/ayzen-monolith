@@ -3,16 +3,19 @@ package tech.ayzen.okass.signin
 import android.content.Intent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tech.ayzen.okass.core.auth.AuthTokens
+import tech.ayzen.okass.core.auth.SessionState
 import tech.ayzen.okass.core.auth.SignInFailure
 import tech.ayzen.okass.core.auth.SignInGateway
 import tech.ayzen.okass.core.auth.SignInOutcome
+import tech.ayzen.okass.core.auth.SignedOutReason
 import tech.ayzen.okass.core.auth.StartResult
+import tech.ayzen.okass.core.auth.StoredSession
+import tech.ayzen.okass.session.InMemorySessionStore
+import tech.ayzen.okass.session.testHolder
+import tech.ayzen.okass.session.testManager
 
 class SignInViewModelTest {
     private class FakeGateway : SignInGateway {
@@ -35,7 +38,8 @@ class SignInViewModelTest {
     }
 
     private val gateway = FakeGateway()
-    private val session = SessionHolder()
+    private val store = InMemorySessionStore()
+    private val session = testHolder(testManager(store))
     private val viewModel = SignInViewModel(gateway, session)
 
     private fun tokens() = AuthTokens(
@@ -49,7 +53,7 @@ class SignInViewModelTest {
     @Test
     fun startsIdleWithNoSession() {
         assertEquals(SignInUiState.Idle, viewModel.state)
-        assertNull(session.tokens)
+        assertEquals(SessionState.NotRestored, session.state)
     }
 
     @Test
@@ -73,7 +77,7 @@ class SignInViewModelTest {
     }
 
     @Test
-    fun successStoresTokensInMemoryAndStateCarriesNone() {
+    fun successStoresTheSessionAndStateCarriesNoToken() {
         val tokens = tokens()
         viewModel.onBrowserResult(resultCode = -1, data = null)
         assertEquals(SignInUiState.Exchanging, viewModel.state)
@@ -82,7 +86,8 @@ class SignInViewModelTest {
         gateway.pendingComplete!!(SignInOutcome.Success(tokens))
 
         assertEquals(SignInUiState.SignedIn, viewModel.state)
-        assertSame(tokens, session.tokens)
+        assertEquals(SessionState.SignedIn, session.state)
+        assertEquals("ACCESS-SECRET", (store.stored as StoredSession.Found).tokens.accessToken)
         assertFalse(viewModel.state.toString().contains("ACCESS-SECRET"))
     }
 
@@ -91,7 +96,7 @@ class SignInViewModelTest {
         viewModel.onBrowserResult(resultCode = 0, data = null)
         gateway.pendingComplete!!(SignInOutcome.Cancelled)
         assertEquals(SignInUiState.Idle, viewModel.state)
-        assertNull(session.tokens)
+        assertEquals(SessionState.NotRestored, session.state)
     }
 
     @Test
@@ -99,7 +104,7 @@ class SignInViewModelTest {
         viewModel.onBrowserResult(resultCode = -1, data = null)
         gateway.pendingComplete!!(SignInOutcome.Failed(SignInFailure.ACCESS_DENIED))
         assertEquals(SignInUiState.Failed(SignInFailure.ACCESS_DENIED), viewModel.state)
-        assertNull(session.tokens)
+        assertEquals(StoredSession.None, store.stored)
     }
 
     @Test
@@ -112,10 +117,24 @@ class SignInViewModelTest {
     }
 
     @Test
-    fun sessionHolderClearRemovesTokens() {
-        session.onSignedIn(tokens())
-        assertNotNull(session.tokens)
-        session.clear()
-        assertNull(session.tokens)
+    fun endingTheSessionMakesSignInUsableAgain() {
+        viewModel.onBrowserResult(resultCode = -1, data = null)
+        gateway.pendingComplete!!(SignInOutcome.Success(tokens()))
+        assertEquals(SignInUiState.SignedIn, viewModel.state)
+
+        session.signOut()
+        viewModel.onSessionEnded()
+
+        assertEquals(SessionState.SignedOut(SignedOutReason.USER_SIGNED_OUT), session.state)
+        assertEquals(SignInUiState.Idle, viewModel.state)
+        viewModel.onSignInClicked()
+        assertEquals(1, gateway.startCalls)
+    }
+
+    @Test
+    fun endingTheSessionDoesNotInterruptASignInInProgress() {
+        viewModel.onSignInClicked()
+        viewModel.onSessionEnded()
+        assertEquals(SignInUiState.Starting, viewModel.state)
     }
 }

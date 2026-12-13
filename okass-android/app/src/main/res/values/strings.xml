@@ -16,5 +16,10 @@
     <string name="signin_error_invalid_response">AYZEN sent a response this app cannot accept. Check that your device clock is correct and try again.</string>
     <string name="signin_error_no_browser">No supported browser is installed. Install or enable one and try again.</string>
     <string name="signin_error_unknown">Sign-in failed. Try again.</string>
+    <string name="signin_notice_expired">Your session has expired. Sign in again to continue.</string>
+    <string name="signin_notice_revoked">Your session was ended by AYZEN. Sign in again to continue.</string>
+    <string name="signin_notice_rejected">AYZEN did not accept your session. Sign in again to continue.</string>
+    <string name="signin_notice_storage">Saved sign-in data could not be read and was removed. Sign in again.</string>
+    <string name="home_sign_out">Sign out</string>
     <string name="home_environment">Environment: %1$s</string>
 </resources>
