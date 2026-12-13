@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="okass_loading">Loading…</string>
+    <string name="okass_retry">Try again</string>
+    <string name="okass_retrying">Trying again…</string>
+    <string name="okass_offline">No connection. Check your network and try again.</string>
+</resources>

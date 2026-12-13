@@ -8,7 +8,8 @@
 | 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
 | 2 | Native Android foundation | **COMPLETE** — 2A COMPLETE (2026-12-13); 2A–2D COMPLETE (CI, 2026-12-13); Phase 2 gate passed |
 | 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3D code written; Gradle build, device run and live sign-in **UNVERIFIED** (Phase 3 gate NOT passed) (see below) |
-| 4–14 | See roadmap | NOT STARTED |
+| 4 | Design system, navigation and app shell | **IN PROGRESS** — Part 4A code written, build/previews **UNVERIFIED** (see below) |
+| 5–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
 
@@ -662,3 +663,29 @@ Existing coverage already in place: restore, refresh rotation, expiry, revocatio
 - Phase 3 gate items still open: real owner sign-in on a device, logout clearing data on a device, expiry/revocation return to sign-in on a device. Owner must register OIDC client `okass-android` and its redirect URI first.
 
 Next: run CI and an emulator pass for the Phase 3 gate; then Phase 4.
+
+## Part 4A — Theme tokens and base states (2026-12-13)
+
+**Status: PARTIAL.** Code and a colour-contrast check are written. The Gradle build, the Compose unit tests, lint and the Android Studio previews have **not** run (no Android SDK; `dl.google.com` refused).
+
+**Added (`core/designsystem`)**
+- Tokens: `OkassSpacing` (xs 4 to xxl 32, screenPadding 16) provided by `OkassTheme`; `OkassComponentTokens` (48dp touch target, 360dp state width, progress size); Material 3 `Typography` (heavier titles, system font) and `Shapes` (4 to 24dp).
+- Colour fixes: light `secondary` was 4.18:1 against its text colour (needs 4.5:1), so it now uses a deeper emerald. `tertiaryContainer`/`onTertiaryContainer` were the Material default purple, so both themes now define them (used by the offline banner).
+- Components (`state/StateComponents.kt`): `LoadingState`, `ErrorState` (retry optional; `retrying` disables the button so a second tap cannot start a second request), `EmptyState` (no red, no retry; optional action), `RetryButton`, `OfflineBanner` (does not replace content; retry only when the caller can retry). Defaults come from the module's `strings.xml`. None accepts an exception or a server message.
+- Previews (`state/StatePreviews.kt`): 8 previews in light and dark.
+
+**Checks**
+| Check | Result |
+|---|---|
+| Contrast of every text/container pair in both themes, outline against background, computed from the colour values in `OkassTheme.kt` | 0 failures (all 4.5:1 or better; outline 3:1 or better) |
+| Kotlin syntax scan of the new files (Kotlin 2.0.21 front end, unresolved Compose references ignored) | no syntax errors |
+| `OkassThemeTest` (contrast, spacing order, touch target, titles) | written; **NOT RUN** |
+| `./gradlew qualityCheck`, `assembleDebug`, previews in Android Studio | **NOT RUN** |
+
+**Known limits**
+- The existing screens (`HomeScreen`, sign-in) still use their own padding and text styles; moving them to the new components is Part 4B/4C work, not done here.
+- No icons: `material-icons` is not a dependency, and none was added.
+- Offline detection (knowing when to show the banner) is not part of 4A; the banner only renders what the caller tells it.
+
+Next: Part 4B (adaptive app shell and navigation).
+

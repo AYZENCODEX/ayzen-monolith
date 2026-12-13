@@ -6,12 +6,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
 // Brand colours of the OKASS web console (artifacts/ayzen/src/styles/okas.css).
 private val Ink = Color(0xFF0C1B16)
 private val Forest = Color(0xFF14513F)
 private val Emerald = Color(0xFF2E8B6B)
+
+// Emerald is 4.2:1 against white, below the 4.5:1 text minimum, so light-theme secondary uses this deeper shade.
+private val EmeraldDeep = Color(0xFF277D5F)
 private val Mint = Color(0xFFE3F0E9)
 private val Sand = Color(0xFFB98A56)
 private val Cream = Color(0xFFF7F5EF)
@@ -21,12 +25,15 @@ private val LightColors = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = Mint,
     onPrimaryContainer = Ink,
-    secondary = Emerald,
+    secondary = EmeraldDeep,
     onSecondary = Color.White,
     secondaryContainer = Mint,
     onSecondaryContainer = Ink,
     tertiary = Sand,
     onTertiary = Ink,
+    // Used by the offline banner. Set explicitly: the Material default is a purple that is not in the brand.
+    tertiaryContainer = Color(0xFFF4E8D8),
+    onTertiaryContainer = Ink,
     background = Cream,
     onBackground = Ink,
     surface = Color.White,
@@ -58,6 +65,8 @@ private val DarkColors = darkColorScheme(
     onSecondaryContainer = Mint,
     tertiary = Color(0xFFD9B184),
     onTertiary = Ink,
+    tertiaryContainer = Color(0xFF4A3A26),
+    onTertiaryContainer = Color(0xFFF4E8D8),
     background = Ink,
     onBackground = Cream,
     surface = Color(0xFF12231D),
@@ -81,5 +90,12 @@ internal fun okassColorScheme(darkTheme: Boolean): ColorScheme = if (darkTheme) 
 
 @Composable
 fun OkassTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = okassColorScheme(darkTheme), content = content)
+    CompositionLocalProvider(LocalOkassSpacing provides OkassSpacing()) {
+        MaterialTheme(
+            colorScheme = okassColorScheme(darkTheme),
+            typography = OkassTypography,
+            shapes = OkassShapes,
+            content = content,
+        )
+    }
 }
