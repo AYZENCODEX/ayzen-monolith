@@ -423,6 +423,21 @@ export const NAV = Object.freeze([
   { href: "/nexta/salary", label: "Salary", icon: "Wallet", perm: null },
   { href: "/nexta/analytics", label: "Analytics", icon: "BarChart3", perm: "analytics:read" },
   { href: "/nexta/settings", label: "Settings", icon: "Settings", perm: "settings:edit" },
+  // Role views over the same module API: each one is a different cut of data the
+  // viewer is already allowed to read, so the perm here is the read perm the API
+  // enforces, not a new privilege.
+  { href: "/nexta/team", label: "My team", icon: "UsersRound", perm: "user:read" },
+  { href: "/nexta/directory", label: "Directory", icon: "Contact", perm: "profile:read" },
+  { href: "/nexta/interns", label: "Interns", icon: "GraduationCap", perm: "team:manage" },
+  { href: "/nexta/workload", label: "Workload", icon: "Gauge", perm: null },
+  { href: "/nexta/deadlines", label: "Deadlines", icon: "CalendarClock", perm: null },
+  { href: "/nexta/inbox", label: "Inbox", icon: "Bell", perm: null },
+  { href: "/nexta/profile", label: "My profile", icon: "IdCard", perm: null },
+  { href: "/nexta/my-leads", label: "My leads", icon: "Hand", perm: "lead:work" },
+  { href: "/nexta/lead-sources", label: "Lead sources", icon: "Radio", perm: "lead:read" },
+  { href: "/nexta/pow-history", label: "Work log", icon: "History", perm: "pow:log" },
+  { href: "/nexta/pow-standards", label: "Standards", icon: "Ruler", perm: "pow:review" },
+  { href: "/nexta/decisions", label: "Decisions", icon: "GitBranch", perm: "approval:read_all" },
 ]);
 
 /** Nav entries a role may see (null perm = everyone). */

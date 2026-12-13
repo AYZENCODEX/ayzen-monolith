@@ -25,6 +25,21 @@ import {
   type TaskStatus,
 } from "@ayzen/nexta-core";
 import { FALLBACK_NAV, canonicalPath, viewKeyFor, visibleNav, type NextaViewKey } from "./views";
+import { bdt, initialsOf, label, send, useApi } from "./api";
+import {
+  DecisionsView,
+  DeadlinesView,
+  DirectoryView,
+  InboxView,
+  InternsView,
+  LeadSourcesView,
+  MyLeadsView,
+  PowHistoryView,
+  PowStandardsView,
+  ProfileView,
+  TeamView,
+  WorkloadView,
+} from "./panels";
 import "./nexta.css";
 
 /**
@@ -41,7 +56,7 @@ import "./nexta.css";
 
 type NavEntry = { href: string; label: string; perm: string | null };
 
-type Me = {
+export type Me = {
   workspace: { id: number; name: string; module: string; order: number };
   person: { id: number; name: string; role: string; pool: string | null } | null;
   role: Role;
@@ -51,7 +66,7 @@ type Me = {
   limits: { maxInternsPerManager: number; dailyMsgTarget: number; defaultTargetPoints: number };
 };
 
-type Person = {
+export type Person = {
   id: number;
   name: string;
   role: string;
@@ -63,7 +78,7 @@ type Person = {
   joinedDay: string | null;
 };
 
-type Lead = {
+export type Lead = {
   id: number;
   name: string;
   company: string | null;
@@ -78,7 +93,7 @@ type Lead = {
 
 type Pipeline = { total: number; dots: number; sold: number; byStatus: Record<string, number>; conversionPct: number };
 
-type Task = {
+export type Task = {
   id: number;
   title: string;
   brief: string | null;
@@ -91,7 +106,7 @@ type Task = {
   dueDay: string | null;
 };
 
-type PowLog = {
+export type PowLog = {
   id: number;
   personId: number;
   kind: string;
@@ -102,9 +117,9 @@ type PowLog = {
   day: string;
 };
 
-type PowProgress = { person: { id: number; name: string; role: string }; items: Array<{ kind: string; expected: number; actual: number; ok: boolean }> };
+export type PowProgress = { person: { id: number; name: string; role: string }; items: Array<{ kind: string; expected: number; actual: number; ok: boolean }> };
 
-type Approval = {
+export type Approval = {
   id: number;
   kind: string;
   title: string;
@@ -121,7 +136,7 @@ type SalaryRow = {
   salary: { points: number; targetPoints: number; requirementMet: boolean; progressPct: number; base: number; pointsPay: number; total: number };
 };
 
-type TreeNode = { id: number; name: string; role: string; pool: string | null; status: string; children: TreeNode[] };
+export type TreeNode = { id: number; name: string; role: string; pool: string | null; status: string; children: TreeNode[] };
 
 type Analytics = { people: number; leads: number; sold: number; daily: Array<{ day: string; leads: number; sold: number }> };
 
@@ -133,63 +148,10 @@ type Settings = {
   powReviewRequired: boolean;
 } | null;
 
-function useApi<T>(path: string | null): { data: T | null; error: string | null; loading: boolean; reload: () => void } {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(Boolean(path));
-  const [tick, setTick] = useState(0);
-  const reload = useCallback(() => setTick((t) => t + 1), []);
-  useEffect(() => {
-    if (!path) {
-      setLoading(false);
-      return;
-    }
-    let alive = true;
-    setLoading(true);
-    fetch(path, { credentials: "include" })
-      .then(async (r) => {
-        const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-        if (!r.ok) throw new Error(typeof body.error === "string" ? body.error : `request failed (${r.status})`);
-        if (alive) {
-          setData(body as T);
-          setError(null);
-        }
-      })
-      .catch((e: unknown) => {
-        if (alive) setError(e instanceof Error ? e.message : "request failed");
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [path, tick]);
-  return { data, error, loading, reload };
-}
-
-async function send<T = unknown>(path: string, body: unknown, method: "POST" | "PATCH" = "POST"): Promise<T> {
-  const r = await fetch(path, {
-    method,
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!r.ok) throw new Error(typeof json.error === "string" ? json.error : `request failed (${r.status})`);
-  return json as T;
-}
-
-const label = (s: string): string => s.replace(/_/g, " ");
-const bdt = (n: number): string => `৳${Math.round(n).toLocaleString("en-US")}`;
-const initialsOf = (name: string): string =>
-  name
-    .split(" ")
-    .map((s) => s[0] ?? "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
+/**
+ * The fetch hook, the mutator and the three formatters live in ./api.ts so the
+ * role views in ./panels.tsx read the module API through exactly this code.
+ */
 export default function NextaPage() {
   const [location, setLocation] = useLocation();
   const path = canonicalPath(location);
@@ -389,6 +351,30 @@ function View({ view, me, role, onNavigate }: { view: NextaViewKey; me: Me | nul
       return <AnalyticsView />;
     case "settings":
       return <SettingsView limits={me?.limits} role={role} />;
+    case "team":
+      return <TeamView me={me} />;
+    case "directory":
+      return <DirectoryView />;
+    case "interns":
+      return <InternsView me={me} />;
+    case "workload":
+      return <WorkloadView />;
+    case "deadlines":
+      return <DeadlinesView />;
+    case "inbox":
+      return <InboxView onNavigate={onNavigate} />;
+    case "profile":
+      return <ProfileView me={me} />;
+    case "my-leads":
+      return <MyLeadsView me={me} />;
+    case "lead-sources":
+      return <LeadSourcesView />;
+    case "pow-history":
+      return <PowHistoryView />;
+    case "pow-standards":
+      return <PowStandardsView />;
+    case "decisions":
+      return <DecisionsView />;
     default:
       return <OverviewView me={me} onNavigate={onNavigate} />;
   }
