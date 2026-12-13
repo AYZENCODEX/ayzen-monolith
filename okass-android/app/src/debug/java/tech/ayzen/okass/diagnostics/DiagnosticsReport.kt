@@ -51,10 +51,15 @@ object DiagnosticsReport {
         is WorkspaceUiState.Loaded -> when (val result = state.result) {
             is WorkspaceResult.Owner ->
                 "owner, ${result.workspace.status.name.lowercase()}, subscription ${result.subscription.name.lowercase()}"
+
             WorkspaceResult.NotOwner -> "not owner"
+
             WorkspaceResult.NoWorkspace -> "no workspace"
+
             WorkspaceResult.AppNotAllowed -> "app not allowed"
+
             is WorkspaceResult.Unreachable -> "unreachable (${result.cause.name.lowercase()})"
+
             WorkspaceResult.SignedOut -> "signed out"
         }
     }
