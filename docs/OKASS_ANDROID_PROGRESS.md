@@ -6,7 +6,7 @@
 |---|---|---|
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
 | 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
-| 2 | Native Android foundation | **IN PROGRESS** — 2A COMPLETE (2026-12-13); 2B and 2C PARTIAL (code written, build not run); 2D NOT STARTED |
+| 2 | Native Android foundation | **IN PROGRESS** — 2A COMPLETE (2026-12-13); 2B and 2C COMPLETE (CI, 2026-12-13); 2D NOT STARTED |
 | 3–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -434,7 +434,7 @@ Source-only check of the branch with Phase 1 and 2A on `main` at `4fc29d7`. No e
 
 ## Part 2B — Kotlin, Compose, Hilt and modules (2026-12-13)
 
-**Status: PARTIAL.** Code is written. `./gradlew assembleDebug test` has **not run**: the session blocks the Gradle distribution, Google Maven and Maven Central.
+**Status: COMPLETE.** Built and tested in GitHub Actions (the authoring session could not reach the build repositories).
 
 - Modules: `:app` (Hilt application, one Compose activity) and `:core:designsystem` (`OkassTheme`, Material 3 defaults). Other core modules are added when a part needs them.
 - Versions: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.13, Hilt 2.60.1, Compose BOM 2026.12.00, activity 1.13.0. JDK 17 or newer.
@@ -448,14 +448,14 @@ Source-only check of the branch with Phase 1 and 2A on `main` at `4fc29d7`. No e
 |---|---|
 | Version catalog references, XML parse | OK (static only) |
 | `git diff --check` | clean |
-| `./gradlew assembleDebug test` | BLOCKED (hosts not reachable) |
-| Instrumented test on a device | NOT RUN |
+| `./gradlew assembleDebug test` (CI, commit `7a8782e`) | PASS |
+| `connectedDevDebugAndroidTest` (CI emulator, API 35) | PASS |
 
-Next: run the build (locally or in CI), fix any failure, mark 2B COMPLETE, then 2C.
+Next: 2C.
 
 ## Part 2C — Build configs, theme and navigation shell (2026-12-13)
 
-**Status: PARTIAL.** Written on top of the unbuilt 2B at the owner's request. Nothing has been compiled or launched.
+**Status: COMPLETE.** Built in GitHub Actions; the dev build installed and its launch test task passed on an API 35 emulator.
 
 - Flavors `dev`, `staging`, `prod` (dimension `environment`), each with `BuildConfig.API_BASE_URL`. dev and staging get an ID suffix and their own label.
 - API URLs, overridable with `-Pokass.devApiBaseUrl`, `-Pokass.stagingApiBaseUrl`, `-Pokass.prodApiBaseUrl`:
@@ -469,7 +469,11 @@ Next: run the build (locally or in CI), fix any failure, mark 2B COMPLETE, then 
 | Check | Result |
 |---|---|
 | Static: catalog, XML, resource references, YAML, `git diff --check` | OK |
-| `./gradlew assembleDebug test` | BLOCKED (hosts not reachable) |
-| Install and launch on an emulator | NOT RUN |
+| `./gradlew assembleDebug test` (CI, commit `7a8782e`) | PASS |
+| `connectedDevDebugAndroidTest` (CI emulator, API 35, commit `7a8782e`) | PASS |
 
-Next: run the build and launch for 2B and 2C, fix failures, mark both COMPLETE, then 2D.
+CI note: on `80f9508` the push-event emulator job failed twice to resolve the Kotlin Compose plugin while the other jobs resolved it; cause not determined. The workflow now builds before booting the emulator and runs once per PR push.
+
+Still open: the owner confirms the production API URL, application ID and `minSdk`. `AYZEN CI` fails on the same job names on `main`.
+
+Next: 2D — lint/format tasks and `docs/ANDROID_BUILD.md`.
