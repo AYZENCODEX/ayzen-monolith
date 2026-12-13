@@ -46,7 +46,7 @@ function test(name: string, fn: () => void): void {
   }
 }
 
-const SUBDOMAIN_CLIENT_IDS = ["sylo", "ryft", "wisp", "verve", "zynth", "skarn", "fyra", "warde", "okas"]; // W1-P3: fyra was seeded but missing here (stale)
+const SUBDOMAIN_CLIENT_IDS = ["sylo", "ryft", "wisp", "verve", "zynth", "skarn", "fyra", "warde", "okas", "nexta"]; // W1-P3: fyra was seeded but missing here (stale)
 const EXPECTED_CLIENT_IDS = [...SUBDOMAIN_CLIENT_IDS, "workspace"];
 const hostOf = (id: string): string => MODULES.find((m) => m.oidcClientId === id)?.defaultHost ?? `${id}.ayzen.tech`;
 const EXPECTED_SCOPES = ["openid", "profile", "email"];
