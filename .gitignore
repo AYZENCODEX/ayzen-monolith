@@ -14,3 +14,5 @@ coverage/
 # typescript incremental build cache
 *.tsbuildinfo
 .tsbuildinfo
+artifacts/ayzen/dist-demo/
+artifacts/ayzen/shots/

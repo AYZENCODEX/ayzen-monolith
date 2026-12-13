@@ -9,7 +9,11 @@
     "build:module": "vite build --config vite.module.config.ts && node -e \"const m=process.env.VITE_MODULE,f='dist/modules/'+m+'/';require('fs').copyFileSync(f+'index.html',f+'404.html')\"",
     "build:modules": "node build/build-all-modules.mjs",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "demo:dev": "vite --config vite.demo.config.ts",
+    "demo:build": "vite build --config vite.demo.config.ts",
+    "demo:shots": "node scripts/demo-shots.cjs",
+    "demo:bundle": "python3 scripts/demo-bundle.py"
   },
   "devDependencies": {
     "@ayzen/coaching-core": "workspace:*",
