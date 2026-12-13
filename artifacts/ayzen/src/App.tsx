@@ -57,6 +57,24 @@ const CustomButtonsOverlay = lazy(() => import("@/components/custom-buttons-over
 // /status is a tiny utility page but it pulls recharts (~115 KB gzip). Eager
 // import put the whole charts chunk on every first load; lazy keeps it on /status only.
 const StatusPage = lazy(() => import("@/pages/status"));
+// Public token/receipt/callback screens: reachable only by their own URL.
+const EmergencyAccessConfirm = lazy(() => import("@/pages/emergency-access/confirm"));
+const StudentInviteSignup = lazy(() => import("@/pages/user/student-invite-signup"));
+const EmergencyAccessView = lazy(() => import("@/pages/emergency-access/view"));
+const FinanceReceiptPublic = lazy(() => import("@/pages/finance/receipt"));
+const SyloPublicProfile = lazy(() => import("@/pages/sylo/public-profile"));
+const FinanceInvoicePublic = lazy(() => import("@/pages/finance/invoice-public"));
+const FinancePaymentAgreementPublic = lazy(() => import("@/pages/finance/payment-agreement-public"));
+const LocalEntityReceiptPublic = lazy(() => import("@/pages/receipt/local"));
+const KycReceiptPublic = lazy(() => import("@/pages/receipt/kyc"));
+const GameReceiptPublic = lazy(() => import("@/pages/receipt/game"));
+const VaultEntityReceiptPublic = lazy(() => import("@/pages/receipt/entity"));
+const ProjectPnlReceiptPublic = lazy(() => import("@/pages/receipt/project"));
+const TaskSubmissionReceiptPublic = lazy(() => import("@/pages/receipt/task"));
+const VaultCategoryReceiptPublic = lazy(() => import("@/pages/receipt/vault-category"));
+const OidcCallback = lazy(() => import("@/pages/oidc-callback"));
+const ClerkCallback = lazy(() => import("@/pages/clerk-callback"));
+const OidcConsent = lazy(() => import("@/pages/oidc-consent"));
 const OkasAdminPage = lazy(() => import("@/pages/coaching/admin-console"));
 // /admin on the Okass host: the Okass admin portal, never the AYZEN platform admin.
 function OkasAdminHostPageImpl() {
@@ -78,24 +96,7 @@ import Login          from "@/pages/login";
 import Register       from "@/pages/register";
 import ForgotPassword from "@/pages/forgot-password";
 import NotFound       from "@/pages/not-found";
-import EmergencyAccessConfirm from "@/pages/emergency-access/confirm";
-import StudentInviteSignup    from "@/pages/user/student-invite-signup";
-import EmergencyAccessView    from "@/pages/emergency-access/view";
-import FinanceReceiptPublic   from "@/pages/finance/receipt";
-import SyloPublicProfile from "@/pages/sylo/public-profile";
-import FinanceInvoicePublic   from "@/pages/finance/invoice-public";
-import FinancePaymentAgreementPublic from "@/pages/finance/payment-agreement-public";
-import LocalEntityReceiptPublic from "@/pages/receipt/local";
-import KycReceiptPublic from "@/pages/receipt/kyc";
-import GameReceiptPublic from "@/pages/receipt/game";
-import VaultEntityReceiptPublic from "@/pages/receipt/entity";
-import ProjectPnlReceiptPublic  from "@/pages/receipt/project";
-import TaskSubmissionReceiptPublic from "@/pages/receipt/task";
-import VaultCategoryReceiptPublic  from "@/pages/receipt/vault-category";
 // OIDC Roadmap — Season 3, Phase 5b-b: Callback Route.
-import OidcCallback from "@/pages/oidc-callback";
-import ClerkCallback from "@/pages/clerk-callback";
-import OidcConsent from "@/pages/oidc-consent";
 // Single source of truth for post-login landing + the admin/module scope
 // exemption (see that file's header for the /coaching-instead-of-/admin bug).
 import { defeatsModuleScope, resolveDeniedPath, resolvePostLoginPath } from "@/lib/post-login";
@@ -337,40 +338,40 @@ function Router() {
           this route is to establish the session, so it can't require one
           first. Also listed in subdomain-app.ts's ALWAYS_ALLOWED_PREFIXES
           so it renders regardless of which subdomain app is scoped. */}
-      <Route path="/oidc/callback"   component={OidcCallback} />
+      <Route path="/oidc/callback">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><OidcCallback /></Suspense>}</Route>
       {/* W1-P5: return from Google/Facebook/GitHub via this module's own Clerk application. */}
-      <Route path="/clerk/callback"  component={ClerkCallback} />
+      <Route path="/clerk/callback">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><ClerkCallback /></Suspense>}</Route>
       {/* Season 4, Phase 7b — consent screen. Standalone, outside
           ProtectedRoute/AppLayout, same tier as /login and /oidc/callback
           above: see pages/oidc-consent.tsx's own header for why. */}
-      <Route path="/oidc/consent"    component={OidcConsent} />
+      <Route path="/oidc/consent">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><OidcConsent /></Suspense>}</Route>
 
       {/* Feature 16 — Emergency Access. Public, unauthenticated — these
           serve the links mailed to a nominated contact, who may not have
           an AYZEN account at all. Deliberately outside /vault (gated by
           the Vault's own PIN/passkey re-auth) and outside AppLayout/
           ProtectedRoute entirely, same tier as /login. */}
-      <Route path="/emergency-access/confirm/:token" component={EmergencyAccessConfirm} />
+      <Route path="/emergency-access/confirm/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><EmergencyAccessConfirm /></Suspense>}</Route>
       {/* Okass student invite link. Public like /login: the token in the URL is
           the only credential, the page asks for the student's own email and
           password, and the backend does the atomic create-and-link. */}
       <Route path="/student-invite/:token">
-        {(params) => <StudentInviteSignup token={params.token} />}
+        {(params) => <Suspense fallback={<FullScreenLoader label="Loading" />}><StudentInviteSignup token={params.token} /></Suspense>}
       </Route>
-      <Route path="/emergency-access/view/:token"    component={EmergencyAccessView} />
+      <Route path="/emergency-access/view/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><EmergencyAccessView /></Suspense>}</Route>
 
       {/* Finance — public, unauthenticated receipt link for a single ledger
           entry (routes/finance.ts GET /finance/receipt/:token). Same tier as
           the emergency-access links above — anyone with the link can view
           it, no AYZEN account required. */}
-      <Route path="/p/:username" component={SyloPublicProfile} />
-      <Route path="/finance/receipt/:token" component={FinanceReceiptPublic} />
+      <Route path="/p/:username">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><SyloPublicProfile /></Suspense>}</Route>
+      <Route path="/finance/receipt/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><FinanceReceiptPublic /></Suspense>}</Route>
       {/* Phase 5 — Invoices + peer payment gateway + payment agreements.
           Same public, unauthenticated, token-gated tier as the receipt link
           above; the pages themselves prompt for login only at the submit/
           confirm step (see routes/finance-invoices.ts). */}
-      <Route path="/finance/invoice/:token" component={FinanceInvoicePublic} />
-      <Route path="/finance/payment-agreement/:token" component={FinancePaymentAgreementPublic} />
+      <Route path="/finance/invoice/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><FinanceInvoicePublic /></Suspense>}</Route>
+      <Route path="/finance/payment-agreement/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><FinancePaymentAgreementPublic /></Suspense>}</Route>
       {/*
         Same tier as the finance receipt above — public, unauthenticated,
         token-gated "fantastic themed" receipts. See
@@ -378,13 +379,13 @@ function Router() {
         ("Public receipt link" sections) and components/receipt/
         fantastic-receipt-view.tsx for the shared visual shell.
       */}
-      <Route path="/receipt/local/:token"   component={LocalEntityReceiptPublic} />
-      <Route path="/receipt/kyc/:token"     component={KycReceiptPublic} />
-      <Route path="/receipt/game/:token"    component={GameReceiptPublic} />
-      <Route path="/receipt/entity/:token"  component={VaultEntityReceiptPublic} />
-      <Route path="/receipt/project/:token" component={ProjectPnlReceiptPublic} />
-      <Route path="/receipt/task/:token"           component={TaskSubmissionReceiptPublic} />
-      <Route path="/receipt/vault-category/:token" component={VaultCategoryReceiptPublic} />
+      <Route path="/receipt/local/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><LocalEntityReceiptPublic /></Suspense>}</Route>
+      <Route path="/receipt/kyc/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><KycReceiptPublic /></Suspense>}</Route>
+      <Route path="/receipt/game/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><GameReceiptPublic /></Suspense>}</Route>
+      <Route path="/receipt/entity/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><VaultEntityReceiptPublic /></Suspense>}</Route>
+      <Route path="/receipt/project/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><ProjectPnlReceiptPublic /></Suspense>}</Route>
+      <Route path="/receipt/task/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><TaskSubmissionReceiptPublic /></Suspense>}</Route>
+      <Route path="/receipt/vault-category/:token">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><VaultCategoryReceiptPublic /></Suspense>}</Route>
 
       {/* Legacy NFT redirect */}
       <Route path="/nft-marketplace">
