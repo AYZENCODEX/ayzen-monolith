@@ -7,6 +7,7 @@ import { MODULE_IDS } from '@ayzen/module-registry';
 import { designIds, loginIds, emitModuleSite, emitLandingAssets } from '@ayzen/module-registry/landing-designs';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
+import { firstLoadHints, renderFirstLoadHintTags, withoutAlreadyHinted } from './src/lib/first-load-hints';
 
 const rawPort = process.env.PORT ?? '5000';
 
@@ -34,6 +35,33 @@ function moduleSitesPlugin(): Plugin {
   };
 }
 
+
+/**
+ * Adds the first-load hints Vite skips for a dynamically imported app:
+ *   - <link rel="stylesheet"> for the emitted app CSS, so the preload scanner
+ *     fetches it in parallel with the entry chunk instead of discovering it
+ *     only after the entry has executed (one round trip saved before paint);
+ *   - <link rel="modulepreload"> for the App chunk and its static imports, so
+ *     they download alongside the entry instead of after it.
+ * Logic lives in src/lib/first-load-hints.ts and is unit tested there.
+ */
+function firstLoadHintsPlugin(): Plugin {
+  return {
+    name: 'ayzen-first-load-hints',
+    enforce: 'post',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.bundle) return html;
+        const hints = withoutAlreadyHinted(html, firstLoadHints(ctx.bundle, basePath));
+        if (!hints.styles.length && !hints.modulePreloads.length) return html;
+        const tags = renderFirstLoadHintTags(hints);
+        return html.includes('</head>') ? html.replace('</head>', tags + '\n  </head>') : tags + '\n' + html;
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   define: {
@@ -43,6 +71,7 @@ export default defineConfig({
   plugins: [
     react(),
     moduleSitesPlugin(),
+    firstLoadHintsPlugin(),
     tailwindcss(),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== 'production' &&

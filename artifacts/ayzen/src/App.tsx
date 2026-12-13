@@ -54,6 +54,9 @@ const KeyboardShortcuts = lazy(() => import("@/components/keyboard-shortcuts").t
 const CustomButtonsOverlay = lazy(() => import("@/components/custom-buttons-overlay").then(m => ({ default: m.CustomButtonsOverlay })));
 
 // Okass owns /admin on the Okass host (lib/okas-admin.ts) - a module page, so lazy.
+// /status is a tiny utility page but it pulls recharts (~115 KB gzip). Eager
+// import put the whole charts chunk on every first load; lazy keeps it on /status only.
+const StatusPage = lazy(() => import("@/pages/status"));
 const OkasAdminPage = lazy(() => import("@/pages/coaching/admin-console"));
 // /admin on the Okass host: the Okass admin portal, never the AYZEN platform admin.
 function OkasAdminHostPageImpl() {
@@ -72,7 +75,6 @@ function OkasAdminRoute() {
 // ─── Auth pages — eager (users hit these before bundle splits matter) ─────────
 
 import Login          from "@/pages/login";
-import StatusPage     from "@/pages/status";
 import Register       from "@/pages/register";
 import ForgotPassword from "@/pages/forgot-password";
 import NotFound       from "@/pages/not-found";
@@ -327,7 +329,7 @@ function Router() {
       <Route path="/login"           component={Login} />
       <Route path="/register"        component={Register} />
       <Route path="/forgot-password" component={ForgotPassword} />
-      <Route path="/status"          component={StatusPage} />
+      <Route path="/status">{() => <Suspense fallback={<FullScreenLoader label="Loading" />}><StatusPage /></Suspense>}</Route>
       {/* Linkable preview of every error surface: /error/401|expired|403|404|429|500|503|offline */}
       <Route path="/error/:code">{(params) => <ErrorByCode code={params.code} />}</Route>
       {/* OIDC Roadmap — Season 3, Phase 5b-b: Callback Route. Outside

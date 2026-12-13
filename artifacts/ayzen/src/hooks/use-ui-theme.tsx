@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useMemo, R
 import { useLocation } from "wouter";
 import { useAuth } from "./use-auth";
 import { getPalette, applyContrast, type Palette, type PaletteVars } from "@/lib/theme-palettes";
+import { ensureSerifFontLoaded } from "@/lib/serif-font";
 import { findBestPageMatch } from "@/lib/route-config";
 
 export interface UiTheme {
@@ -55,8 +56,10 @@ const ANIM_DURATION_MS: Record<UiTheme["sidebarAnimationSpeed"], string> = {
   off: "0ms", fast: "150ms", normal: "260ms", slow: "420ms",
 };
 
-// Font stacks — no new webfonts fetched at runtime; sans/serif fall back to
-// system stacks so switching is instant with zero network cost.
+// Font stacks. Inter + Space Mono come from the base stylesheet in index.html.
+// The serif face (IBM Plex Serif) is opt-in and only fetched when the serif
+// theme is actually selected (see lib/serif-font.ts), so the default first load
+// carries three font files fewer.
 const FONT_STACKS: Record<UiTheme["fontFamily"], { sans: string; mono: string }> = {
   mono:  { sans: "'Space Mono', 'Inter', monospace, sans-serif", mono: "'Space Mono', monospace" },
   sans:  { sans: "'Inter', system-ui, -apple-system, sans-serif", mono: "'Inter', system-ui, sans-serif" },
@@ -129,6 +132,7 @@ function applyThemeToDom(theme: UiTheme, customThemes: CustomTheme[]) {
   const fonts = FONT_STACKS[theme.fontFamily] ?? FONT_STACKS.mono;
   set("--ui-font-sans", fonts.sans);
   set("--ui-font-mono", fonts.mono);
+  if (theme.fontFamily === "serif") ensureSerifFontLoaded(document);
 
   // Style / corner radius — indirection vars consumed by index.css.
   const radii = RADIUS_SCALE[theme.radius] ?? RADIUS_SCALE.soft;
