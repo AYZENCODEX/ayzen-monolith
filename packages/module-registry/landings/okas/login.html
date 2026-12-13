@@ -194,11 +194,12 @@
 .mis{padding:16px;border-radius:16px;background:#fbfaf6;border:1px solid var(--line)}.mis span{font:600 .85rem var(--sans)}.mis div{height:8px;border-radius:99px;background:#ebe7dc;margin:10px 0 6px;overflow:hidden}.mis i{display:block;height:100%;background:#c9f36b;border-right:2px solid #153b2d;animation:gr 1.4s cubic-bezier(.2,.8,.2,1) both}@keyframes gr{from{width:0!important}}.mis small{color:var(--dim)}
 .zp-logo span{font:800 1.25rem var(--sans);letter-spacing:.16em;color:var(--violet)}.zp-pitch h1{font:800 clamp(2.3rem,4.5vw,3.9rem)/1 var(--sans);letter-spacing:-.03em}.zp-pitch h1 em{font-style:normal;color:#d86743}
 .zp-panel{border-radius:16px;box-shadow:0 30px 70px -36px rgba(21,59,45,.5)}.zp-panel::before{background:linear-gradient(90deg,#153b2d,#c9f36b)}.zp-btn{font-weight:700}.zp-heading h2{font:800 1.7rem var(--sans);letter-spacing:-.01em}
-@media(max-width:899px){.wc{display:none}}@media(prefers-reduced-motion:reduce){.mis i{animation:none}}</style></head>
+@media(max-width:899px){.wc{display:none}}@media(prefers-reduced-motion:reduce){.mis i{animation:none}}#sso[hidden]{display:none}
+</style></head>
 <body style="margin:0;background:#f4f1e9">
 <div class="zp">
 <section class="zp-brand" aria-label="About OKAS"><a class="zp-logo" href="/"><span>OKAS</span><small>coaching, run well</small></a><div class="wc" aria-hidden="true"><div class="av"><b style="--c:#d86743">A</b><b style="--c:#214d3b">R</b><b style="--c:#c9f36b;color:#153b2d">M</b><b style="--c:#65716a">+4</b></div><p class="bub l">Batch B is in at 6 pm. Who is marking attendance?</p><p class="bub r">On it. Fees are all collected.</p><div class="mis"><span>This month&#39;s fees</span><div><i style="width:72%"></i></div><small>18 / 25 paid</small></div></div><div class="zp-pitch"><h1>Coaching,<br><em>run well.</em></h1><p>Sign in to your batches, students, attendance and fees. Your AYZEN account works across every module.</p><div class="zp-status">Passkeys, email codes and new-location checks</div></div></section>
-<main class="zp-stage"><div class="zp-panel" id="panel"></div></main>
+<main class="zp-stage"><div class="zp-panel"><div id="panel"></div><a class="zp-btn zp-ghost zp-block" id="sso" hidden style="margin-top:14px;text-decoration:none">Continue with AYZEN</a></div></main>
 </div>
 <script>
 (function(){
@@ -206,6 +207,7 @@ const $=(s,r=document)=>r.querySelector(s);const root=$("#panel");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const NX=new URLSearchParams(location.search).get("next"),NEXT=NX&&/^\/(?!\/)/.test(NX)?NX:"/portal/home",B="/api/auth/module/v2";let TOKEN=null;
+fetch("/api/auth/module/options").then(r=>r.ok?r.json():null).then(o=>{if(!o||o.oidc!==true)return;const a=document.getElementById("sso");a.href="/portal/sso?next="+encodeURIComponent(NEXT);a.hidden=false}).catch(()=>{});
 async function api(p,b,m){try{const h={"Content-Type":"application/json"};if(TOKEN)h.Authorization="Bearer "+TOKEN;const r=await fetch(B+p,{method:m||"POST",headers:h,body:b?JSON.stringify(b):undefined});let d={};try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,d:d||{}}}catch(e){return{ok:false,status:0,d:{}}}}
 const say=r=>r.status===0?"Could not reach the server. Try again.":r.d.solution||(r.d.code==="INVALID_CREDENTIALS"?"Invalid email or password.":r.d.error)||"Something went wrong.";
 function keep(t,email,name){try{for(const w of[localStorage,sessionStorage]){w.removeItem("ayzen_user");w.removeItem("ayzen_token")}localStorage.setItem("ayzen_token",t);localStorage.setItem("ayzen_user",JSON.stringify({username:name||email.split("@")[0],email}))}catch(e){}TOKEN=t}

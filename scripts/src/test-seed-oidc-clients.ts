@@ -33,6 +33,7 @@
  * Run: npx tsx scripts/src/test-seed-oidc-clients.ts
  */
 import assert from "node:assert/strict";
+import { MODULES } from "../../packages/module-registry/src/index.mjs";
 import { SEED_CLIENTS } from "./oidc-seed-clients-data"; // W1-P3: pure data (no DB import), same array seed-oidc-clients.ts re-exports
 
 function test(name: string, fn: () => void): void {
@@ -45,8 +46,9 @@ function test(name: string, fn: () => void): void {
   }
 }
 
-const SUBDOMAIN_CLIENT_IDS = ["sylo", "ryft", "wisp", "verve", "zynth", "skarn", "fyra", "warde"]; // W1-P3: fyra was seeded but missing here (stale)
+const SUBDOMAIN_CLIENT_IDS = ["sylo", "ryft", "wisp", "verve", "zynth", "skarn", "fyra", "warde", "okas"]; // W1-P3: fyra was seeded but missing here (stale)
 const EXPECTED_CLIENT_IDS = [...SUBDOMAIN_CLIENT_IDS, "workspace"];
+const hostOf = (id: string): string => MODULES.find((m) => m.oidcClientId === id)?.defaultHost ?? `${id}.ayzen.tech`;
 const EXPECTED_SCOPES = ["openid", "profile", "email"];
 
 const subdomainClients = () => SEED_CLIENTS.filter((c) => SUBDOMAIN_CLIENT_IDS.includes(c.clientId));
@@ -68,7 +70,7 @@ test("unique client IDs — no duplicate client_id across the seed list", () => 
 
 test("exact redirect URIs — each subdomain client has exactly one production https://<id>.ayzen.tech/oidc/callback entry", () => {
   for (const c of subdomainClients()) {
-    assert.deepEqual(c.redirectUris, [`https://${c.clientId}.ayzen.tech/oidc/callback`]);
+    assert.deepEqual(c.redirectUris, [`https://${hostOf(c.clientId)}/oidc/callback`]);
   }
 });
 
@@ -77,14 +79,14 @@ test("redirect URIs use https and the ayzen.tech host — no scheme/host drift b
     for (const uri of c.redirectUris) {
       const url = new URL(uri);
       assert.equal(url.protocol, "https:");
-      assert.equal(url.hostname, `${c.clientId}.ayzen.tech`);
+      assert.equal(url.hostname, hostOf(c.clientId));
     }
   }
 });
 
 test("Season 3, Phase 6a-d: exact post-logout redirect URIs — each subdomain client has exactly one production https://<id>.ayzen.tech/ home-page entry", () => {
   for (const c of subdomainClients()) {
-    assert.deepEqual(c.postLogoutRedirectUris, [`https://${c.clientId}.ayzen.tech/`]);
+    assert.deepEqual(c.postLogoutRedirectUris, [`https://${hostOf(c.clientId)}/`]);
   }
 });
 
@@ -139,7 +141,7 @@ test("backchannel logout is now registered for every seeded client, not Sylo alo
     if (c.clientId === "workspace") {
       assert.equal(url.hostname, "ayzen.tech");
     } else {
-      assert.equal(url.hostname, `${c.clientId}.ayzen.tech`);
+      assert.equal(url.hostname, hostOf(c.clientId));
     }
   }
 });

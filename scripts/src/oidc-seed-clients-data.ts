@@ -47,6 +47,7 @@ export const MODULE_CLIENT_SCOPES: Readonly<Record<ModuleId, readonly string[]>>
   warde: BASE_FIRST_PARTY_SCOPES,
   wisp: BASE_FIRST_PARTY_SCOPES,
   zynth: BASE_FIRST_PARTY_SCOPES,
+  okas: BASE_FIRST_PARTY_SCOPES,
 };
 
 const origin = (host: string): string => `https://${host}`;
@@ -77,8 +78,8 @@ const workspaceClient: SeedClient = {
   isFirstParty: true,
 };
 
-/** Historic seed order (kept so dry-run output and diffs stay stable): the eight modules, then workspace. */
-const SEED_ORDER = ["sylo", "ryft", "wisp", "verve", "zynth", "skarn", "fyra", "warde"] as const;
+/** Historic seed order (kept so dry-run output and diffs stay stable): the modules, then workspace. */
+const SEED_ORDER = ["sylo", "ryft", "wisp", "verve", "zynth", "skarn", "fyra", "warde", "okas"] as const;
 
 export const SEED_CLIENTS: SeedClient[] = [
   ...SEED_ORDER.map((id) => {
