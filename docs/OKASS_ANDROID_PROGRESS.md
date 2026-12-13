@@ -649,12 +649,12 @@ Next: Part 3D (auth tests on a device or emulator, debug diagnostics).
 | `OwnerGuardTest` (2) | owner opens; NotOwner, NoWorkspace, AppNotAllowed, SignedOut, both Unreachable and Loading stay closed |
 | `DiagnosticsReportTest` (5, `src/testDebug`) | labels, expiry text, workspace name hidden, a real session snapshot contains no token text |
 
-Existing coverage already in place: restore, refresh rotation, expiry, revocation, sign-out (`SessionManagerTest` 37, `SessionHolderTest`, `WorkspaceViewModelTest`, `SignedOutNoticeTest`).
+Existing coverage already in place: restore, refresh rotation, expiry, revocation, sign-out (`SessionManagerTest` 35, `SessionHolderTest`, `WorkspaceViewModelTest`, `SignedOutNoticeTest`).
 
 **Checks**
 | Check | Result |
 |---|---|
-| `SessionManagerTest` (40), `OwnerGuardTest` (2), `DiagnosticsReportTest` (5)... 45 tests in total, Kotlin 2.0.21 from Gradle's libraries, JUnit 4.13.2, stand-ins for javax.inject and `WorkspaceUiState` | 45 pass |
+| `SessionManagerTest` (38), `OwnerGuardTest` (2), `DiagnosticsReportTest` (5): 45 tests in total, Kotlin 2.0.21 from Gradle's libraries, JUnit 4.13.2, stand-ins for javax.inject and `WorkspaceUiState` | 45 pass |
 | `./gradlew qualityCheck`, `assembleDebug`, `testDebug`, `testRelease`, emulator, live server | **NOT RUN** (no Android SDK; `dl.google.com` refused) |
 
 **Known limits**
@@ -662,4 +662,3 @@ Existing coverage already in place: restore, refresh rotation, expiry, revocatio
 - Phase 3 gate items still open: real owner sign-in on a device, logout clearing data on a device, expiry/revocation return to sign-in on a device. Owner must register OIDC client `okass-android` and its redirect URI first.
 
 Next: run CI and an emulator pass for the Phase 3 gate; then Phase 4.
-
