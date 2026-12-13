@@ -1,7 +1,8 @@
 // lib/okas-admin-nav.ts - the Okass admin console tree, served under /admin on the
 // Okass host.
 //
-// The hierarchy is the one in the approved v4 demo (pages 12-20 + the sidebar sheets):
+// The hierarchy is the one in the approved v4 demo: the Academic record tree (pages 12-20),
+// the operations screens (02-11, 21-29) and the two sidebar states (30 expanded, 31 collapsed).
 //
 //   ACADEMIC
 //     Batch      -> Batch list      -> the selected batch   (only that batch's students)
@@ -9,8 +10,13 @@
 //     Individual -> All students    (one flat list, every student across every batch)
 //     Student    -> Student list    -> the selected student (full student record)
 //     Guardian   -> Guardian list   -> the selected guardian (linked students)
+//     Student hierarchy / Guardian hierarchy (nested academics view)
+//     Attendance analytics / Performance & tests / Exams & results
+//   FINANCE
+//     Revenue & net profit / Expenses / Fees & invoices / Payments / Plans / Orders / Subscriptions
 //   WORKSPACE
-//     Overview / Money / Support    (the admin portal tabs that already existed)
+//     Overview / Money / Support / Users & approvals / Request approvals / Announcements /
+//     SMS messaging / Settings & operations / Audit & security / Roles & permissions
 //
 // Only destinations that really exist are in the tree: no placeholder rows, and the
 // coaching console link is marked external so it never lights up as the current page.
@@ -32,6 +38,26 @@ export type OkasAdminView =
   | { kind: "student"; id: number }
   | { kind: "guardian-list" }
   | { kind: "guardian"; phone: string }
+  // Operations pages (demo 02-11, 21-29). Every one is a real page in the console.
+  | { kind: "accounts" }
+  | { kind: "subscriptions" }
+  | { kind: "orders" }
+  | { kind: "revenue" }
+  | { kind: "expenses" }
+  | { kind: "hierarchy-students" }
+  | { kind: "hierarchy-guardians" }
+  | { kind: "performance" }
+  | { kind: "sms" }
+  | { kind: "settings" }
+  | { kind: "attendance" }
+  | { kind: "exams" }
+  | { kind: "fees" }
+  | { kind: "payments" }
+  | { kind: "plans" }
+  | { kind: "requests" }
+  | { kind: "announcements" }
+  | { kind: "audit" }
+  | { kind: "roles" }
   | { kind: "unknown" };
 
 export interface OkasAdminNavItem {
@@ -64,7 +90,7 @@ export interface OkasAdminNavSection {
 /** Groups whose single row opens a record detail nested underneath it. */
 export const OKAS_ADMIN_RECORD_GROUPS: readonly string[] = Object.freeze(["batch", "teacher", "student", "guardian"]);
 
-/** Sidebar order. ACADEMIC first, exactly as specced, then the pre-existing tabs. */
+/** Sidebar order. ACADEMIC first, exactly as specced, then finance, then the workspace tabs. */
 export const OKAS_ADMIN_NAV: readonly OkasAdminNavSection[] = Object.freeze([
   {
     key: "academic",
@@ -101,6 +127,24 @@ export const OKAS_ADMIN_NAV: readonly OkasAdminNavSection[] = Object.freeze([
         label: "Guardian",
         items: [{ key: "guardian-list", label: "Guardian list", path: "/admin/guardians", permission: "guardian.view" }],
       },
+      { kind: "item", key: "hierarchy-students", label: "Student hierarchy", path: "/admin/hierarchy/students", permission: "students.view" },
+      { kind: "item", key: "hierarchy-guardians", label: "Guardian hierarchy", path: "/admin/hierarchy/guardians", permission: "guardian.view" },
+      { kind: "item", key: "attendance", label: "Attendance analytics", path: "/admin/attendance", permission: "presence.view" },
+      { kind: "item", key: "performance", label: "Performance & tests", path: "/admin/performance", permission: "students.view" },
+      { kind: "item", key: "exams", label: "Exams & results", path: "/admin/exams", permission: "students.view" },
+    ],
+  },
+  {
+    key: "finance",
+    label: "Finance",
+    entries: [
+      { kind: "item", key: "revenue", label: "Revenue & profit", path: "/admin/revenue", permission: "fees.view" },
+      { kind: "item", key: "expenses", label: "Expenses", path: "/admin/expenses", permission: "fees.view" },
+      { kind: "item", key: "fees", label: "Fees & invoices", path: "/admin/fees", permission: "fees.view" },
+      { kind: "item", key: "payments", label: "Payments", path: "/admin/payments", permission: "payments.view" },
+      { kind: "item", key: "plans", label: "Subscription plans", path: "/admin/plans", permission: "subscription.manage" },
+      { kind: "item", key: "orders", label: "Order history", path: "/admin/orders", permission: "subscription.manage" },
+      { kind: "item", key: "subscriptions", label: "Subscriptions & verification", path: "/admin/subscriptions", permission: "subscription.manage" },
     ],
   },
   {
@@ -110,9 +154,46 @@ export const OKAS_ADMIN_NAV: readonly OkasAdminNavSection[] = Object.freeze([
       { kind: "item", key: "overview", label: "Overview", path: "/admin", permission: "admin.view" },
       { kind: "item", key: "money", label: "Money", path: "/admin/money", permission: "fees.view" },
       { kind: "item", key: "support", label: "Support", path: "/admin/support", permission: "admin.view" },
+      { kind: "item", key: "accounts", label: "Users & approvals", path: "/admin/accounts", permission: "admin.view" },
+      { kind: "item", key: "requests", label: "Request approvals", path: "/admin/requests", permission: "requests.view" },
+      { kind: "item", key: "announcements", label: "Announcements", path: "/admin/announcements", permission: "messaging.send" },
+      { kind: "item", key: "sms", label: "SMS messaging", path: "/admin/sms", permission: "messaging.send" },
+      { kind: "item", key: "settings", label: "Settings & operations", path: "/admin/settings", permission: "settings.manage" },
+      { kind: "item", key: "audit", label: "Audit & security", path: "/admin/audit", permission: "admin.view" },
+      { kind: "item", key: "roles", label: "Roles & permissions", path: "/admin/roles", permission: "admin.view" },
     ],
   },
 ]);
+
+/**
+ * Path -> view kind for the flat operations pages. Kept next to the tree so the resolver, the
+ * canonical-path helper and the sidebar can never drift apart: one table, three readers.
+ */
+export const OKAS_ADMIN_FLAT_VIEWS: Readonly<Record<string, Exclude<OkasAdminView["kind"], "unknown">>> = Object.freeze({
+  accounts: "accounts",
+  subscriptions: "subscriptions",
+  orders: "orders",
+  revenue: "revenue",
+  expenses: "expenses",
+  performance: "performance",
+  sms: "sms",
+  settings: "settings",
+  attendance: "attendance",
+  exams: "exams",
+  fees: "fees",
+  payments: "payments",
+  plans: "plans",
+  requests: "requests",
+  announcements: "announcements",
+  audit: "audit",
+  roles: "roles",
+});
+
+/** `/admin/hierarchy/<which>` -> the hierarchy view it addresses. */
+const HIERARCHY_VIEWS: Readonly<Record<string, "hierarchy-students" | "hierarchy-guardians">> = Object.freeze({
+  students: "hierarchy-students",
+  guardians: "hierarchy-guardians",
+});
 
 const POSITIVE_INT = /^[1-9]\d{0,15}$/;
 
@@ -142,6 +223,13 @@ export function resolveOkasAdminView(location: string): OkasAdminView {
   const parts = path.split("/").filter(Boolean);
   if (parts[0] !== "admin") return { kind: "unknown" };
   const [, section, param, ...rest] = parts;
+
+  // /admin/hierarchy/<students|guardians> is the only two-segment page.
+  if (section === "hierarchy") {
+    if (rest.length > 0 || param === undefined) return { kind: "unknown" };
+    const kind = HIERARCHY_VIEWS[param];
+    return kind ? { kind } : { kind: "unknown" };
+  }
   if (rest.length > 0) return { kind: "unknown" };
 
   switch (section) {
@@ -178,8 +266,11 @@ export function resolveOkasAdminView(location: string): OkasAdminView {
       const phone = safeDecode(param);
       return phone === null ? { kind: "unknown" } : { kind: "guardian", phone };
     }
-    default:
-      return { kind: "unknown" };
+    default: {
+      if (param !== undefined || section === undefined) return { kind: "unknown" };
+      const kind = OKAS_ADMIN_FLAT_VIEWS[section];
+      return kind ? ({ kind } as OkasAdminView) : { kind: "unknown" };
+    }
   }
 }
 
@@ -210,8 +301,14 @@ export function okasAdminViewPath(view: OkasAdminView): string {
       return "/admin/guardians";
     case "guardian":
       return `/admin/guardians/${encodeURIComponent(view.phone)}`;
+    case "hierarchy-students":
+      return "/admin/hierarchy/students";
+    case "hierarchy-guardians":
+      return "/admin/hierarchy/guardians";
     case "unknown":
       return "/admin";
+    default:
+      return `/admin/${view.kind}`;
   }
 }
 
@@ -238,8 +335,11 @@ export function okasAdminActiveItem(view: OkasAdminView): string | null {
       return "money";
     case "support":
       return "support";
-    default:
+    case "unknown":
       return null;
+    default:
+      // Every flat operations view keys its sidebar row by its own kind.
+      return view.kind;
   }
 }
 

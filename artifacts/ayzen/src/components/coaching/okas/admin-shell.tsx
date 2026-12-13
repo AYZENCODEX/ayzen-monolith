@@ -11,6 +11,8 @@ import { Link, useLocation } from "wouter";
 import {
   Bell,
   ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -45,6 +47,8 @@ import { Av, fmtInt, initials } from "@/components/coaching/okas/admin-ui";
 import "@/styles/okas-admin.css";
 
 const OPEN_KEY = "okas.admin.nav.open";
+/** Sidebar collapsed state (demo page 31). Persisted so the choice survives a reload. */
+const COLLAPSE_KEY = "okas.admin.nav.collapsed";
 
 export type AdminShellProps = {
   view: OkasAdminView;
@@ -67,6 +71,14 @@ const GROUP_ICONS: Record<string, ReactNode> = {
   money: <Wallet size={14} />,
   support: <LifeBuoy size={14} />,
 };
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function readOpen(): Record<string, boolean> {
   try {
@@ -243,6 +255,18 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
   const counts = useNavCounts();
   const overview = useAdminOverview(30);
   const [open, setOpen] = useState<Record<string, boolean>>(() => (typeof localStorage === "undefined" ? {} : readOpen()));
+  const [collapsed, setCollapsed] = useState<boolean>(() => (typeof localStorage === "undefined" ? false : readCollapsed()));
+  const toggleCollapsed = () => {
+    setCollapsed((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+      } catch {
+        /* private mode: the sidebar still collapses for this session */
+      }
+      return next;
+    });
+  };
   const [drawer, setDrawer] = useState(false);
   const [q, setQ] = useState("");
 
@@ -351,8 +375,8 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
 
   return (
     <div className="oax">
-      <div className="oax-shell">
-        <aside className="oax-side">
+      <div className="oax-shell" data-collapsed={collapsed ? "true" : undefined}>
+        <aside className="oax-side" data-collapsed={collapsed ? "true" : undefined}>
           <div className="oax-brand">
             <OkassLogo height={22} tone="reversed" />
             <div>
@@ -363,9 +387,19 @@ export function AdminShell({ view, title, sub, recordLabel, children }: AdminShe
                 <i /> owner console
               </div>
             </div>
+            <button
+              type="button"
+              className="oax-collapse"
+              onClick={toggleCollapsed}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+            >
+              {collapsed ? <ChevronsRight size={13} /> : <ChevronsLeft size={13} />}
+            </button>
           </div>
 
-          <Link href="/admin" className="oax-ws">
+          <Link href="/admin" className="oax-ws" title="Workspace overview">
             <span className="oax-ws-tile">{initials(ws.name)}</span>
             <span style={{ minWidth: 0 }}>
               <span className="oax-ws-name">{ws.name}</span>
