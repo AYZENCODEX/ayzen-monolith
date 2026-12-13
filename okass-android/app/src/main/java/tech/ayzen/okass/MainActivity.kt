@@ -10,18 +10,20 @@ import tech.ayzen.okass.core.designsystem.OkassTheme
 import tech.ayzen.okass.navigation.OkassApp
 import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInViewModel
+import tech.ayzen.okass.workspace.WorkspaceViewModel
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val signInViewModel: SignInViewModel by viewModels()
     private val sessionViewModel: SessionViewModel by viewModels()
+    private val workspaceViewModel: WorkspaceViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             OkassTheme {
-                OkassApp(signInViewModel, sessionViewModel)
+                OkassApp(signInViewModel, sessionViewModel, workspaceViewModel)
             }
         }
     }

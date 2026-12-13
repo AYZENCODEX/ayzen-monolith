@@ -1,0 +1,36 @@
+package tech.ayzen.okass.di
+
+import android.os.Handler
+import android.os.Looper
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import tech.ayzen.okass.BuildConfig
+import tech.ayzen.okass.core.auth.SessionManager
+import tech.ayzen.okass.core.workspace.HttpApiTransport
+import tech.ayzen.okass.core.workspace.HttpWorkspaceRepository
+import tech.ayzen.okass.core.workspace.WorkspaceRepository
+import tech.ayzen.okass.workspace.WorkspaceExecutors
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object WorkspaceModule {
+    @Provides
+    @Singleton
+    fun provideWorkspaceRepository(session: SessionManager): WorkspaceRepository =
+        HttpWorkspaceRepository(session, HttpApiTransport(BuildConfig.API_BASE_URL))
+
+    @Provides
+    @Singleton
+    fun provideWorkspaceExecutors(): WorkspaceExecutors {
+        val mainHandler = Handler(Looper.getMainLooper())
+        return WorkspaceExecutors(
+            io = Executors.newCachedThreadPool { runnable -> Thread(runnable, "okass-workspace").apply { isDaemon = true } },
+            main = Executor { mainHandler.post(it) },
+        )
+    }
+}

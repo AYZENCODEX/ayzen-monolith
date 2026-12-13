@@ -24,6 +24,7 @@ import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInRoute
 import tech.ayzen.okass.signin.SignInViewModel
 import tech.ayzen.okass.signin.signedOutNotice
+import tech.ayzen.okass.workspace.WorkspaceViewModel
 
 /** Routes exist only for screens that are implemented. */
 private const val SIGN_IN_ROUTE = "signin"
@@ -31,7 +32,7 @@ private const val HOME_ROUTE = "home"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OkassApp(signInViewModel: SignInViewModel, sessionViewModel: SessionViewModel) {
+fun OkassApp(signInViewModel: SignInViewModel, sessionViewModel: SessionViewModel, workspaceViewModel: WorkspaceViewModel) {
     val session = sessionViewModel.state
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -41,14 +42,20 @@ fun OkassApp(signInViewModel: SignInViewModel, sessionViewModel: SessionViewMode
             // Reading the saved session takes a moment; do not flash the sign-in screen at someone who is signed in.
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
-            AppNavigation(session, signInViewModel, sessionViewModel::signOut, Modifier.padding(padding))
+            AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel::signOut, Modifier.padding(padding))
         }
     }
 }
 
 /** The session decides the screen: signing in, signing out, expiry and revocation all arrive here as a state change. */
 @Composable
-private fun AppNavigation(session: SessionState, signInViewModel: SignInViewModel, onSignOut: () -> Unit, modifier: Modifier) {
+private fun AppNavigation(
+    session: SessionState,
+    signInViewModel: SignInViewModel,
+    workspaceViewModel: WorkspaceViewModel,
+    onSignOut: () -> Unit,
+    modifier: Modifier,
+) {
     val navController = rememberNavController()
     val signedIn = session == SessionState.SignedIn
     val startRoute = remember { if (signedIn) HOME_ROUTE else SIGN_IN_ROUTE }
@@ -66,6 +73,9 @@ private fun AppNavigation(session: SessionState, signInViewModel: SignInViewMode
             val notice = (session as? SessionState.SignedOut)?.let { signedOutNotice(it.reason) }
             SignInRoute(viewModel = signInViewModel, notice = notice)
         }
-        composable(HOME_ROUTE) { HomeScreen(onSignOut = onSignOut) }
+        composable(HOME_ROUTE) {
+            LaunchedEffect(signedIn) { if (signedIn) workspaceViewModel.start() }
+            HomeScreen(state = workspaceViewModel.state, onReload = workspaceViewModel::reload, onSignOut = onSignOut)
+        }
     }
 }

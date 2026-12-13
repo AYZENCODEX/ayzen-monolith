@@ -19,3 +19,4 @@ rootProject.name = "okass-android"
 include(":app")
 include(":core:auth")
 include(":core:designsystem")
+include(":core:workspace")

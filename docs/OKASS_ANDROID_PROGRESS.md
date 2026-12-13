@@ -7,7 +7,7 @@
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
 | 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
 | 2 | Native Android foundation | **COMPLETE** — 2A COMPLETE (2026-12-13); 2A–2D COMPLETE (CI, 2026-12-13); Phase 2 gate passed |
-| 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Part 3A code written, build and live sign-in **UNVERIFIED** (see below) |
+| 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3C code written; Gradle build and live sign-in **UNVERIFIED** (see below) |
 | 4–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -589,3 +589,45 @@ Next: push the branch and read the CI result, complete the owner actions, then t
 
 Next: resolve the merge conflict and read the CI result; then Part 3C (`/coaching/me`, owner guard, network-failure state).
 
+## Part 3C — Workspace bootstrap and owner guard (2026-12-13)
+
+**Status: PARTIAL.** Code and JVM tests are written; the tests for the new logic pass in a stand-in harness. The Gradle build, Spotless, Android lint, the Compose screen and a call to a real server have **not** run.
+
+**Server behavior followed (read in `routes/coaching.ts`, `coaching-billing.ts`, `lib/coaching-access.ts`, migration 132)**
+- `GET /api/coaching/me`: 200 `{workspace:{id,name,planKey,status}, role, nav}`; 404 `needsSetup` when there is no workspace; 403 `CLIENT_NOT_ALLOWED`.
+- Workspace status is `active` or `paused`. The roadmap's "suspended workspace" is `paused`.
+- `/me` says nothing about expiry. `lapsed` comes from `GET /api/coaching/subscription`, which only the owner may read, so it is called after the role check.
+
+**Added**
+- `core/workspace` (new module): `WorkspaceRepository`, `WorkspaceResult`, `HttpWorkspaceRepository`, `HttpApiTransport`, one-retry 401 handling through `SessionManager`, strict response parsing. Dependency: `kotlinx-serialization-json` 1.13.0 (Apache-2.0, tree parser only, no compiler plugin). Retrofit is left for the Phase 5 API client.
+- App: `WorkspaceViewModel`, `WorkspaceModule`, `HomeScreen` with one screen per state, explicit `INTERNET` permission.
+- `qualityCheck` includes `:core:workspace`.
+
+**States**
+| Server answer | Screen |
+|---|---|
+| owner, active, not lapsed | Workspace name |
+| `status` other than `active` | Name plus "Workspace paused" |
+| `lapsed: true` | Name plus "Subscription expired" (shown with "paused" if both) |
+| subscription unreadable | Name plus "Subscription not checked" |
+| role other than `owner` | Owners only |
+| 404 `needsSetup` | No workspace yet (the app never creates one) |
+| 403 `CLIENT_NOT_ALLOWED` | App not allowed |
+| no answer | Can't reach OKASS (session kept) |
+| other errors, unreadable body | OKASS has a problem |
+
+The workspace is held in memory only and dropped when the session ends; a late answer is ignored.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `HttpWorkspaceRepositoryTest` (14), `WorkspaceViewModelTest` (5), `SessionHolderTest` (6) with Kotlin 2.0.21 from Gradle's libraries, JUnit 4.13.2 and stand-ins for ViewModel, Compose state and Hilt | 25 pass |
+| `HttpApiTransport` against a local Python server: bearer header, 404 body, redirect not followed | as expected |
+| `./gradlew qualityCheck`, `assembleDebug`, emulator test, device, live server | **NOT RUN** (no Android SDK; `dl.google.com` refused) |
+
+**Known limits**
+- The server picks the lowest workspace id for a user, so an assistant there who owns another workspace is refused (F6).
+- The state is read once per session and on "Check again"; later screens must still handle `WORKSPACE_PAUSED` on writes.
+- `HomeScreen.kt`, the Hilt wiring and the new module's Gradle file are unchecked until CI runs.
+
+Next: Part 3D (auth tests on a device or emulator, debug diagnostics).

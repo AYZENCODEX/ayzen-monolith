@@ -2,8 +2,7 @@
 <resources>
     <string name="app_name">OKASS</string>
     <string name="brand_name">okass</string>
-    <string name="home_title">Owner console</string>
-    <string name="home_body">You are signed in. Workspace and owner checks arrive in a later part.</string>
+    <string name="home_body">Owner access confirmed. Business screens arrive in a later part.</string>
     <string name="signin_title">Sign in to OKASS</string>
     <string name="signin_body">Use your AYZEN account. A browser window opens to sign you in.</string>
     <string name="signin_button">Sign in with AYZEN</string>
@@ -22,4 +21,22 @@
     <string name="signin_notice_storage">Saved sign-in data could not be read and was removed. Sign in again.</string>
     <string name="home_sign_out">Sign out</string>
     <string name="home_environment">Environment: %1$s</string>
+    <string name="workspace_loading">Loading your workspace…</string>
+    <string name="workspace_reload">Check again</string>
+    <string name="workspace_paused_title">Workspace paused</string>
+    <string name="workspace_paused_body">You can view information, but changes are blocked until the workspace is active again.</string>
+    <string name="subscription_expired_title">Subscription expired</string>
+    <string name="subscription_expired_body">New enrolments and guardian alerts are on hold until the subscription is renewed.</string>
+    <string name="subscription_unknown_title">Subscription not checked</string>
+    <string name="subscription_unknown_body">The subscription status could not be read. Check again in a moment.</string>
+    <string name="workspace_not_owner_title">Owners only</string>
+    <string name="workspace_not_owner_body">This app is for the institute owner. Your account has a different role.</string>
+    <string name="workspace_none_title">No workspace yet</string>
+    <string name="workspace_none_body">This account has no OKASS workspace. Set one up on the OKASS website, then check again.</string>
+    <string name="workspace_app_blocked_title">App not allowed</string>
+    <string name="workspace_app_blocked_body">The server does not accept this app yet. Contact support.</string>
+    <string name="workspace_offline_title">Can’t reach OKASS</string>
+    <string name="workspace_offline_body">Check your connection, then try again. You are still signed in.</string>
+    <string name="workspace_server_title">OKASS has a problem</string>
+    <string name="workspace_server_body">The server could not answer this request. Try again later.</string>
 </resources>

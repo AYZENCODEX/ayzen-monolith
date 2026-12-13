@@ -40,5 +40,7 @@ tasks.register("qualityCheck") {
         ":core:auth:test",
         ":core:designsystem:lint",
         ":core:designsystem:test",
+        ":core:workspace:lint",
+        ":core:workspace:test",
     )
 }

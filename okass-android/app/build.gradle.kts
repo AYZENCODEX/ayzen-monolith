@@ -114,6 +114,7 @@ android {
 dependencies {
     implementation(project(":core:auth"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:workspace"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel)
