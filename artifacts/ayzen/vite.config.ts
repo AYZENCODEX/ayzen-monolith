@@ -75,6 +75,22 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
+    // The app chunk was a single ~1.1 MB file that every authenticated page had to
+    // download and parse before first paint. Splitting the heavy, rarely-changing
+    // vendors out of it keeps the app chunk small and lets the browser fetch the
+    // chart and vendor code in parallel (and reuse it across deploys, since these
+    // chunk hashes stay stable).
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/node_modules[\\/](recharts|d3-[a-z]+|victory-vendor|react-smooth|internals)[\\/]/.test(id)) return 'charts';
+          if (/node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'react-vendor';
+          if (/node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/.test(id)) return 'ui-vendor';
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     port,
