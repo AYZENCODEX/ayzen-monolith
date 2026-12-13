@@ -27,7 +27,7 @@ import tech.ayzen.okass.core.designsystem.OkassComponentTokens
 import tech.ayzen.okass.core.designsystem.OkassDesign
 import tech.ayzen.okass.core.designsystem.R
 
-/**
+/*
  * Base states every data screen must show. They carry no business text of their own: callers pass the words, and the
  * defaults are generic. None of them accepts a raw exception or server message, so internals are not shown by accident.
  */
