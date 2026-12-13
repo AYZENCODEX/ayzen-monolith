@@ -14,13 +14,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import tech.ayzen.okass.R
 import tech.ayzen.okass.home.HomeScreen
+import tech.ayzen.okass.signin.SignInRoute
+import tech.ayzen.okass.signin.SignInViewModel
 
 /** Routes exist only for screens that are implemented. */
+private const val SIGN_IN_ROUTE = "signin"
 private const val HOME_ROUTE = "home"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OkassApp() {
+fun OkassApp(signInViewModel: SignInViewModel) {
     val navController = rememberNavController()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -28,9 +31,17 @@ fun OkassApp() {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = HOME_ROUTE,
+            startDestination = SIGN_IN_ROUTE,
             modifier = Modifier.padding(padding),
         ) {
+            composable(SIGN_IN_ROUTE) {
+                SignInRoute(
+                    viewModel = signInViewModel,
+                    onSignedIn = {
+                        navController.navigate(HOME_ROUTE) { popUpTo(SIGN_IN_ROUTE) { inclusive = true } }
+                    },
+                )
+            }
             composable(HOME_ROUTE) { HomeScreen() }
         }
     }

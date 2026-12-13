@@ -32,5 +32,13 @@ spotless {
 tasks.register("qualityCheck") {
     group = "verification"
     description = "Format check, Android lint and unit tests for all modules."
-    dependsOn("spotlessCheck", ":app:lint", ":app:test", ":core:designsystem:lint", ":core:designsystem:test")
+    dependsOn(
+        "spotlessCheck",
+        ":app:lint",
+        ":app:test",
+        ":core:auth:lint",
+        ":core:auth:test",
+        ":core:designsystem:lint",
+        ":core:designsystem:test",
+    )
 }

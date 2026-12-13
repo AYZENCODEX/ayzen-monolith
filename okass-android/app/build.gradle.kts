@@ -29,6 +29,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Public client registered on the AYZEN server. Not a secret: there is no client secret in this app.
+        buildConfigField("String", "OIDC_CLIENT_ID", "\"okass-android\"")
     }
 
     buildFeatures {
@@ -49,6 +51,16 @@ android {
                 apiBaseUrl("okass.devApiBaseUrl", "http://10.0.2.2:3000", httpsOnly = false),
             )
             buildConfigField("String", "ENVIRONMENT", "\"dev\"")
+            // Run `adb reverse tcp:3000 tcp:3000` so the phone browser and the app reach the server as localhost.
+            buildConfigField(
+                "String",
+                "OIDC_ISSUER_URL",
+                apiBaseUrl("okass.devIssuerUrl", "http://localhost:3000", httpsOnly = false),
+            )
+            // The redirect scheme is the application ID, so each build only receives its own sign-in result.
+            // PROVISIONAL until the owner registers this exact redirect URI for client `okass-android`.
+            manifestPlaceholders["appAuthRedirectScheme"] = "tech.ayzen.okass.dev"
+            buildConfigField("String", "OIDC_REDIRECT_URI", "\"tech.ayzen.okass.dev:/oauth2redirect\"")
         }
         create("staging") {
             dimension = "environment"
@@ -61,6 +73,15 @@ android {
                 apiBaseUrl("okass.stagingApiBaseUrl", "https://staging.invalid", httpsOnly = true),
             )
             buildConfigField("String", "ENVIRONMENT", "\"staging\"")
+            buildConfigField(
+                "String",
+                "OIDC_ISSUER_URL",
+                apiBaseUrl("okass.stagingIssuerUrl", "https://staging.invalid", httpsOnly = true),
+            )
+            // The redirect scheme is the application ID, so each build only receives its own sign-in result.
+            // PROVISIONAL until the owner registers this exact redirect URI for client `okass-android`.
+            manifestPlaceholders["appAuthRedirectScheme"] = "tech.ayzen.okass.staging"
+            buildConfigField("String", "OIDC_REDIRECT_URI", "\"tech.ayzen.okass.staging:/oauth2redirect\"")
         }
         create("prod") {
             dimension = "environment"
@@ -71,6 +92,16 @@ android {
                 apiBaseUrl("okass.prodApiBaseUrl", "https://api.ayzen.tech", httpsOnly = true),
             )
             buildConfigField("String", "ENVIRONMENT", "\"prod\"")
+            // PROVISIONAL: the owner confirms the production issuer (AYZEN_OIDC_ISSUER on the server).
+            buildConfigField(
+                "String",
+                "OIDC_ISSUER_URL",
+                apiBaseUrl("okass.prodIssuerUrl", "https://api.ayzen.tech", httpsOnly = true),
+            )
+            // The redirect scheme is the application ID, so each build only receives its own sign-in result.
+            // PROVISIONAL until the owner registers this exact redirect URI for client `okass-android`.
+            manifestPlaceholders["appAuthRedirectScheme"] = "tech.ayzen.okass"
+            buildConfigField("String", "OIDC_REDIRECT_URI", "\"tech.ayzen.okass:/oauth2redirect\"")
         }
     }
 
@@ -81,9 +112,11 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:auth"))
     implementation(project(":core:designsystem"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.viewmodel)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

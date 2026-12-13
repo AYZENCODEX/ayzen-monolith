@@ -60,6 +60,18 @@ Dev APK: `app/build/outputs/apk/dev/debug/app-dev-debug.apk`. Lint reports: `app
 - staging and prod accept `https` URLs only.
 - Never put secrets in these properties or anywhere else in the app: an APK can be unpacked.
 
+## Sign-in settings
+
+Each build has an OIDC issuer URL and a redirect URI. Neither is a secret. Setup on the server is in `docs/OKASS_ANDROID_OIDC_SETUP.md`.
+
+| Flavor | Issuer URL (default) | Override property | Redirect URI |
+|---|---|---|---|
+| `dev` | `http://localhost:3000` | `okass.devIssuerUrl` | `tech.ayzen.okass.dev:/oauth2redirect` |
+| `staging` | `https://staging.invalid` (no server yet) | `okass.stagingIssuerUrl` | `tech.ayzen.okass.staging:/oauth2redirect` |
+| `prod` | `https://api.ayzen.tech` (unconfirmed) | `okass.prodIssuerUrl` | `tech.ayzen.okass:/oauth2redirect` |
+
+The client id is `okass-android`. For dev builds run `adb reverse tcp:3000 tcp:3000` so the app and the phone browser reach the server as `localhost`.
+
 ## CI
 
 `.github/workflows/okass-android.yml` runs `qualityCheck` and `assembleDebug`, uploads the dev debug APK (artifact `okass-dev-debug-apk`, kept 14 days), then installs and tests the dev build on an API 35 emulator.

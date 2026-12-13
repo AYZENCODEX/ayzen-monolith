@@ -1,6 +1,7 @@
 package tech.ayzen.okass
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,7 +15,8 @@ class MainActivityTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launchShowsHomeScreen() {
-        compose.onNodeWithText(compose.activity.getString(R.string.home_title)).assertIsDisplayed()
+    fun launchShowsSignInScreen() {
+        compose.onNodeWithText(compose.activity.getString(R.string.signin_title)).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.signin_button)).assertIsDisplayed().assertIsEnabled()
     }
 }

@@ -7,7 +7,8 @@
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
 | 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
 | 2 | Native Android foundation | **COMPLETE** — 2A COMPLETE (2026-12-13); 2A–2D COMPLETE (CI, 2026-12-13); Phase 2 gate passed |
-| 3–14 | See roadmap | NOT STARTED |
+| 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Part 3A code written, build and live sign-in **UNVERIFIED** (see below) |
+| 4–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
 
@@ -501,3 +502,42 @@ Not checked: a physical phone, a visual review of the screens, and `docs/ANDROID
 Open for the owner: production API URL, application ID, `minSdk` 26.
 
 Next: Phase 3, Part 3A. Before it: register the OIDC client `okass-android`, choose the redirect URI and confirm the issuer URL.
+
+## Part 3A — OIDC sign-in with PKCE (2026-12-13)
+
+**Status: PARTIAL.** The sign-in code is written and checked as far as this environment allows. The roadmap's done-condition (a real account completes the browser flow and receives tokens) is **BLOCKED** on owner actions and a real build. Branch `feat/okass-android-phase-02-foundation`; not pushed from this session.
+
+**Flow used (Phase 0/1 verified in source, not run end to end):** OIDC Authorization Code + PKCE S256, public client `okass-android`, system browser, scopes `openid profile email`. Library: AppAuth-Android 0.11.1 (Apache-2.0; the newest published release, 2022 — unmaintained upstream, so watch for Android-version issues). AppAuth generates `state`, `nonce` and the PKCE verifier, checks `state` on return, and validates the ID token (issuer, audience, expiry, nonce) against the discovery document. No client secret, no password endpoint, no mock login.
+
+**Added**
+- `okass-android/core/auth` (new module): `AuthConfig` (issuer must be https; plain http only for `localhost`/`10.0.2.2` in dev), `AuthTokens` (`toString` never prints a token), `SignInGateway` contract, `AppAuthSignInGateway` (discovery, browser intent, code exchange; staging/prod refuse an issuer different from the configured one), `AuthFailureClassifier`.
+- App: `SignInViewModel`, `SignInScreen`/`SignInRoute`, `SessionHolder` (tokens in memory only), `AuthModule` (Hilt), sign-in as the start route, then home. Build config per flavor: `OIDC_ISSUER_URL`, `OIDC_REDIRECT_URI`, `OIDC_CLIENT_ID`, and the AppAuth redirect scheme placeholder (the application ID).
+- Catalog: `appauth` 0.11.1, `lifecycle-viewmodel` 2.11.0. `qualityCheck` now includes `:core:auth` lint and tests.
+- Tests: `AuthConfigTest`, `AuthTokensTest`, `AuthFailureClassifierTest` (core:auth); `SignInViewModelTest` and two `BuildConfigTest` cases (app); the instrumented launch test now expects the sign-in screen.
+- Docs: `docs/OKASS_ANDROID_OIDC_SETUP.md` (exact owner configuration), `docs/ANDROID_BUILD.md` (sign-in settings).
+
+**Not in 3A (by design):** secure token storage, restore, refresh and logout (3B); `/coaching/me` and the owner guard (3C); diagnostics screen and device tests (3D). Tokens live in memory, so closing the app means signing in again.
+
+| Check | Result |
+|---|---|
+| ktlint 1.8.0 (the version Spotless uses) with `okass-android/.editorconfig` on all `okass-android` `*.kt` and `*.gradle.kts` | exit 0, no findings |
+| `AuthConfig` + `AuthTokens` compiled with kotlinc 2.4.21 and the assertions of `AuthConfigTest`/`AuthTokensTest` run | all pass |
+| `AppAuthSignInGateway` + classifier type-checked with kotlinc 2.4.21 against hand-written stubs of the AppAuth 0.11.1 signatures (read from the 0.11.1 tag) | compiles; stubs prove Kotlin usage only, not Android behavior |
+| `SignInViewModel` + `SessionHolder` run with stand-ins for Compose state, ViewModel and Hilt, using the scenarios of `SignInViewModelTest` | all pass |
+| `./gradlew qualityCheck`, `assembleDebug`, emulator launch test | **NOT RUN** — no Android SDK or Google Maven access in this environment. Runs in GitHub Actions once the branch is pushed. |
+| Real sign-in with an AYZEN account | **BLOCKED** (owner actions below; also needs a device or emulator) |
+
+**Known risks**
+- Compile-time risks I could not rule out without the Android toolchain: AGP 9 DSL `manifestPlaceholders` in product flavors, and AppAuth 0.11.1 with `targetSdk` 37. CI will show either.
+- `AuthorizationManagementActivity` and the redirect receiver come from AppAuth's manifest; the lint run may report on them.
+- If the server's `iss` differs from the issuer the build was configured with, staging and prod builds stop with a configuration error by design.
+- ID token validation checks `iat` within ten minutes of the device clock; a wrong device clock fails sign-in (the message says so).
+- The sign-in screen has not been looked at on a device.
+
+**Owner actions (details in `docs/OKASS_ANDROID_OIDC_SETUP.md`)**
+1. Confirm the production issuer URL (`AYZEN_OIDC_ISSUER` / `APP_URL`).
+2. Register client `okass-android` with the redirect URIs `tech.ayzen.okass:/oauth2redirect` (and `.dev`, `.staging` if used) and scopes `openid profile email`.
+3. Make sure `COACHING_OIDC_CLIENT_IDS` allows `okass-android` and that the Phase 1 changes are deployed.
+4. Confirm the application ID `tech.ayzen.okass` (the redirect scheme follows it).
+
+Next: push the branch and read the CI result, complete the owner actions, then try a real sign-in. After that, Part 3B (token storage and session lifecycle).
