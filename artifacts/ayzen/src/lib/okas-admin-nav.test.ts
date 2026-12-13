@@ -21,20 +21,68 @@ import {
   resolveOkasAdminView,
 } from "./okas-admin-nav";
 
-test("the sidebar keeps the specced order: Academic groups first, then Workspace", () => {
+test("the sidebar keeps the specced order: the Academic record tree leads", () => {
   assert.deepEqual(
     OKAS_ADMIN_NAV.map((s) => s.label),
-    ["Academic", "Workspace"],
+    ["Academic", "Finance", "Workspace"],
   );
   assert.deepEqual(
-    OKAS_ADMIN_NAV[0].entries.map((e) => e.label),
+    OKAS_ADMIN_NAV[0].entries.slice(0, 5).map((e) => e.label),
     ["Batch", "Teacher", "Individual", "Student", "Guardian"],
   );
-  assert.deepEqual(
-    OKAS_ADMIN_NAV[1].entries.map((e) => e.label),
-    ["Overview", "Money", "Support"],
-  );
   assert.deepEqual(OKAS_ADMIN_RECORD_GROUPS, ["batch", "teacher", "student", "guardian"]);
+});
+
+test("all 31 demo pages are routable under /admin", () => {
+  // 12 record screens + the 19 operations screens from the approved v4 demo (02-11, 21-29).
+  const expected: Array<[string, string]> = [
+    ["/admin", "overview"],
+    ["/admin/money", "money"],
+    ["/admin/support", "support"],
+    ["/admin/batches", "batch-list"],
+    ["/admin/batches/7", "batch"],
+    ["/admin/teachers", "teacher-list"],
+    ["/admin/teachers/3", "teacher"],
+    ["/admin/students/individual", "individual"],
+    ["/admin/students", "student-list"],
+    ["/admin/students/41", "student"],
+    ["/admin/guardians", "guardian-list"],
+    ["/admin/guardians/01712345678", "guardian"],
+    ["/admin/hierarchy/students", "hierarchy-students"],
+    ["/admin/hierarchy/guardians", "hierarchy-guardians"],
+    ["/admin/attendance", "attendance"],
+    ["/admin/performance", "performance"],
+    ["/admin/exams", "exams"],
+    ["/admin/revenue", "revenue"],
+    ["/admin/expenses", "expenses"],
+    ["/admin/fees", "fees"],
+    ["/admin/payments", "payments"],
+    ["/admin/plans", "plans"],
+    ["/admin/orders", "orders"],
+    ["/admin/subscriptions", "subscriptions"],
+    ["/admin/accounts", "accounts"],
+    ["/admin/requests", "requests"],
+    ["/admin/announcements", "announcements"],
+    ["/admin/sms", "sms"],
+    ["/admin/settings", "settings"],
+    ["/admin/audit", "audit"],
+    ["/admin/roles", "roles"],
+  ];
+  assert.equal(expected.length, 31);
+  for (const [path, kind] of expected) {
+    const view = resolveOkasAdminView(path);
+    assert.equal(view.kind, kind, `${path} must open the ${kind} page`);
+    // ...and the view must render the same path back, so a link and its page never drift.
+    assert.equal(okasAdminViewPath(view), path, `${kind} must render ${path}`);
+  }
+  // Every operations row also has to be reachable from the sidebar itself.
+  const sidebarPaths = OKAS_ADMIN_NAV.flatMap((sec) =>
+    sec.entries.flatMap((e) => ("items" in e ? e.items.map((i) => i.path) : [e.path])),
+  );
+  for (const path of expected.map(([p]) => p)) {
+    if (path === "/admin/batches/7" || path === "/admin/teachers/3" || path === "/admin/students/41" || path === "/admin/guardians/01712345678") continue;
+    assert.ok(sidebarPaths.includes(path), `${path} is missing from the sidebar`);
+  }
 });
 
 test("every sidebar row points inside /admin and resolves to a real page", () => {
@@ -152,5 +200,28 @@ test("path and view round-trip", () => {
   ] as const;
   for (const v of views) {
     assert.deepEqual(resolveOkasAdminView(okasAdminViewPath(v)), v);
+  }
+});
+
+test("the /admin dispatcher has a page for every routable view kind", async () => {
+  // A path that resolves but has no case in the switch renders the unknown page, which is how
+  // a "19 pages done" claim quietly turns into 12. Pin the dispatcher against the tree.
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  // Run from artifacts/ayzen (the app package); the dispatcher lives beside this lib.
+  const source = fs.readFileSync(path.resolve(process.cwd(), "src/pages/coaching/admin-console.tsx"), "utf8");
+  const kinds = new Set<string>();
+  for (const section of OKAS_ADMIN_NAV) {
+    for (const entry of section.entries) {
+      if ("items" in entry) for (const item of entry.items) kinds.add(item.key);
+      else kinds.add(entry.key);
+    }
+  }
+  kinds.add("batch");
+  kinds.add("teacher");
+  kinds.add("student");
+  kinds.add("guardian");
+  for (const kind of kinds) {
+    assert.ok(source.includes(`case "${kind}":`), `/admin has no page for the "${kind}" view`);
   }
 });

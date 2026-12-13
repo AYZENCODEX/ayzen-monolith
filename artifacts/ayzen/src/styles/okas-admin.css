@@ -1586,3 +1586,96 @@
     width: 120px;
   }
 }
+
+/* ---------------- collapsed sidebar (demo page 31) ----------------
+   The tree keeps its icons and drops every label, so a coordinator who knows the shapes can
+   work on a narrow screen. The state is a data attribute on the shell so the content column
+   reflows with it instead of overlapping. */
+
+.oax-collapse {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cfe0d7;
+  cursor: pointer;
+}
+
+.oax-collapse:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #fff;
+}
+
+.oax-shell[data-collapsed="true"] {
+  grid-template-columns: 66px minmax(0, 1fr);
+}
+
+.oax-side[data-collapsed="true"] {
+  padding: 14px 8px 12px;
+  gap: 10px;
+  align-items: center;
+}
+
+.oax-side[data-collapsed="true"] .oax-brand {
+  justify-content: center;
+  padding: 4px 0 8px;
+  width: 100%;
+}
+
+.oax-side[data-collapsed="true"] .oax-brand > div,
+.oax-side[data-collapsed="true"] .oax-ws > span:not(.oax-ws-tile),
+.oax-side[data-collapsed="true"] .oax-ws > svg,
+.oax-side[data-collapsed="true"] .oax-nav-label,
+.oax-side[data-collapsed="true"] .oax-row-t,
+.oax-side[data-collapsed="true"] .oax-count,
+.oax-side[data-collapsed="true"] .oax-chev,
+.oax-side[data-collapsed="true"] .oax-plan,
+.oax-side[data-collapsed="true"] .oax-who > div,
+.oax-side[data-collapsed="true"] .oax-who > a {
+  display: none;
+}
+
+.oax-side[data-collapsed="true"] .oax-collapse {
+  margin-left: 0;
+}
+
+.oax-side[data-collapsed="true"] .oax-ws {
+  justify-content: center;
+  padding: 6px;
+}
+
+.oax-side[data-collapsed="true"] .oax-nav {
+  width: 100%;
+}
+
+.oax-side[data-collapsed="true"] .oax-nav-sec {
+  margin-bottom: 6px;
+}
+
+.oax-side[data-collapsed="true"] .oax-nav-sec + .oax-nav-sec {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 6px;
+}
+
+.oax-side[data-collapsed="true"] .oax-row {
+  justify-content: center;
+  padding: 7px 0;
+}
+
+.oax-side[data-collapsed="true"] .oax-nav-sub {
+  display: none;
+}
+
+.oax-side[data-collapsed="true"] .oax-who {
+  justify-content: center;
+  padding-top: 6px;
+}
+
+.oax-side[data-collapsed="true"] .oax-side-foot {
+  align-items: center;
+}

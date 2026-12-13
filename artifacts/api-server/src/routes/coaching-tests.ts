@@ -118,7 +118,9 @@ router.get("/tests/:id", async (req, res) => {
     FROM coaching_enrollments e
     JOIN coaching_students s ON s.id = e.student_id
     LEFT JOIN coaching_test_results r ON r.test_id = ${id}::int AND r.student_id = s.id
-    WHERE e.batch_id = ${Number(test.batch_id)}::int AND e.status = 'active'
+      AND r.workspace_id = ${m.workspaceId}::int
+    WHERE e.workspace_id = ${m.workspaceId}::int AND s.workspace_id = ${m.workspaceId}::int
+      AND e.batch_id = ${Number(test.batch_id)}::int AND e.status = 'active'
     ORDER BY s.full_name ASC
   `);
 
@@ -211,6 +213,16 @@ router.patch("/tests/:id", async (req, res) => {
   if (!check.ok) return res.status(400).json({ error: "Check the form", errors: check.errors });
   const v = check.value as { title: string; testDate: string; maxMarks: number; topicId: number | null };
 
+  // A topic id from the body is a cross-tenant reference unless it is proven to sit in this test's
+  // batch: the create path validates it, the edit path used to trust it.
+  if (v.topicId !== null) {
+    const tp = await db.execute(sql`
+      SELECT id FROM coaching_batch_topics
+      WHERE id = ${v.topicId}::int AND batch_id = ${Number(row.batch_id)}::int AND workspace_id = ${m.workspaceId}::int
+    `);
+    if (tp.rows.length === 0) return res.status(400).json({ error: "Topic is not in this batch", code: "BAD_TOPIC" });
+  }
+
   await db.execute(sql`
     UPDATE coaching_tests
     SET title = ${v.title}, test_date = ${v.testDate}, max_marks = ${v.maxMarks}::int,
@@ -222,7 +234,7 @@ router.patch("/tests/:id", async (req, res) => {
 
 /** DELETE /coaching/tests/:id — removes the paper and its marks. */
 router.delete("/tests/:id", async (req, res) => {
-  const m = await requireCoachingPermission(req, res, "messaging.send", { write: true });
+  const m = await requireCoachingPermission(req, res, "settings.manage", { write: true });
   if (!m) return;
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid test id" });
@@ -256,7 +268,8 @@ router.post("/tests/:id/marks", async (req, res) => {
   const roster = await db.execute(sql`
     SELECT e.student_id, s.full_name FROM coaching_enrollments e
     JOIN coaching_students s ON s.id = e.student_id
-    WHERE e.batch_id = ${test.batch_id}::int AND e.status = 'active'
+    WHERE e.workspace_id = ${m.workspaceId}::int AND s.workspace_id = ${m.workspaceId}::int
+      AND e.batch_id = ${test.batch_id}::int AND e.status = 'active'
   `);
   const names = new Map<number, string>();
   for (const r of roster.rows as Array<{ student_id: number; full_name: string }>) {
@@ -348,13 +361,33 @@ router.post("/tests/:id/results/:studentId/file", async (req, res) => {
     ? req.body.fileName.trim().slice(0, 160)
     : "result";
 
+  // Tenant gate: the test must belong to the caller's workspace and the student must be on this
+  // test's batch roster. Without both, the INSERT ... ON CONFLICT below could land a row in another
+  // workspace (arbitrary test_id) or overwrite another tenant's result row for the same pair.
+  const t = await db.execute(sql`
+    SELECT id, batch_id FROM coaching_tests WHERE id = ${id}::int AND workspace_id = ${m.workspaceId}::int
+  `);
+  const test = t.rows[0] as { id: number; batch_id: number } | undefined;
+  if (!test) return res.status(404).json({ error: "Test not found" });
+
+  const roster = await db.execute(sql`
+    SELECT e.student_id FROM coaching_enrollments e
+    JOIN coaching_students s ON s.id = e.student_id
+    WHERE e.workspace_id = ${m.workspaceId}::int AND s.workspace_id = ${m.workspaceId}::int
+      AND e.batch_id = ${test.batch_id}::int AND e.status = 'active'
+  `);
+  const onRoster = (roster.rows as Array<{ student_id: number }>).some((r) => Number(r.student_id) === studentId);
+  if (!onRoster) return res.status(400).json({ error: "Student is not active in this batch", code: "NOT_ON_ROSTER" });
+
   const up = await db.execute(sql`
     INSERT INTO coaching_test_results (workspace_id, test_id, student_id, marks, file_url, file_name, entered_by)
-    VALUES (${m.workspaceId}::int, ${id}::int, ${studentId}::int, NULL, ${fileUrl}, ${fileName}, ${m.userId}::int)
+    VALUES (${m.workspaceId}::int, ${test.id}::int, ${studentId}::int, NULL, ${fileUrl}, ${fileName}, ${m.userId}::int)
     ON CONFLICT (test_id, student_id) DO UPDATE
       SET file_url = EXCLUDED.file_url, file_name = EXCLUDED.file_name, updated_at = now()
+      WHERE coaching_test_results.workspace_id = ${m.workspaceId}::int
     RETURNING id
   `);
+  if (up.rows.length === 0) return res.status(409).json({ error: "Result belongs to another workspace", code: "RESULT_CONFLICT" });
   return res.json({ ok: true, id: (up.rows[0] as { id: number }).id, fileUrl, fileName });
 });
 

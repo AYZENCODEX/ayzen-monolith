@@ -1985,3 +1985,8 @@ a.okas-stat:hover { border-color: var(--ok-line-2); box-shadow: var(--ok-shadow-
 .okas .okas-admin-console .okas-drawer-head { border-bottom-color: #173029; }
 .okas .okas-admin-console .okas-drawer-foot { background: #123027; border-top-color: #173029; }
 .okas .okas-admin-console .okas-drawer .okas-btn { background: #174636; border-color: #1F5A45; color: #EAF3EE; }
+
+/* Okass logo: the mark + outlined wordmark replaces the old text-only brand name. */
+.okas-brand{gap:12px;align-items:center}
+.okas-brand-name{display:none}
+.oax-brand-lock{display:flex;align-items:center;gap:8px}
