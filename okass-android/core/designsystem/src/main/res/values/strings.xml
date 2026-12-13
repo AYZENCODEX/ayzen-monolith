@@ -7,9 +7,12 @@
     <string name="okass_value_missing">—</string>
     <string name="okass_value_missing_description">Not available</string>
     <string name="okass_clear">Clear</string>
+    <string name="okass_clear_description">Clear %1$s</string>
     <string name="okass_cancel">Cancel</string>
     <string name="okass_working">Working…</string>
     <string name="okass_select_dates">Select dates</string>
     <string name="okass_apply">Apply</string>
     <string name="okass_date_range">%1$s – %2$s</string>
+    <string name="okass_date_range_description">Date range: %1$s</string>
+    <string name="okass_select_dates_description">Date range: not selected. Opens a calendar.</string>
 </resources>

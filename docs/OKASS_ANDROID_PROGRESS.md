@@ -725,3 +725,43 @@ Next: Part 4C (reusable components).
 **Tests**: `DateRangeTest` (3). Compose and semantics tests are Part 4D.
 
 Next: Part 4D (accessibility and Compose tests, Phase 4 gate).
+
+## Part 4D — Accessibility and Compose tests (2026-12-13)
+
+**Status: PARTIAL.** Code, previews and tests are written and formatted. The Gradle build, lint, the JVM tests and every instrumented Compose test have **not** run (no Android SDK here; `dl.google.com`, `maven.google.com` and `services.gradle.org` all refuse connections). The Phase 4 gate is therefore **not met**.
+
+**Accessibility changes (`core/designsystem`)**
+- `SearchField`: the Clear button now has the description "Clear <field label>", so a screen reader says which field it clears.
+- `DateRangeSelector`: the button is described as "Date range: <dates>", or "Date range: not selected. Opens a calendar." before a choice.
+- Checked in source and left as is: 48dp minimum touch targets (`RetryButton`, `OfflineBanner` retry, `DateRangeSelector`, `ListRow`; chips and text buttons use Material's interactive-size minimum), polite live regions on loading, error and offline states, merged reading of `MetricTile`, `ListRow` and error states, decorative navigation icons (`contentDescription = null`, the label names the destination), `MetricTile` null spoken as "Not available".
+
+**Previews**: all shared components already had light and dark previews (4A, 4C). Added `app/.../navigation/ShellPreviews.kt`: the shell at 360dp (light and dark), 700dp (rail) and 1000dp (drawer), the Account tab, and the no-navigation state.
+
+**Tests written**
+| File | Kind | Covers |
+|---|---|---|
+| `core/designsystem/src/androidTest/.../component/ComponentSemanticsTest.kt` (12) | instrumented | MetricTile merge, null shows dash and "Not available" and no zero, click only when given; card click; ListRow role and 48dp target, non-clickable row merged; chip selection and target; search clear button; confirmation dialog confirm, cancel and busy; date selector description and Apply disabled until both ends picked |
+| `core/designsystem/src/androidTest/.../state/StateSemanticsTest.kt` (10) | instrumented | live regions; retry runs once, absent when not offered, disabled while retrying; empty state has no retry; offline banner keeps content and retry rules |
+| `app/src/androidTest/.../navigation/OkassShellAccessibilityTest.kt` (5) | instrumented | bottom bar, rail and drawer: destinations named, selected state, 48dp targets, tab role, top bar title, icons carry no extra description |
+| `OkassThemeTest` +1 | JVM | text colours used by components (onSurface, onSurfaceVariant, primary, error) on background, surface, card and dialog surfaces, both themes, 4.5:1 |
+
+Build files: `core/designsystem/build.gradle.kts` gains the instrumentation runner and androidTest dependencies from the existing version catalog (no new library, no new version).
+
+**Checks**
+| Check | Result |
+|---|---|
+| ktlint 1.8.0 on all `*.kt` and `*.kts` with the project `.editorconfig` | clean |
+| kotlinc 2.4.21 over the changed files, Compose and Android classes unresolved | no syntax errors (all other errors are unresolved-type cascades) |
+| Contrast, computed by hand for the component text and surface pairs | all 4.5:1 or better except light `secondary` on `surfaceContainerHighest` (4.44:1); no component draws secondary as text today |
+| `git diff --check` | clean |
+| `./gradlew qualityCheck`, `testDebug`, `connectedDebugAndroidTest`, `lint` | **NOT RUN** |
+| TalkBack on a device, narrow phone and tablet emulators | **NOT RUN** |
+
+**Known risks until a build runs**
+- Test APIs were written from memory of the current Compose test library: `v2.createComposeRule`, `assertTouchHeightIsAtLeast`, `SemanticsMatcher.keyNotDefined`. A compile error there is a one-line fix.
+- Assertions that depend on Material internals may need adjusting: the tab role on `NavigationBarItem`, the merged-text matches, and finding dialog nodes.
+- A failing touch-target assertion would point at a real component fix, not a test fix.
+
+**To finish the Phase 4 gate**: push the branch and let the `OKASS Android` CI run (`build`, `launch`), then run `./gradlew :core:designsystem:connectedDebugAndroidTest :app:connectedDevDebugAndroidTest` on an emulator, then open the app on a phone and a tablet emulator with TalkBack on.
+
+Next: Phase 4 gate review; then Phase 5 only after the gate passes.

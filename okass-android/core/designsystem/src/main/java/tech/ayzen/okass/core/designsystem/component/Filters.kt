@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import tech.ayzen.okass.core.designsystem.OkassDesign
 import tech.ayzen.okass.core.designsystem.R
@@ -60,7 +62,13 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, label: String, m
         trailingIcon = if (query.isEmpty()) {
             null
         } else {
-            { TextButton(onClick = { onQueryChange("") }) { Text(stringResource(R.string.okass_clear)) } }
+            {
+                val clearDescription = stringResource(R.string.okass_clear_description, label)
+                TextButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.semantics { contentDescription = clearDescription },
+                ) { Text(stringResource(R.string.okass_clear)) }
+            }
         },
     )
 }

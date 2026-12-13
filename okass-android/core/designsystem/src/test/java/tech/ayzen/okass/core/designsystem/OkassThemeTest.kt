@@ -55,6 +55,32 @@ class OkassThemeTest {
         }
     }
 
+    /** The components draw these colours as text on these surfaces: cards, dialogs and plain screens. */
+    @Test
+    fun textOnTheSurfacesComponentsUseMeetsTheMinimumInBothThemes() {
+        for (dark in listOf(false, true)) {
+            val s = okassColorScheme(dark)
+            val surfaces = mapOf(
+                "background" to s.background,
+                "surface" to s.surface,
+                "card (surfaceContainerHighest)" to s.surfaceContainerHighest,
+                "dialog (surfaceContainerHigh)" to s.surfaceContainerHigh,
+            )
+            val text = mapOf(
+                "onSurface" to s.onSurface,
+                "onSurfaceVariant" to s.onSurfaceVariant,
+                "primary (text buttons)" to s.primary,
+                "error (error titles)" to s.error,
+            )
+            for ((surfaceName, surface) in surfaces) {
+                for ((textName, color) in text) {
+                    val ratio = contrast(color, surface)
+                    assertTrue("$textName on $surfaceName (dark=$dark) is $ratio:1, needs 4.5:1", ratio >= 4.5)
+                }
+            }
+        }
+    }
+
     @Test
     fun borderColoursAreVisibleAgainstTheBackground() {
         for (dark in listOf(false, true)) {

@@ -15,6 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import tech.ayzen.okass.core.designsystem.OkassComponentTokens
 import tech.ayzen.okass.core.designsystem.R
 import java.time.format.DateTimeFormatter
@@ -25,14 +27,21 @@ import java.time.format.FormatStyle
 fun DateRangeSelector(range: DateRange?, onRangeChange: (DateRange) -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-    OutlinedButton(onClick = { open = true }, modifier = modifier.heightIn(min = OkassComponentTokens.minTouchTarget)) {
-        Text(
-            if (range == null) {
-                stringResource(R.string.okass_select_dates)
-            } else {
-                stringResource(R.string.okass_date_range, formatter.format(range.start), formatter.format(range.end))
-            },
-        )
+    val text = if (range == null) {
+        stringResource(R.string.okass_select_dates)
+    } else {
+        stringResource(R.string.okass_date_range, formatter.format(range.start), formatter.format(range.end))
+    }
+    val description = if (range == null) {
+        stringResource(R.string.okass_select_dates_description)
+    } else {
+        stringResource(R.string.okass_date_range_description, text)
+    }
+    OutlinedButton(
+        onClick = { open = true },
+        modifier = modifier.heightIn(min = OkassComponentTokens.minTouchTarget).semantics { contentDescription = description },
+    ) {
+        Text(text)
     }
     if (open) {
         DateRangeDialog(
