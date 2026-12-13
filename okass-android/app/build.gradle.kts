@@ -43,7 +43,11 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             // 10.0.2.2 is the build machine as seen from the Android emulator.
-            buildConfigField("String", "API_BASE_URL", apiBaseUrl("okass.devApiBaseUrl", "http://10.0.2.2:3000", httpsOnly = false))
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                apiBaseUrl("okass.devApiBaseUrl", "http://10.0.2.2:3000", httpsOnly = false),
+            )
             buildConfigField("String", "ENVIRONMENT", "\"dev\"")
         }
         create("staging") {
@@ -51,13 +55,21 @@ android {
             applicationIdSuffix = ".staging"
             versionNameSuffix = "-staging"
             // No staging server exists yet; .invalid never resolves.
-            buildConfigField("String", "API_BASE_URL", apiBaseUrl("okass.stagingApiBaseUrl", "https://staging.invalid", httpsOnly = true))
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                apiBaseUrl("okass.stagingApiBaseUrl", "https://staging.invalid", httpsOnly = true),
+            )
             buildConfigField("String", "ENVIRONMENT", "\"staging\"")
         }
         create("prod") {
             dimension = "environment"
             // PROVISIONAL: the server code's default API host, not yet confirmed by the owner.
-            buildConfigField("String", "API_BASE_URL", apiBaseUrl("okass.prodApiBaseUrl", "https://api.ayzen.tech", httpsOnly = true))
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                apiBaseUrl("okass.prodApiBaseUrl", "https://api.ayzen.tech", httpsOnly = true),
+            )
             buildConfigField("String", "ENVIRONMENT", "\"prod\"")
         }
     }

@@ -29,7 +29,16 @@ jobs:
         run: |
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0"
-      - run: ./gradlew assembleDebug test --no-daemon
+      - name: Format check, lint and unit tests
+        run: ./gradlew qualityCheck --continue --no-daemon
+      - name: Build debug APKs
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload the dev debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: okass-dev-debug-apk
+          path: okass-android/app/build/outputs/apk/dev/debug/*.apk
+          retention-days: 14
 
   # Installs the dev build on an emulator and launches it.
   launch:
