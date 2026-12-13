@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { MESSAGE_LIMITS, MESSAGE_TEMPLATES, isIsoDate, todayInDhaka } from "@ayzen/coaching-core";
 import { requireAuth } from "../middlewares/auth";
+import { sensitiveWriteLimiter } from "../middlewares/security";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { enqueueMessage } from "../lib/coaching-messaging";
 
@@ -157,7 +158,7 @@ router.delete("/coaching/message-templates/:id", requireAuth, async (req, res): 
 const BROADCAST_MAX = 500;
 
 /** POST /coaching/broadcast { audience: "all" | "batch", batchId?, body, preview? } — one announcement to each student's primary guardian. */
-router.post("/coaching/broadcast", requireAuth, async (req, res): Promise<void> => {
+router.post("/coaching/broadcast", requireAuth, sensitiveWriteLimiter, async (req, res): Promise<void> => {
   const m = await requireCoachingPermission(req, res, "settings.manage", { write: true });
   if (!m) return;
   const b = (req.body ?? {}) as Record<string, unknown>;
