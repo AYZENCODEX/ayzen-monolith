@@ -6,7 +6,7 @@
 |---|---|---|
 | 0 | Verified repository map and API matrix | **COMPLETE** (source-level; 2026-12-12) |
 | 1 | Auth/authorization proof and API contract | **IN PROGRESS** — split into 1A–1D below; **1A, 1B, 1C, 1D-X, 1D-Y COMPLETE** (2026-12-12); items needing Express/PostgreSQL stay BLOCKED (list at the end of 1D-Y) |
-| 2 | Native Android foundation | **IN PROGRESS** — 2A COMPLETE (2026-12-13); 2B and 2C COMPLETE (CI, 2026-12-13); 2D NOT STARTED |
+| 2 | Native Android foundation | **COMPLETE** — 2A COMPLETE (2026-12-13); 2A–2D COMPLETE (CI, 2026-12-13); Phase 2 gate passed |
 | 3–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -477,3 +477,27 @@ CI note: on `80f9508` the push-event emulator job failed twice to resolve the Ko
 Still open: the owner confirms the production API URL, application ID and `minSdk`. `AYZEN CI` fails on the same job names on `main`.
 
 Next: 2D — lint/format tasks and `docs/ANDROID_BUILD.md`.
+
+## Part 2D — Quality tasks and build doc (2026-12-13)
+
+**Status: COMPLETE.**
+
+- Format: Spotless 8.12.0 with ktlint 1.8.0 (`spotlessCheck`, `spotlessApply`), rules in `okass-android/.editorconfig`.
+- `qualityCheck` = format check, Android lint and unit tests. CI runs it, then `assembleDebug`, and uploads the dev debug APK.
+- `docs/ANDROID_BUILD.md`: setup, commands, environments, CI.
+
+## Phase 2 gate (checked at `9232e63`, GitHub Actions clean checkout)
+
+| Criterion | Result |
+|---|---|
+| `./gradlew assembleDebug` from a clean checkout | PASS |
+| `./gradlew test` | PASS (run through `qualityCheck`) |
+| Installs and launches on an emulator | PASS (`connectedDevDebugAndroidTest`, API 35) |
+| No production secrets, signing keys or paid SDKs | PASS (review of `okass-android/`) |
+| Monolith install/build scripts unchanged by Phase 2 | PASS |
+
+Not checked: a physical phone, a visual review of the screens, and `docs/ANDROID_BUILD.md` followed by hand on a new machine.
+
+Open for the owner: production API URL, application ID, `minSdk` 26.
+
+Next: Phase 3, Part 3A. Before it: register the OIDC client `okass-android`, choose the redirect URI and confirm the issuer URL.
