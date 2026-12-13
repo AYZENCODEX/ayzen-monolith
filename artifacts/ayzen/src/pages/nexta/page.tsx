@@ -25,7 +25,10 @@ import {
   type TaskStatus,
 } from "@ayzen/nexta-core";
 import { FALLBACK_NAV, canonicalPath, viewKeyFor, visibleNav, type NextaViewKey } from "./views";
-import { bdt, initialsOf, label, send, useApi } from "./api";
+import { groupNav, matchNavEntry } from "./nav";
+import { NextaSidebar } from "./Sidebar";
+import { Search } from "lucide-react";
+import { bdt, initialsOf, label, send, useApi, type ApiState } from "./api";
 import {
   DecisionsView,
   DeadlinesView,
@@ -158,50 +161,39 @@ export default function NextaPage() {
   const viewKey = viewKeyFor(location);
   const { data: me, error: meError, loading: meLoading, reload: reloadMe } = useApi<Me>("/api/nexta/me");
   const nav = useMemo(() => visibleNav(me?.nav?.length ? me.nav : FALLBACK_NAV), [me]);
-  const current = nav.find((n) => path === n.href || path.startsWith(`${n.href}/`)) ?? nav[0];
+  const current = matchNavEntry(nav, path) ?? nav[0];
   const role = (me?.role ?? "ceo") as Role;
+  const groups = useMemo(() => groupNav(nav), [nav]);
+  const shelf = groups.find((g) => g.items.some((i) => i.href === current?.href));
+  const feed = useApi<{ notifications: Notification[]; unread: number }>("/api/nexta/notifications");
+  const who = me?.person?.name ?? (me ? label(me.role) : "Nexta");
+  const sub = me?.person ? `${label(me.person.role)}${me.portal ? ` · ${me.portal}` : ""}` : me ? label(me.role) : "loading";
 
   return (
     <div className="nx">
-      <aside className="nx-side">
-        <div className="nx-brand">
-          <div className="nx-mark">NX</div>
-          <div>
-            <small>AYZEN module 10</small>
-            <strong>Nexta</strong>
-          </div>
-        </div>
-        <div className="nx-nav-group">People ops</div>
-        {nav.map((item) => (
-          <a
-            key={item.href}
-            className="nx-nav-item"
-            data-active={path === item.href || path.startsWith(`${item.href}/`) ? "true" : undefined}
-            href={item.href}
-            onClick={(e) => {
-              e.preventDefault();
-              setLocation(item.href);
-            }}
-          >
-            <span>{item.label}</span>
-            {path === item.href ? <i className="nx-dot" /> : null}
-          </a>
-        ))}
-        <div className="nx-side-foot">
-          {me?.person ? `${me.person.name} · ${label(me.person.role)}` : me ? label(me.role) : "—"}
-          {me?.portal ? ` · ${me.portal}` : ""}
-        </div>
-      </aside>
+      <NextaSidebar
+        nav={nav}
+        path={path}
+        onNavigate={setLocation}
+        who={me?.person?.name ?? initialsOf(who)}
+        sub={sub}
+        unread={feed.data?.unread ?? 0}
+      />
 
       <div className="nx-main">
         <header className="nx-top">
           <h1>{current?.label ?? "Nexta"}</h1>
-          <span className="nx-crumb">{me?.workspace ? `${me.workspace.name} / nexta` : "nexta"}</span>
+          <span className="nx-crumb">
+            <b>{me?.workspace?.name ?? "nexta"}</b>
+            {shelf ? ` / ${shelf.label.toLowerCase()}` : " / nexta"}
+          </span>
           <div className="nx-top-right">
-            <NotificationsBell onNavigate={setLocation} />
-            <span className="nx-chip" data-tone="ok">
-              module 10
-            </span>
+            <label className="nx-top-search">
+              <Search size={13} strokeWidth={1.7} aria-hidden="true" />
+              <span>Search people, leads, tasks</span>
+              <kbd>⌘K</kbd>
+            </label>
+            <NotificationsBell feed={feed} onNavigate={setLocation} />
             <span className="nx-chip">{meLoading && !me ? "loading" : label(role)}</span>
             <span className="nx-avatar">{initialsOf(me?.person?.name ?? "NX")}</span>
           </div>
@@ -243,9 +235,15 @@ type Notification = {
  * from GET /api/nexta/notifications; the badge is the same payload's `unread`
  * count, so there is no second source of truth to drift.
  */
-function NotificationsBell({ onNavigate }: { onNavigate: (to: string) => void }) {
+function NotificationsBell({
+  feed,
+  onNavigate,
+}: {
+  // owned by the shell so the sidebar badge and the bell share one payload
+  feed: ApiState<{ notifications: Notification[]; unread: number }>;
+  onNavigate: (to: string) => void;
+}) {
   const [open, setOpen] = useState(false);
-  const feed = useApi<{ notifications: Notification[]; unread: number }>("/api/nexta/notifications");
   const rows = feed.data?.notifications ?? [];
   const unread = feed.data?.unread ?? 0;
 

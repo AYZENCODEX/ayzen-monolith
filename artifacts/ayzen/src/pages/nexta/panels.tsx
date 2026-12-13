@@ -805,36 +805,11 @@ export function PowHistoryView() {
     }
     return out;
   }, []);
-  const [state, setState] = useState<{ days: Record<string, PowLog[]>; error: string | null; loading: boolean }>({ days: {}, error: null, loading: true });
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    setState((s) => ({ ...s, loading: true }));
-    Promise.all(
-      days.map((day) =>
-        fetch(`/api/nexta/pow?day=${day}`, { credentials: "include" })
-          .then(async (r) => {
-            if (!r.ok) throw new Error(`day ${day} failed (${r.status})`);
-            return (await r.json()) as { logs: PowLog[] };
-          })
-          .then((body) => [day, body.logs ?? []] as const)
-          .catch(() => [day, [] as PowLog[]] as const),
-      ),
-    )
-      .then((pairs) => {
-        if (!alive) return;
-        setState({ days: Object.fromEntries(pairs), error: null, loading: false });
-      })
-      .catch((e: unknown) => {
-        if (alive) setState({ days: {}, error: e instanceof Error ? e.message : "request failed", loading: false });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [days, tick]);
-
-  const flat = Object.entries(state.days).flatMap(([day, logs]) => logs.map((l) => ({ ...l, day })));
+  const history = useApi<{ from: string; to: string; scope: string; days: { day: string; logs: PowLog[] }[]; logs: PowLog[] }>("/api/nexta/pow/history?days=7");
+  const flat = useMemo(
+    () => (history.data?.days ?? []).flatMap((d) => d.logs.map((l) => ({ ...l, day: d.day }))),
+    [history.data],
+  );
   const byKind = useMemo(() => {
     const acc = new Map<string, { units: number; approved: number; pending: number; rejected: number }>();
     for (const l of flat) {
@@ -851,15 +826,15 @@ export function PowHistoryView() {
   return (
     <Section
       title="Proof of work, last 7 days"
-      sub={state.loading ? "loading seven business days" : `${flat.length} logs · 7 requests to /api/nexta/pow?day=`}
+      sub={history.loading ? "loading seven business days" : `${flat.length} logs · GET /api/nexta/pow/history?days=7 (${history.data?.scope ?? "self"} scope)`}
       actions={
-        <button className="nx-btn" data-variant="ghost" onClick={() => setTick((t) => t + 1)}>
+        <button className="nx-btn" data-variant="ghost" onClick={() => history.reload()}>
           refresh
         </button>
       }
     >
-      {state.error ? <div className="nx-err">could not load history: {state.error}</div> : null}
-      {state.loading ? (
+      {history.error ? <div className="nx-err">could not load history: {history.error}</div> : null}
+      {history.loading ? (
         <div className="nx-load">loading history…</div>
       ) : flat.length === 0 ? (
         <div className="nx-empty">no proof of work logged in the last seven days</div>
@@ -891,7 +866,7 @@ export function PowHistoryView() {
       )}
       {flat.length ? (
         <div className="nx-sub" style={{ marginTop: 8 }}>
-          days read: {days.join(", ")} · a day the request failed for is shown as no logs, never as zero output
+          window: {history.data?.from ?? days[days.length - 1]} to {history.data?.to ?? days[0]} · one query, so a failed window is an error and never rendered as zero output
         </div>
       ) : null}
     </Section>
