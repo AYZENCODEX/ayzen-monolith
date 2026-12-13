@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -35,12 +37,17 @@ import tech.ayzen.okass.workspace.WorkspaceUiState
 fun HomeScreen(
     state: WorkspaceUiState,
     onReload: () -> Unit,
-    onSignOut: () -> Unit,
+    onSignOut: (() -> Unit)?,
     modifier: Modifier = Modifier,
     extra: HomeExtra = {},
 ) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .wrapContentWidth()
+            .widthIn(max = 600.dp)
+            .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -57,17 +64,24 @@ fun HomeScreen(
                 }
             }
         }
-        OutlinedButton(onClick = onSignOut) {
-            Text(stringResource(R.string.home_sign_out))
-        }
-        extra()
-        if (BuildConfig.ENVIRONMENT != "prod") {
-            Text(
-                stringResource(R.string.home_environment, BuildConfig.ENVIRONMENT),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        // Owners sign out from the Account tab; everyone else needs the button here.
+        if (onSignOut != null) SessionFooter(onSignOut, extra)
+    }
+}
+
+/** Sign out, any build-type extra and the non-production environment label. */
+@Composable
+internal fun SessionFooter(onSignOut: () -> Unit, extra: HomeExtra) {
+    OutlinedButton(onClick = onSignOut) {
+        Text(stringResource(R.string.home_sign_out))
+    }
+    extra()
+    if (BuildConfig.ENVIRONMENT != "prod") {
+        Text(
+            stringResource(R.string.home_environment, BuildConfig.ENVIRONMENT),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

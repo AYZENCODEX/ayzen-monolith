@@ -2,50 +2,42 @@ package tech.ayzen.okass.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import tech.ayzen.okass.R
 import tech.ayzen.okass.core.auth.SessionState
 import tech.ayzen.okass.diagnostics.diagnosticsDestination
 import tech.ayzen.okass.diagnostics.diagnosticsLink
+import tech.ayzen.okass.home.AccountScreen
 import tech.ayzen.okass.home.HomeScreen
+import tech.ayzen.okass.home.ownerWorkspaceOrNull
 import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInRoute
 import tech.ayzen.okass.signin.SignInViewModel
 import tech.ayzen.okass.signin.signedOutNotice
 import tech.ayzen.okass.workspace.WorkspaceViewModel
 
-/** Routes exist only for screens that are implemented. */
+/** Routes exist only for screens that are implemented. Tab routes are listed in [TopDestination]. */
 private const val SIGN_IN_ROUTE = "signin"
-private const val HOME_ROUTE = "home"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OkassApp(signInViewModel: SignInViewModel, sessionViewModel: SessionViewModel, workspaceViewModel: WorkspaceViewModel) {
     val session = sessionViewModel.state
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.brand_name)) }) },
-    ) { padding ->
-        if (session == SessionState.NotRestored) {
-            // Reading the saved session takes a moment; do not flash the sign-in screen at someone who is signed in.
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else {
-            AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel, Modifier.padding(padding))
+    if (session == SessionState.NotRestored) {
+        // Reading the saved session takes a moment; do not flash the sign-in screen at someone who is signed in.
+        OkassShell(selected = null, onSelect = {}) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
+    } else {
+        AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel)
     }
 }
 
@@ -56,40 +48,72 @@ private fun AppNavigation(
     signInViewModel: SignInViewModel,
     workspaceViewModel: WorkspaceViewModel,
     sessionViewModel: SessionViewModel,
-    modifier: Modifier,
 ) {
     val navController = rememberNavController()
     val signedIn = session == SessionState.SignedIn
-    val startRoute = remember { if (signedIn) HOME_ROUTE else SIGN_IN_ROUTE }
+    val home = TopDestination.HOME.route
+    val startRoute = remember { if (signedIn) home else SIGN_IN_ROUTE }
     LaunchedEffect(signedIn) {
+        // Loaded here, not by one screen: after process death any tab can be the first one restored.
+        if (signedIn) workspaceViewModel.start()
         val current = navController.currentDestination?.route
         if (signedIn && current == SIGN_IN_ROUTE) {
-            navController.navigate(HOME_ROUTE) { popUpTo(SIGN_IN_ROUTE) { inclusive = true } }
+            navController.navigate(home) { popUpTo(SIGN_IN_ROUTE) { inclusive = true } }
         } else if (!signedIn && current != null && current != SIGN_IN_ROUTE) {
             // Any signed-in screen, including the debug diagnostics, leaves the back stack when the session ends.
             signInViewModel.onSessionEnded()
             navController.navigate(SIGN_IN_ROUTE) { popUpTo(0) { inclusive = true } }
+            // The next account must not get this one's saved tab state.
+            TopDestination.entries.forEach { navController.clearBackStack(it.route) }
         }
     }
-    NavHost(navController = navController, startDestination = startRoute, modifier = modifier) {
-        composable(SIGN_IN_ROUTE) {
-            val notice = (session as? SessionState.SignedOut)?.let { signedOutNotice(it.reason) }
-            SignInRoute(viewModel = signInViewModel, notice = notice)
-        }
-        composable(HOME_ROUTE) {
-            LaunchedEffect(signedIn) { if (signedIn) workspaceViewModel.start() }
-            HomeScreen(
-                state = workspaceViewModel.state,
-                onReload = workspaceViewModel::reload,
-                onSignOut = sessionViewModel::signOut,
-                extra = diagnosticsLink(navController),
+    val entry by navController.currentBackStackEntryAsState()
+    val isOwner = signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null
+    // Navigation appears only on a tab, and only once the server has answered "owner".
+    val selected = TopDestination.fromRoute(entry?.destination?.route).takeIf { isOwner }
+
+    // Status for everyone the server has not confirmed as owner, with a way to sign out.
+    val status: @Composable () -> Unit = {
+        HomeScreen(
+            state = workspaceViewModel.state,
+            onReload = workspaceViewModel::reload,
+            onSignOut = sessionViewModel::signOut,
+            extra = diagnosticsLink(navController),
+        )
+    }
+
+    OkassShell(selected = selected, onSelect = navController::selectTab) {
+        NavHost(navController = navController, startDestination = startRoute) {
+            composable(SIGN_IN_ROUTE) {
+                val notice = (session as? SessionState.SignedOut)?.let { signedOutNotice(it.reason) }
+                SignInRoute(viewModel = signInViewModel, notice = notice)
+            }
+            composable(TopDestination.HOME.route) {
+                // Read here, so this destination follows the workspace state.
+                if (signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null) {
+                    HomeScreen(state = workspaceViewModel.state, onReload = workspaceViewModel::reload, onSignOut = null)
+                } else {
+                    status()
+                }
+            }
+            composable(TopDestination.ACCOUNT.route) {
+                val workspace = workspaceViewModel.state.ownerWorkspaceOrNull()
+                if (signedIn && workspace != null) {
+                    AccountScreen(
+                        workspaceName = workspace.name,
+                        onSignOut = sessionViewModel::signOut,
+                        extra = diagnosticsLink(navController),
+                    )
+                } else {
+                    status()
+                }
+            }
+            // Registered in debug builds only; release has an empty stand-in.
+            diagnosticsDestination(
+                session = sessionViewModel::diagnostics,
+                workspace = { workspaceViewModel.state },
+                onBack = { navController.popBackStack() },
             )
         }
-        // Registered in debug builds only; release has an empty stand-in.
-        diagnosticsDestination(
-            session = sessionViewModel::diagnostics,
-            workspace = { workspaceViewModel.state },
-            onBack = { navController.popBackStack() },
-        )
     }
 }

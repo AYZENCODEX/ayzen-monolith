@@ -689,3 +689,28 @@ Next: run CI and an emulator pass for the Phase 3 gate; then Phase 4.
 
 Next: Part 4B (adaptive app shell and navigation).
 
+
+## Part 4B — Adaptive app shell and navigation (2026-12-13)
+
+**Status: PARTIAL.** Code and tests are written. The Gradle build, Android lint, the instrumented shell tests and a narrow/large emulator run have **not** run (`dl.google.com` unreachable), so the done-condition is not yet proven.
+
+**Added (app module)**
+- `navigation/ShellLayout.kt`: width < 600dp bottom bar, 600–839dp rail, 840dp+ permanent drawer; `TopDestination`.
+- `navigation/OkassShell.kt`: top bar plus the chosen navigation; safe-drawing insets (cutouts); `selectTab` (Back from a tab goes Home, tab state saved and restored).
+- Two tabs, both real screens: Home and Account (`home/AccountScreen.kt`: workspace name, sign out, debug diagnostics). No business placeholders.
+- Navigation shows only when the server has answered "owner". Every other state keeps the status screen with Sign out.
+- The workspace load now starts from the session effect, so a restored Account tab also loads. Saved tab state is cleared when the session ends.
+- Tests: `ShellLayoutTest` (JVM), `OkassShellTest` (instrumented: three widths, Back, saved-state restore).
+
+**Also:** two style-only commits fix ktlint findings in earlier 3x/4A files that would have failed `spotlessCheck` (`DiagnosticsSlot.kt` renamed to `HomeExtra.kt`).
+
+| Check | Result |
+|---|---|
+| ktlint 1.8.0, all `*.kt` / `*.kts` | clean |
+| `ShellLayoutTest` with kotlinc 2.4.21 and a two-method JUnit stand-in | 2 pass |
+| `git diff --check` | clean |
+| `./gradlew qualityCheck`, `assembleDebug`, `connectedDevDebugAndroidTest`, emulators, device | **NOT RUN** |
+
+To finish: push and read the GitHub Actions result; open the app on a phone and a tablet emulator.
+
+Next: Part 4C (reusable components).
