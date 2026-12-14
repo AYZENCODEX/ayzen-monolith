@@ -77,3 +77,20 @@ jobs:
           arch: x86_64
           working-directory: okass-android
           script: ./gradlew connectedDevDebugAndroidTest --no-daemon
+      - name: Report failing instrumented tests
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+          out = []
+          pattern = os.environ["GITHUB_WORKSPACE"] + "/**/androidTest-results/**/TEST-*.xml"
+          for path in glob.glob(pattern, recursive=True):
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  for f in case.findall("failure"):
+                      first = " | ".join((f.text or "").strip().splitlines()[:4])[:420]
+                      out.append(f'{case.get("classname","").split(".")[-1]}.{case.get("name")}: {first}')
+          # A few per annotation, so none is cut off.
+          for i in range(0, min(len(out), 40), 6):
+              print("::error::" + "%0A".join(s.replace("%", "%25") for s in out[i:i + 6]))
+          print(f"::error::failing tests: {len(out)}")
+          PY
