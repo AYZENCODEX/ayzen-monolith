@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,12 +27,16 @@ import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInRoute
 import tech.ayzen.okass.signin.SignInViewModel
 import tech.ayzen.okass.signin.signedOutNotice
+import tech.ayzen.okass.students.StudentDetailRoute
+import tech.ayzen.okass.students.StudentDetailViewModel
 import tech.ayzen.okass.students.StudentListRoute
 import tech.ayzen.okass.students.StudentListViewModel
 import tech.ayzen.okass.workspace.WorkspaceViewModel
 
 /** Routes exist only for screens that are implemented. Tab routes are listed in [TopDestination]. */
 private const val SIGN_IN_ROUTE = "signin"
+private const val STUDENT_ID_ARG = "studentId"
+private const val STUDENT_DETAIL_ROUTE = "students/{$STUDENT_ID_ARG}"
 
 @Composable
 fun OkassApp(
@@ -40,6 +45,7 @@ fun OkassApp(
     workspaceViewModel: WorkspaceViewModel,
     summaryViewModel: SummaryViewModel,
     studentListViewModel: StudentListViewModel,
+    studentDetailViewModel: StudentDetailViewModel,
 ) {
     val session = sessionViewModel.state
     if (session == SessionState.NotRestored) {
@@ -48,7 +54,15 @@ fun OkassApp(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
     } else {
-        AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel, summaryViewModel, studentListViewModel)
+        AppNavigation(
+            session,
+            signInViewModel,
+            workspaceViewModel,
+            sessionViewModel,
+            summaryViewModel,
+            studentListViewModel,
+            studentDetailViewModel,
+        )
     }
 }
 
@@ -61,6 +75,7 @@ private fun AppNavigation(
     sessionViewModel: SessionViewModel,
     summaryViewModel: SummaryViewModel,
     studentListViewModel: StudentListViewModel,
+    studentDetailViewModel: StudentDetailViewModel,
 ) {
     val navController = rememberNavController()
     val signedIn = session == SessionState.SignedIn
@@ -119,7 +134,27 @@ private fun AppNavigation(
             }
             composable(TopDestination.STUDENTS.route) {
                 if (signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null) {
-                    StudentListRoute(viewModel = studentListViewModel)
+                    StudentListRoute(
+                        viewModel = studentListViewModel,
+                        onOpenStudent = { id -> navController.navigate("students/$id") { launchSingleTop = true } },
+                    )
+                } else {
+                    status()
+                }
+            }
+            composable(STUDENT_DETAIL_ROUTE) { detail ->
+                // Disposed after the exit transition. A recreated activity or a newly opened student is still on this route.
+                DisposableEffect(Unit) {
+                    onDispose {
+                        if (navController.currentDestination?.route != STUDENT_DETAIL_ROUTE) studentDetailViewModel.close()
+                    }
+                }
+                if (signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null) {
+                    StudentDetailRoute(
+                        viewModel = studentDetailViewModel,
+                        studentId = detail.arguments?.getString(STUDENT_ID_ARG)?.toLongOrNull() ?: 0L,
+                        onBack = { navController.popBackStack() },
+                    )
                 } else {
                     status()
                 }

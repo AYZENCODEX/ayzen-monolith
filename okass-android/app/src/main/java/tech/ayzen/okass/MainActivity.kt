@@ -11,6 +11,7 @@ import tech.ayzen.okass.dashboard.SummaryViewModel
 import tech.ayzen.okass.navigation.OkassApp
 import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInViewModel
+import tech.ayzen.okass.students.StudentDetailViewModel
 import tech.ayzen.okass.students.StudentListViewModel
 import tech.ayzen.okass.workspace.WorkspaceViewModel
 
@@ -21,13 +22,21 @@ class MainActivity : ComponentActivity() {
     private val workspaceViewModel: WorkspaceViewModel by viewModels()
     private val summaryViewModel: SummaryViewModel by viewModels()
     private val studentListViewModel: StudentListViewModel by viewModels()
+    private val studentDetailViewModel: StudentDetailViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             OkassTheme {
-                OkassApp(signInViewModel, sessionViewModel, workspaceViewModel, summaryViewModel, studentListViewModel)
+                OkassApp(
+                    signInViewModel,
+                    sessionViewModel,
+                    workspaceViewModel,
+                    summaryViewModel,
+                    studentListViewModel,
+                    studentDetailViewModel,
+                )
             }
         }
     }

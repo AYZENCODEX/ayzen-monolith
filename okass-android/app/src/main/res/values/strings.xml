@@ -115,4 +115,21 @@
     <string name="students_capped">Showing the first %1$s. Search to narrow the list.</string>
     <string name="students_load_more_failed_network">Could not load more: no connection.</string>
     <string name="students_load_more_failed_server">Could not load more: OKASS had a problem.</string>
+    <string name="student_detail_back">Back to students</string>
+    <string name="student_detail_loading">Loading student…</string>
+    <string name="student_detail_not_found_title">Student not found</string>
+    <string name="student_detail_not_found_body">This student is no longer in the workspace.</string>
+    <string name="student_detail_not_allowed_body">This account is not allowed to see this student. Contact support if you think this is a mistake.</string>
+    <string name="student_detail_section_profile">Profile</string>
+    <string name="student_detail_section_batches">Batches</string>
+    <string name="student_detail_no_batches">No enrolment recorded.</string>
+    <string name="student_detail_school">School or college</string>
+    <string name="student_detail_curriculum">Curriculum</string>
+    <string name="student_detail_father">Father</string>
+    <string name="student_detail_mother">Mother</string>
+    <string name="student_detail_address">Address</string>
+    <string name="student_detail_residential_address">Residential address</string>
+    <string name="student_detail_status_active">Active</string>
+    <string name="student_detail_status_dropped">Dropped</string>
+    <string name="student_detail_joined">Joined %1$s</string>
 </resources>

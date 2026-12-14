@@ -50,11 +50,12 @@ class StudentListControls(
     val onScopeSelected: (StudentScope) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onLoadMore: () -> Unit = {},
+    val onOpenStudent: (Long) -> Unit = {},
 )
 
 /**
  * The student list: a search box, an enrolment filter and one bounded page at a time. Only fields the server sent are
- * shown. Rows are not tappable yet (the detail screen is Part 6B) and no guardian contact detail is shown here.
+ * shown. A row opens the student. No guardian contact detail is shown here.
  */
 @Composable
 fun StudentListScreen(state: StudentListUiState, controls: StudentListControls, modifier: Modifier = Modifier) {
@@ -151,7 +152,7 @@ private fun Unavailable(problem: StudentsProblem, onRetry: () -> Unit) {
 private fun Students(state: StudentListUiState.Loaded, controls: StudentListControls) {
     LazyColumn(Modifier.fillMaxSize()) {
         items(state.students, key = { it.id }) { student ->
-            StudentItem(student)
+            StudentItem(student, onClick = { controls.onOpenStudent(student.id) })
             HorizontalDivider()
         }
         item(key = "footer") { Footer(state, controls) }
@@ -159,7 +160,7 @@ private fun Students(state: StudentListUiState.Loaded, controls: StudentListCont
 }
 
 @Composable
-private fun StudentItem(student: StudentRow) {
+private fun StudentItem(student: StudentRow, onClick: () -> Unit) {
     val title = student.nickname?.let { stringResource(R.string.students_name_with_nickname, student.fullName, it) } ?: student.fullName
     val batches = if (student.batches.isEmpty()) {
         stringResource(R.string.students_no_batch)
@@ -171,6 +172,7 @@ private fun StudentItem(student: StudentRow) {
     ListRow(
         title = title,
         supporting = supporting,
+        onClick = onClick,
         trailing = if (owes) {
             { Dues(student) }
         } else {

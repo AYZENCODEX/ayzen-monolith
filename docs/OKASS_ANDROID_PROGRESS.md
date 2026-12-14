@@ -10,7 +10,7 @@
 | 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3D code written; Gradle build, device run and live sign-in **UNVERIFIED** (Phase 3 gate NOT passed) (see below) |
 | 4 | Design system, navigation and app shell | **IN PROGRESS** — Part 4A code written, build/previews **UNVERIFIED** (see below) |
 | 5 | Dashboard | **IN PROGRESS** — Parts 5A–5D code written (see below) |
-| 6 | Students and guardian directory | **IN PROGRESS** — Parts 6A, 6B-1 and 6B-2 code written; device checks **NOT RUN** (see below) |
+| 6 | Students and guardian directory | **IN PROGRESS** — Parts 6A, 6B-1, 6B-2 and 6B-3 code written; device checks **NOT RUN** (see below) |
 | 7–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -1039,3 +1039,26 @@ Next: read the CI result, then Part 6B-2 (student detail ViewModel).
 | Gradle, Hilt graph, Android lint | **NOT RUN** here |
 
 Next: read the CI result, then Part 6B-3 (detail screen, profile section).
+
+## Part 6B-3 — Student detail screen, profile and batches (2026-12-15)
+
+**Status: PARTIAL** until GitHub Actions is green and "back keeps search and scroll" is seen on a device.
+
+**CI for 6B-1** (`cdb3b48`): `build` passed (format, lint, unit tests, APKs). `launch` failed while resolving the Compose Gradle plugin, before any test ran.
+
+**Added:** `StudentDetailScreen`, `StudentDetailRoute`, previews, the `students/{studentId}` destination, tappable list rows, strings, `StudentDetailScreenTest` (4 Compose tests) and one row-tap test.
+
+**Behaviour**
+- The bottom bar, rail or drawer is hidden on the detail, which is a sub-screen. System Back and a "Back to students" button return to the list.
+- The student is forgotten (`close()`) when the destination is disposed and the current route is no longer the detail, so recreating the activity keeps it.
+- Search text and results live in the list view model and the list's scroll position is saved by the navigation back stack. This is by design and **not yet seen on a device**.
+- Missing values show a dash, spoken as "Not available". Attendance, tests and money are 6B-4; guardians are 6C.
+
+**Checks**
+| Check | Result |
+|---|---|
+| ktlint 1.8.0 on changed Kotlin files | clean |
+| Student view model tests (stand-in harness) | 26 pass |
+| Compose code, Compose tests, Gradle, Android lint, device | **NOT RUN** here (no Android SDK) |
+
+Next: read the CI result, then Part 6B-4 (academic and money sections).

@@ -62,6 +62,14 @@ class StudentListScreenTest {
     }
 
     @Test
+    fun tappingARowOpensThatStudent() {
+        var opened = 0L
+        show(loaded(student(id = 42)), StudentListControls(onOpenStudent = { opened = it }))
+        compose.onNodeWithText("Sample One").assertHasClickAction().performClick()
+        assertEquals(42L, opened)
+    }
+
+    @Test
     fun aStudentWithoutABatchSaysSo() {
         show(loaded(student()))
         compose.onNodeWithText("No active batch").assertExists()

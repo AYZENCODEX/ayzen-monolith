@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 
 /** The Students tab for a confirmed owner. */
 @Composable
-fun StudentListRoute(viewModel: StudentListViewModel) {
+fun StudentListRoute(viewModel: StudentListViewModel, onOpenStudent: (Long) -> Unit) {
     StudentListScreen(
         state = viewModel.state,
         controls = StudentListControls(
@@ -18,6 +18,7 @@ fun StudentListRoute(viewModel: StudentListViewModel) {
             onScopeSelected = viewModel::selectScope,
             onRetry = viewModel::retry,
             onLoadMore = viewModel::loadMore,
+            onOpenStudent = onOpenStudent,
         ),
     )
 }
