@@ -1,6 +1,7 @@
 package tech.ayzen.okass.dashboard
 
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -113,7 +115,8 @@ class DashboardScreenTest {
 
     @Test
     fun missingFiguresShowADashAndAreSpokenAsNotAvailable() {
-        showLoaded(summary(counts = Counts(null, null, null), money = noMoney))
+        // Messages is left out: its sample "Failed: 0" is a real zero and would hide what this test is about.
+        showLoaded(summary(counts = Counts(null, null, null), money = noMoney, messages = noMessages))
         compose.onNode(hasText("Students") and hasText(DASH)).assertExists()
         compose.onNode(hasText("Outstanding dues") and hasText(DASH)).assertExists()
         compose.onNode(hasText("Collected this month") and hasText(DASH)).assertExists()
@@ -234,7 +237,8 @@ class DashboardScreenTest {
         )
         compose.onNodeWithText("30 days").assertIsSelected()
         compose.onNodeWithText("14 days").assertIsNotSelected()
-        compose.onNodeWithText("7 days").performClick()
+        // The chips sit below the fold on a small emulator, where a touch would miss; run the chip's own click action.
+        compose.onNodeWithText("7 days").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf(DashboardRange.WEEK), chosen)
     }
 
