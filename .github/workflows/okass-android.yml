@@ -30,7 +30,13 @@ jobs:
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0"
       - name: Format check, lint and unit tests
-        run: ./gradlew qualityCheck --continue --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew qualityCheck --continue --no-daemon 2>&1 | tee quality.log || {
+            msg=$({ grep -E '^e: |error:|Error:| FAILED' quality.log; grep -A14 '^\* What went wrong' quality.log; } | head -n 40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error::$msg"
+            exit 1
+          }
       - name: Build debug APKs
         run: ./gradlew assembleDebug --no-daemon
       - name: Upload the dev debug APK
