@@ -11,6 +11,8 @@ import tech.ayzen.okass.core.auth.SessionManager
 import tech.ayzen.okass.core.workspace.HttpApiTransport
 import tech.ayzen.okass.core.workspace.HttpWorkspaceRepository
 import tech.ayzen.okass.core.workspace.WorkspaceRepository
+import tech.ayzen.okass.core.workspace.summary.HttpSummaryRepository
+import tech.ayzen.okass.core.workspace.summary.SummaryRepository
 import tech.ayzen.okass.workspace.WorkspaceExecutors
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -23,6 +25,11 @@ object WorkspaceModule {
     @Singleton
     fun provideWorkspaceRepository(session: SessionManager): WorkspaceRepository =
         HttpWorkspaceRepository(session, HttpApiTransport(BuildConfig.API_BASE_URL))
+
+    @Provides
+    @Singleton
+    fun provideSummaryRepository(session: SessionManager): SummaryRepository =
+        HttpSummaryRepository(session, HttpApiTransport(BuildConfig.API_BASE_URL))
 
     @Provides
     @Singleton

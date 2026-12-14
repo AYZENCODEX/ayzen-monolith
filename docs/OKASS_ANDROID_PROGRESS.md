@@ -765,3 +765,47 @@ Build files: `core/designsystem/build.gradle.kts` gains the instrumentation runn
 **To finish the Phase 4 gate**: push the branch and let the `OKASS Android` CI run (`build`, `launch`), then run `./gradlew :core:designsystem:connectedDebugAndroidTest :app:connectedDevDebugAndroidTest` on an emulator, then open the app on a phone and a tablet emulator with TalkBack on.
 
 Next: Phase 4 gate review; then Phase 5 only after the gate passes.
+
+## Part 5A — Summary data layer (2026-12-13)
+
+**Status: PARTIAL.** The code and tests are written. Gradle, the JUnit tests and the CI result for them have **not** run here (no Android SDK; see Part 4D). The mapper rules were compiled and run in a scratch harness (26 checks, all passed). The Phase 4 gate is also still open, and Phase 5 was started at the owner's request.
+
+**Task 1 — endpoint, permission, response (confirmed in `coaching-console.ts`, not run against a server)**
+- `GET /api/coaching/console/summary?days=N`. The roadmap's `/api/console/summary` is wrong: the router is mounted at `/coaching`.
+- `requireAuth`, then `console.view`: the server allows owner and assistant, and this app admits only `owner`.
+- `days` is clamped by the server to 7–60 (default 14); the client clamps to the same range so a request is always bounded.
+- Response: `{workspace{name,role,planKey}, counts, money, attendance, messages, tests, series[], absences[]}`. Money is whole taka. The server returns `null` for `presentPct`, `averagePct` and per-day `attendancePct` when there is no data.
+- Trap found: when no class day has attendance, the server sends `attendance` as `marked:0, present:0, late:0, absent:0`. These zeros mean "nothing recorded", not "nobody came", so the mapper turns that whole block into nulls.
+- Date caveat (unchanged from Phase 0): the server uses SQL `current_date` / `now()`, so day and month boundaries follow the database time zone, not necessarily Dhaka. The app does not adjust dates.
+
+**Task 2 — typed DTOs and mapper** (`core/workspace/.../summary/`)
+- `ConsoleSummaryDto.kt` wire-shaped DTOs, every field nullable. `ConsoleSummaryParser.kt` reads the JSON tree: a missing field, a quoted number, a fraction or the wrong type becomes null, never 0. No serialization compiler plugin was added (same approach as `/me`).
+- `ConsoleSummary.kt` domain model, `ConsoleSummaryMapper.kt` rules: negatives become null; percentages kept only in 0–100 (test averages may exceed 100); no calculation of anything the server did not send; unreadable series points and absence rows are dropped; lists capped at 60 and 20; a missing workspace name or role gives no summary.
+
+**Task 3 — repository, ViewModel, UI state**
+- `SummaryRepository` / `HttpSummaryRepository`: reuses `AuthorizedGet` (bearer token, one renewal on 401, no redirects). Results: `Loaded`, `NotOwner`, `NoWorkspace`, `AppNotAllowed`, `Forbidden`, `Unreachable(NETWORK|SERVER)`, `SignedOut`. No workspace id is ever sent. The role is checked after the answer arrives; the server still authorizes.
+- `app/.../dashboard/SummaryViewModel.kt` and `SummaryUiState` (`Loading`, `Loaded`, `Unavailable(problem)`), `SummaryProblem.canRetry`. Same life cycle as `WorkspaceViewModel`: one load per session, reload ignored while running, dropped on sign-out, late answers ignored. Held in memory only (it contains student names). `WorkspaceModule` provides the repository.
+- Not done on purpose (later parts): the screen (5B), formatting (task 8, 5B), date-range controls (5C), pull-to-refresh and bounded retry (5C), empty-state design (5C), and tests across layers (5D).
+
+**Tests written (not run by Gradle)**
+| File | Tests |
+|---|---|
+| `core/workspace/src/test/.../summary/ConsoleSummaryParserTest.kt` | 9: full read, unknown fields, missing and wrong-typed fields, real zero, bad list entries, non-object bodies |
+| `.../ConsoleSummaryMapperTest.kt` | 12: negatives, percentages, no-attendance block, caps, unreadable rows |
+| `.../HttpSummaryRepositoryTest.kt` | 14: path and token, `days` clamp (0 to 7, 100000 to 60), roles, 404/403 variants, bad bodies, offline, token renewal, revoked session |
+| `app/src/test/.../dashboard/SummaryViewModelTest.kt` | 9: load once, reload guard, every result mapped, null kept as null, sign-out, retry rules |
+
+**Checks**
+| Check | Result |
+|---|---|
+| ktlint 1.8.0, all `*.kt` | clean |
+| kotlinc 2.4.21, new and changed files | no syntax errors (the rest are unresolved-type cascades) |
+| Mapper rules compiled and executed in a scratch harness | 26/26 passed |
+| JUnit tests, Gradle build, lint, CI | **NOT RUN** |
+| Against a real server | **NOT RUN**: the shapes come from source, not from a response |
+
+**Known risks**
+- The parser needs `kotlinx-serialization-json`, which could not be downloaded here, so the parser and repository tests are unrun. The same pattern is used by `WorkspaceResponses`.
+- Every figure is from source reading. Before 5B, call the endpoint once with a real owner token and compare the real body with `summaryBody()` in the test fixtures.
+
+Next: 5B (Dashboard screen), after the Phase 4 gate and this part's tests run green.
