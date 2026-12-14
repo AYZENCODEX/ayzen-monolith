@@ -14,10 +14,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import tech.ayzen.okass.core.auth.SessionState
+import tech.ayzen.okass.dashboard.DashboardRoute
+import tech.ayzen.okass.dashboard.SummaryViewModel
 import tech.ayzen.okass.diagnostics.diagnosticsDestination
 import tech.ayzen.okass.diagnostics.diagnosticsLink
 import tech.ayzen.okass.home.AccountScreen
 import tech.ayzen.okass.home.HomeScreen
+import tech.ayzen.okass.home.ownerOrNull
 import tech.ayzen.okass.home.ownerWorkspaceOrNull
 import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInRoute
@@ -29,7 +32,12 @@ import tech.ayzen.okass.workspace.WorkspaceViewModel
 private const val SIGN_IN_ROUTE = "signin"
 
 @Composable
-fun OkassApp(signInViewModel: SignInViewModel, sessionViewModel: SessionViewModel, workspaceViewModel: WorkspaceViewModel) {
+fun OkassApp(
+    signInViewModel: SignInViewModel,
+    sessionViewModel: SessionViewModel,
+    workspaceViewModel: WorkspaceViewModel,
+    summaryViewModel: SummaryViewModel,
+) {
     val session = sessionViewModel.state
     if (session == SessionState.NotRestored) {
         // Reading the saved session takes a moment; do not flash the sign-in screen at someone who is signed in.
@@ -37,7 +45,7 @@ fun OkassApp(signInViewModel: SignInViewModel, sessionViewModel: SessionViewMode
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
     } else {
-        AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel)
+        AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel, summaryViewModel)
     }
 }
 
@@ -48,6 +56,7 @@ private fun AppNavigation(
     signInViewModel: SignInViewModel,
     workspaceViewModel: WorkspaceViewModel,
     sessionViewModel: SessionViewModel,
+    summaryViewModel: SummaryViewModel,
 ) {
     val navController = rememberNavController()
     val signedIn = session == SessionState.SignedIn
@@ -69,6 +78,8 @@ private fun AppNavigation(
     }
     val entry by navController.currentBackStackEntryAsState()
     val isOwner = signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null
+    // The overview is asked for only after the server has said "owner", never for any other role.
+    LaunchedEffect(isOwner) { if (isOwner) summaryViewModel.start() }
     // Navigation appears only on a tab, and only once the server has answered "owner".
     val selected = TopDestination.fromRoute(entry?.destination?.route).takeIf { isOwner }
 
@@ -90,8 +101,9 @@ private fun AppNavigation(
             }
             composable(TopDestination.HOME.route) {
                 // Read here, so this destination follows the workspace state.
-                if (signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null) {
-                    HomeScreen(state = workspaceViewModel.state, onReload = workspaceViewModel::reload, onSignOut = null)
+                val owner = workspaceViewModel.state.ownerOrNull()
+                if (signedIn && owner != null) {
+                    DashboardRoute(viewModel = summaryViewModel, owner = owner)
                 } else {
                     status()
                 }

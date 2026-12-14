@@ -35,6 +35,15 @@ class OwnerGuardTest {
             loaded(WorkspaceResult.Unreachable(UnreachableCause.NETWORK)),
             loaded(WorkspaceResult.Unreachable(UnreachableCause.SERVER)),
         )
-        for (state in closed) assertNull(state.toString(), state.ownerWorkspaceOrNull())
+        for (state in closed) {
+            assertNull(state.toString(), state.ownerWorkspaceOrNull())
+            assertNull(state.toString(), state.ownerOrNull())
+        }
+    }
+
+    @Test
+    fun theOwnerAnswerKeepsItsSubscriptionForTheNotices() {
+        val owner = WorkspaceResult.Owner(workspace, SubscriptionStatus.EXPIRED)
+        assertEquals(owner, loaded(owner).ownerOrNull())
     }
 }

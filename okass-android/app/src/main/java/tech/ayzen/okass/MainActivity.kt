@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import tech.ayzen.okass.core.designsystem.OkassTheme
+import tech.ayzen.okass.dashboard.SummaryViewModel
 import tech.ayzen.okass.navigation.OkassApp
 import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInViewModel
@@ -17,13 +18,14 @@ class MainActivity : ComponentActivity() {
     private val signInViewModel: SignInViewModel by viewModels()
     private val sessionViewModel: SessionViewModel by viewModels()
     private val workspaceViewModel: WorkspaceViewModel by viewModels()
+    private val summaryViewModel: SummaryViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             OkassTheme {
-                OkassApp(signInViewModel, sessionViewModel, workspaceViewModel)
+                OkassApp(signInViewModel, sessionViewModel, workspaceViewModel, summaryViewModel)
             }
         }
     }

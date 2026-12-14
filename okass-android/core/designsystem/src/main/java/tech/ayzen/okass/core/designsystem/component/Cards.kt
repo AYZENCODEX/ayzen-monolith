@@ -35,7 +35,15 @@ fun OkassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, cont
  * The caller formats the value.
  */
 @Composable
-fun MetricTile(label: String, value: String?, modifier: Modifier = Modifier, supporting: String? = null, onClick: (() -> Unit)? = null) {
+fun MetricTile(
+    label: String,
+    value: String?,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    onClick: (() -> Unit)? = null,
+    /** What a screen reader says for [value] when the written form is awkward, such as a currency sign. */
+    valueDescription: String? = null,
+) {
     val missing = stringResource(R.string.okass_value_missing_description)
     OkassCard(modifier = modifier.semantics(mergeDescendants = true) {}, onClick = onClick) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -43,7 +51,11 @@ fun MetricTile(label: String, value: String?, modifier: Modifier = Modifier, sup
             value ?: stringResource(R.string.okass_value_missing),
             style = MaterialTheme.typography.headlineMedium,
             // A screen reader would skip a bare dash.
-            modifier = if (value == null) Modifier.semantics { contentDescription = missing } else Modifier,
+            modifier = when {
+                value == null -> Modifier.semantics { contentDescription = missing }
+                valueDescription != null -> Modifier.semantics { contentDescription = valueDescription }
+                else -> Modifier
+            },
         )
         if (supporting != null) {
             Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

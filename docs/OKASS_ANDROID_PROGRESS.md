@@ -809,3 +809,55 @@ Next: Phase 4 gate review; then Phase 5 only after the gate passes.
 - Every figure is from source reading. Before 5B, call the endpoint once with a real owner token and compare the real body with `summaryBody()` in the test fixtures.
 
 Next: 5B (Dashboard screen), after the Phase 4 gate and this part's tests run green.
+
+## Part 5B — Dashboard screen (2026-12-14)
+
+**Status: PARTIAL.** The screen, formatter, wiring and tests are written. Gradle, JUnit, the Compose tests, CI and a look on a device have **not** happened here (no Android SDK). The formatter's rules were compiled and run in a scratch harness (all checks passed). The results of CI for Parts 4D and 5A were not readable from here (GitHub API rate limit), so those parts are still unproven too.
+
+**What the Home tab now does for a confirmed owner**
+- `OkassApp` shows `DashboardRoute` on Home instead of the "business screens arrive later" text. Everyone the server has not confirmed as owner still gets the status screen, so the overview is never requested for them: `summaryViewModel.start()` runs only once `isOwner` is true.
+- The paused-workspace and subscription warnings moved into `OwnerNotices` (in `HomeScreen.kt`) and appear above the figures. `ownerOrNull()` was added next to `ownerWorkspaceOrNull()`.
+- `DashboardScreen` (`app/.../dashboard/`): `Loading`, `Loaded`, and `Unavailable`. A network or server problem offers "Try again"; a refusal (other role, no workspace, client not allowed, 403) says so and offers nothing to retry; a signed-out session draws nothing (the session state moves the app to sign-in).
+
+**Figures shown, and only what the server returned**
+| Section | Tiles |
+|---|---|
+| People | Students, Active batches, New students this month (drawn only when sent) |
+| Money | Outstanding dues (with "N unpaid invoices"), Overdue invoices, Collected this month, Payments awaiting verification (with "৳X claimed") |
+| Attendance | Present % for the latest class day with "N marked", then Present, Late, Absent. When nothing is recorded: one tile that says "No attendance recorded yet", never a row of zeros |
+| Tests | Tests this month, Average score. Whole section skipped when neither was sent |
+| Messages | Queued, Failed, Sent in last 7 days, Skipped. Whole section skipped when none was sent |
+
+- A figure the server did not send shows "—" and is spoken as "Not available". A real 0 from the server is shown as 0. Trend and absence lists are not drawn (not in 5B's list); they stay in the data layer for later.
+- Layout: two tiles per row (three for Present/Late/Absent), equal height, content centred at most 840dp wide, scrolls, headings marked for screen readers.
+
+**Task 8 — formatting** (`DashboardFormat.kt`, pure Kotlin)
+- Bangladeshi digit grouping that does not depend on the phone's locale: 1,00,000 and 12,05,000. Money is whole taka with the Bengali rupee sign, written ৳48,500 and spoken "48,500 taka" (new optional `valueDescription` on `MetricTile`, because the sign is not reliably read out). Percentages are whole numbers.
+- No date is formatted yet: the summary response contains no date to show (attendance is for "the latest class day" and the server does not say which). A date formatter will be added with the first screen that has a date, 5C or later.
+
+**Tests written (not run by Gradle)**
+| File | Tests |
+|---|---|
+| `app/src/test/.../dashboard/DashboardFormatTest.kt` | 6 JVM: grouping from 0 to Long.MAX/MIN, null stays null, zero stays zero, taka sign and spoken form |
+| `app/src/test/.../home/OwnerGuardTest.kt` | +1, existing test extended for `ownerOrNull` |
+| `app/src/androidTest/.../dashboard/DashboardScreenTest.kt` | 14 Compose: live values and lakh grouping, singular/plural invoices, spoken taka, dashes and "Not available", real zero, no-attendance wording, omitted sections, partial section, headings, notices slot, loading, network/server retry, refusal without retry, signed-out |
+| `core/designsystem/src/androidTest/.../ComponentSemanticsTest.kt` | +1 for `valueDescription` |
+| Previews | `DashboardPreviews.kt`: full (phone, dark, tablet), sparse, loading, offline, not allowed. Sample figures are preview-only |
+
+**Checks**
+| Check | Result |
+|---|---|
+| ktlint 1.8.0 with the project `.editorconfig` | clean |
+| kotlinc 2.4.21 over changed files | no syntax errors (the rest are unresolved-type cascades) |
+| `DashboardFormat` compiled and executed in a harness | 13 grouping cases plus null/zero/sign checks passed |
+| Every `R.string` / `R.plurals` used exists in `strings.xml` | yes; no unused dashboard strings |
+| `git diff --check` | clean |
+| Gradle build, JUnit, Compose tests, lint, CI | **NOT RUN** |
+| On a phone and a tablet, with TalkBack, with a real owner account | **NOT RUN** |
+
+**Known risks**
+- Everything shown is based on the response shape read from source (Part 5A). The first run against a real server may show a field that is shaped differently.
+- Layout cannot be judged without a device: three tiles in a row at 360dp, the long label "Payments awaiting verification" in a half-width tile, and font support for the ৳ sign on older devices are the three things to look at first.
+- The workspace "Check again" button no longer shows for owners (the Home tab is the dashboard); a workspace re-check happens on the next sign-in. Retry for the overview itself exists.
+
+Next: 5C (date range, refresh, states): only after 4D, 5A and 5B pass in CI and on a device.

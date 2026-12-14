@@ -91,14 +91,7 @@ private fun Workspace(result: WorkspaceResult) {
         is WorkspaceResult.Owner -> {
             Title(result.workspace.name)
             Body(R.string.home_body)
-            if (result.workspace.status == WorkspaceStatus.PAUSED) {
-                Warning(R.string.workspace_paused_title, R.string.workspace_paused_body)
-            }
-            when (result.subscription) {
-                SubscriptionStatus.EXPIRED -> Warning(R.string.subscription_expired_title, R.string.subscription_expired_body)
-                SubscriptionStatus.UNKNOWN -> Warning(R.string.subscription_unknown_title, R.string.subscription_unknown_body)
-                SubscriptionStatus.CURRENT -> Unit
-            }
+            OwnerNotices(result)
         }
 
         WorkspaceResult.NotOwner -> Message(R.string.workspace_not_owner_title, R.string.workspace_not_owner_body)
@@ -114,6 +107,19 @@ private fun Workspace(result: WorkspaceResult) {
 
         // The session state is already moving the app to sign-in.
         WorkspaceResult.SignedOut -> Unit
+    }
+}
+
+/** What the owner must know before acting: a paused workspace and a lapsed or unreadable subscription. */
+@Composable
+internal fun OwnerNotices(owner: WorkspaceResult.Owner) {
+    if (owner.workspace.status == WorkspaceStatus.PAUSED) {
+        Warning(R.string.workspace_paused_title, R.string.workspace_paused_body)
+    }
+    when (owner.subscription) {
+        SubscriptionStatus.EXPIRED -> Warning(R.string.subscription_expired_title, R.string.subscription_expired_body)
+        SubscriptionStatus.UNKNOWN -> Warning(R.string.subscription_unknown_title, R.string.subscription_unknown_body)
+        SubscriptionStatus.CURRENT -> Unit
     }
 }
 

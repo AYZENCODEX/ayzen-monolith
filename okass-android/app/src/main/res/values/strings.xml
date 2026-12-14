@@ -42,4 +42,36 @@
     <string name="workspace_offline_body">Check your connection, then try again. You are still signed in.</string>
     <string name="workspace_server_title">OKASS has a problem</string>
     <string name="workspace_server_body">The server could not answer this request. Try again later.</string>
+    <string name="dashboard_unavailable_title">Overview not available</string>
+    <string name="dashboard_unavailable_body">This account is not allowed to see the business overview. Contact support if you think this is a mistake.</string>
+    <string name="dashboard_loading">Loading your overview…</string>
+    <string name="dashboard_section_people">People</string>
+    <string name="dashboard_students">Students</string>
+    <string name="dashboard_batches">Active batches</string>
+    <string name="dashboard_new_students">New students this month</string>
+    <string name="dashboard_section_money">Money</string>
+    <string name="dashboard_dues">Outstanding dues</string>
+    <string name="dashboard_overdue">Overdue invoices</string>
+    <string name="dashboard_collected">Collected this month</string>
+    <string name="dashboard_claims">Payments awaiting verification</string>
+    <string name="dashboard_claims_amount">%1$s claimed</string>
+    <plurals name="dashboard_unpaid_invoices">
+        <item quantity="one">%1$s unpaid invoice</item>
+        <item quantity="other">%1$s unpaid invoices</item>
+    </plurals>
+    <string name="dashboard_section_attendance">Attendance</string>
+    <string name="dashboard_attendance">Present, latest class day</string>
+    <string name="dashboard_attendance_none">No attendance recorded yet</string>
+    <string name="dashboard_attendance_marked">%1$s marked</string>
+    <string name="dashboard_present">Present</string>
+    <string name="dashboard_late">Late</string>
+    <string name="dashboard_absent">Absent</string>
+    <string name="dashboard_section_tests">Tests</string>
+    <string name="dashboard_tests_count">Tests this month</string>
+    <string name="dashboard_tests_average">Average score</string>
+    <string name="dashboard_section_messages">Messages</string>
+    <string name="dashboard_messages_queued">Queued</string>
+    <string name="dashboard_messages_failed">Failed</string>
+    <string name="dashboard_messages_sent">Sent in last 7 days</string>
+    <string name="dashboard_messages_skipped">Skipped</string>
 </resources>

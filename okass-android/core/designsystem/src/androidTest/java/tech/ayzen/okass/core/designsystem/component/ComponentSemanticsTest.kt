@@ -57,6 +57,13 @@ class ComponentSemanticsTest {
     }
 
     @Test
+    fun metricTileCanSpeakItsValueDifferentlyFromHowItIsWritten() {
+        compose.setContent { OkassTheme { MetricTile(label = "Dues", value = "৳48,500", valueDescription = "48,500 taka") } }
+        compose.onNodeWithContentDescription("48,500 taka", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("৳48,500", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun metricTileIsClickableOnlyWhenGivenAnAction() {
         compose.setContent {
             OkassTheme {
