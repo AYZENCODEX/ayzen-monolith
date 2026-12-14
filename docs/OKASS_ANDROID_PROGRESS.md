@@ -904,3 +904,40 @@ Next: 5C (date range, refresh, states): only after 4D, 5A and 5B pass in CI and 
 - Day boundaries follow the database time zone (unchanged from Part 5A).
 
 Next: Part 5D (tests across layers), after the CI result for the Android parts is read.
+
+## Part 5D — Tests across layers (2026-12-14)
+
+**Status: PARTIAL.** One new layered test file is written, and the Phase 5 data-layer tests that had never run were run for the first time in a scratch harness. Gradle, the Compose tests, lint, CI and a device are still **not** run (no Android SDK), and the CI result for the Android parts has still not been read, so Phase 5 is **not** proven.
+
+**What "across layers" means here.** `SummaryPipelineTest` (`app/src/test/.../dashboard/`, 9 tests) takes server JSON through the real `HttpSummaryRepository` (parser, mapper, role check) and the real `SummaryViewModel` to the text the screen shows (`DashboardFormat`, `TrendMath`). Only the network is replaced. The JSON has the shape of the response built in `coaching-console.ts`.
+| Test | What it proves |
+|---|---|
+| busy workspace | figures reach the screen in Bangladeshi grouping (৳2,48,500; ৳12,05,000), spoken form, percentages, absence rows, the trend keeps only the days sent and the highest day is picked |
+| new workspace | what the server really sends for an empty workspace (counts and sums 0, percentages null, attendance block of zeros): counts and money stay 0, the attendance block and the average become "not available", two zero-collection days give no chart |
+| quoted / fractional numbers | `"142"` and `248500.5` are not figures; neighbours are untouched |
+| role | a 200 answer for another role never opens the overview |
+| refusals and failures (7 cases) | 403 with and without `CLIENT_NOT_ALLOWED`, 404 with `needsSetup`, 404 without, 500, an HTML 200, a JSON array: each gives its own state; only network and server problems can retry |
+| wire | each of the four periods goes out as `?days=7|14|30|60` with the session's token and with no workspace id |
+| refresh | a failed refresh keeps the figures and shows the notice; the next success clears it |
+| lost access | a 403 on refresh drops the figures (and with them the student names) |
+| sign-out | figures and period are dropped, and a request still running is ignored |
+
+**Server cross-check (by reading `coaching-console.ts`, not by calling it).** Every key the parser reads is sent by the handler: `workspace{name,role,planKey}`, `counts`, `money`, `attendance{...presentPct}`, `messages`, `tests{thisMonth,averagePct}`, `series[{day,collected,attendancePct}]`, `absences[{id,name,nickname,absences,marked}]`. Facts confirmed in the SQL: `collected` is `coalesce(..., 0)`, so a day with no payments is a real 0 (this is why a zero-only period is treated as "no payments"); `attendancePct` is null on a day with no class; `presentPct` counts present plus late; `day` is ISO `YYYY-MM-DD`. Two things worth knowing: the absence list covers the last 30 days and at most 6 students whatever `days` is, and `averagePct` can exceed 100.
+
+**First run of earlier tests.** The Part 3C, 5A tests for the parser, mapper and repository (49 in `core/workspace`) had never run. They were compiled with a small stand-in for the part of `kotlinx.serialization.json` the app uses and all pass. The stand-in is written to follow the library's rules (a quoted number has `isString`, `longOrNull` is null for fractions and for null), but it is not the library, so this is evidence, not proof; Gradle must still run them.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `core/workspace` tests (parser 9, mapper 12, summary repository 14, workspace repository 14) with the JSON stand-in | 50 pass |
+| `SummaryPipelineTest` with the same stand-in | 9 pass |
+| Earlier Phase 5 app tests (`SummaryViewModelTest`, `TrendMathTest`, `DashboardRangeTest`, `DashboardFormatTest`) | 33 pass (Part 5C) |
+| Lines over 140 characters; `git diff --check` | none; clean |
+| ktlint, Gradle, Compose tests, lint, CI, device | **NOT RUN** |
+
+**Known gaps (not done here)**
+- No test calls a real server. Before relying on any figure, call the endpoint once with a real owner token and compare the body with these fixtures.
+- Compose tests (`DashboardScreenTest`, 21 now) cover the screen with fixed states; none drives the real view model, because that needs Hilt on a device.
+- The room for a layer test that includes the real kotlinx parser exists only in Gradle.
+
+Next: read the CI result for the Android parts (4B to 5D), run the app on an emulator for the Phase 4 and 5 gates, then Phase 6 if the owner starts it.
