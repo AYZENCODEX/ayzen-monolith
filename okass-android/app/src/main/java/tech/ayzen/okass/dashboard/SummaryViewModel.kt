@@ -55,6 +55,19 @@ class SummaryViewModel @Inject constructor(
     var state: SummaryUiState by mutableStateOf(SummaryUiState.Loading)
         private set
 
+    /** The period the owner picked. It always matches the figures on screen: a failed change goes back to the shown one. */
+    var range: DashboardRange by mutableStateOf(DashboardRange.DEFAULT)
+        private set
+
+    /** True while figures that are already on screen are being refreshed. The earlier figures stay visible. */
+    var refreshing: Boolean by mutableStateOf(false)
+        private set
+
+    /** Set when a refresh failed and the earlier figures are still shown. Cleared by the next attempt. */
+    var refreshProblem: SummaryProblem? by mutableStateOf(null)
+        private set
+
+    private var shownRange = DashboardRange.DEFAULT
     private var generation = 0
     private var requested = false
     private var inFlight = false
@@ -67,30 +80,66 @@ class SummaryViewModel @Inject constructor(
 
     /** Loads once per session. Safe to call again after the screen is recreated. */
     fun start() {
-        if (!requested) load()
+        if (!requested) load(range)
     }
 
-    /** Asks the server again. Ignored while a request is running, so a second tap cannot send a second request. */
+    /**
+     * Asks the server again, for the period on screen. Ignored while a request is running, so a second tap or pull cannot
+     * send a second request. There is no automatic retry: only the owner's own action sends a request again.
+     */
     fun reload() {
-        if (!inFlight) load()
+        if (!inFlight) load(range)
     }
 
-    private fun load() {
+    /** Shows another period. A change replaces a request that is still running, so only the latest choice is answered. */
+    fun selectRange(selected: DashboardRange) {
+        if (selected == range) return
+        range = selected
+        load(selected)
+    }
+
+    private fun load(target: DashboardRange) {
         requested = true
         inFlight = true
-        state = SummaryUiState.Loading
+        val earlier = state as? SummaryUiState.Loaded
+        if (earlier == null) state = SummaryUiState.Loading else refreshing = true
+        refreshProblem = null
         val started = ++generation
         executors.io.execute {
             val result = try {
-                repository.load()
+                repository.load(target.days)
             } catch (_: Exception) {
                 SummaryResult.Unreachable(UnreachableCause.SERVER)
             }
             executors.main.execute {
                 if (started == generation) {
                     inFlight = false
-                    state = result.toUiState()
+                    refreshing = false
+                    apply(result, target, earlier)
                 }
+            }
+        }
+    }
+
+    private fun apply(result: SummaryResult, target: DashboardRange, earlier: SummaryUiState.Loaded?) {
+        val next = result.toUiState()
+        when {
+            next is SummaryUiState.Loaded -> {
+                state = next
+                shownRange = target
+                range = target
+            }
+
+            // A passing problem must not wipe figures the owner is reading. They stay, with a notice.
+            earlier != null && next is SummaryUiState.Unavailable && next.problem.canRetry -> {
+                refreshProblem = next.problem
+                range = shownRange
+            }
+
+            // Access was lost: figures from before are no longer the owner's to see.
+            else -> {
+                state = next
+                range = shownRange
             }
         }
     }
@@ -99,6 +148,10 @@ class SummaryViewModel @Inject constructor(
         generation++
         requested = false
         inFlight = false
+        refreshing = false
+        refreshProblem = null
+        range = DashboardRange.DEFAULT
+        shownRange = DashboardRange.DEFAULT
         state = SummaryUiState.Loading
     }
 

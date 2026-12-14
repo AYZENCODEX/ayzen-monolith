@@ -5,6 +5,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -22,9 +25,11 @@ import tech.ayzen.okass.core.designsystem.OkassTheme
 import tech.ayzen.okass.core.workspace.summary.AttendanceSummary
 import tech.ayzen.okass.core.workspace.summary.ConsoleSummary
 import tech.ayzen.okass.core.workspace.summary.Counts
+import tech.ayzen.okass.core.workspace.summary.DayPoint
 import tech.ayzen.okass.core.workspace.summary.MessageStatus
 import tech.ayzen.okass.core.workspace.summary.Money
 import tech.ayzen.okass.core.workspace.summary.TestSummary
+import java.time.LocalDate
 
 private const val DASH = "—"
 private const val TAKA = "\u09F3"
@@ -56,8 +61,13 @@ class DashboardScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show(state: SummaryUiState, onRetry: () -> Unit = {}, notices: @androidx.compose.runtime.Composable () -> Unit = {}) {
-        compose.setContent { OkassTheme { DashboardScreen(state, onRetry, notices = notices) } }
+    private fun show(
+        state: SummaryUiState,
+        onRetry: () -> Unit = {},
+        notices: @androidx.compose.runtime.Composable () -> Unit = {},
+        controls: DashboardControls = DashboardControls(),
+    ) {
+        compose.setContent { OkassTheme { DashboardScreen(state, onRetry, notices = notices, controls = controls) } }
     }
 
     private fun showLoaded(summary: ConsoleSummary) = show(SummaryUiState.Loaded(summary))
@@ -209,5 +219,82 @@ class DashboardScreenTest {
         show(SummaryUiState.Unavailable(SummaryProblem.SIGNED_OUT))
         compose.onNodeWithText("Students").assertDoesNotExist()
         compose.onNodeWithText("Try again").assertDoesNotExist()
+    }
+
+    // ---- Part 5C: period, refresh notice, trend states -----------------------------------------------------------
+
+    private fun withSeries(vararg points: DayPoint) = summary().copy(series = points.toList())
+
+    @Test
+    fun theTrendOffersEachPeriodAndMarksTheOneShown() {
+        val chosen = ArrayList<DashboardRange>()
+        show(
+            SummaryUiState.Loaded(withSeries(DayPoint(LocalDate.of(2026, 12, 1), 500, 90))),
+            controls = DashboardControls(range = DashboardRange.MONTH, onRangeSelected = { chosen.add(it) }),
+        )
+        compose.onNodeWithText("30 days").assertIsSelected()
+        compose.onNodeWithText("14 days").assertIsNotSelected()
+        compose.onNodeWithText("7 days").performClick()
+        assertEquals(listOf(DashboardRange.WEEK), chosen)
+    }
+
+    @Test
+    fun withoutAHandlerThereAreNoPeriodChips() {
+        showLoaded(withSeries(DayPoint(LocalDate.of(2026, 12, 1), 500, 90)))
+        compose.onAllNodesWithText("30 days").assertCountEquals(0)
+    }
+
+    @Test
+    fun theChartsAreReadAsOneSentenceWithTheHighestDay() {
+        showLoaded(
+            withSeries(
+                DayPoint(LocalDate.of(2026, 12, 1), 500, 90),
+                DayPoint(LocalDate.of(2026, 12, 2), 1_500, null),
+            ),
+        )
+        compose.onNodeWithContentDescription("Collected per day", substring = true).assertExists()
+        compose.onNodeWithText("Highest: $TAKA" + "1,500 on 2 Dec").assertExists()
+        compose.onNodeWithContentDescription("Highest: 1,500 taka on 2 Dec", substring = true).assertExists()
+    }
+
+    @Test
+    fun anEmptyPeriodSaysSoInsteadOfDrawingFlatCharts() {
+        showLoaded(withSeries(DayPoint(LocalDate.of(2026, 12, 1), 0, null)))
+        compose.onNodeWithText("No trend yet").assertExists()
+    }
+
+    @Test
+    fun aMissingMetricGetsAPlainNoteWhileTheOtherIsDrawn() {
+        showLoaded(withSeries(DayPoint(LocalDate.of(2026, 12, 1), null, 80)))
+        compose.onNodeWithText("No payments were collected in this period.").assertExists()
+        compose.onNodeWithContentDescription("Attendance per day", substring = true).assertExists()
+    }
+
+    @Test
+    fun aFailedRefreshKeepsTheFiguresAndOffersARetry() {
+        var refreshed = 0
+        show(
+            SummaryUiState.Loaded(summary()),
+            controls = DashboardControls(refreshProblem = SummaryProblem.NETWORK, onRefresh = { refreshed++ }),
+        )
+        compose.onNodeWithText("Alpha Coaching").assertExists()
+        compose.onNodeWithText("Could not refresh: no connection. Showing the earlier figures.").assertExists()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, refreshed)
+    }
+
+    @Test
+    fun whileRefreshingTheRetryAndPeriodChipsCannotBeUsed() {
+        show(
+            SummaryUiState.Loaded(withSeries(DayPoint(LocalDate.of(2026, 12, 1), 500, 90))),
+            controls = DashboardControls(
+                refreshing = true,
+                refreshProblem = SummaryProblem.SERVER,
+                onRangeSelected = {},
+                onRefresh = {},
+            ),
+        )
+        compose.onNodeWithText("Trying again…").assertIsNotEnabled()
+        compose.onNodeWithText("7 days").assertIsNotEnabled()
     }
 }

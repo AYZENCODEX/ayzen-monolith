@@ -69,6 +69,22 @@
     <string name="dashboard_section_tests">Tests</string>
     <string name="dashboard_tests_count">Tests this month</string>
     <string name="dashboard_tests_average">Average score</string>
+    <string name="dashboard_section_trend">Trend</string>
+    <string name="dashboard_range_label">Time range</string>
+    <plurals name="dashboard_range_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="dashboard_trend_collected">Collected per day</string>
+    <string name="dashboard_trend_attendance">Attendance per day</string>
+    <string name="dashboard_trend_dates">%1$s to %2$s</string>
+    <string name="dashboard_trend_peak">Highest: %1$s on %2$s</string>
+    <string name="dashboard_trend_no_payments">No payments were collected in this period.</string>
+    <string name="dashboard_trend_no_attendance">No attendance was recorded in this period.</string>
+    <string name="dashboard_trend_empty_title">No trend yet</string>
+    <string name="dashboard_trend_empty_body">Daily figures appear here once payments or attendance are recorded.</string>
+    <string name="dashboard_refresh_failed_network">Could not refresh: no connection. Showing the earlier figures.</string>
+    <string name="dashboard_refresh_failed_server">Could not refresh: OKASS had a problem. Showing the earlier figures.</string>
     <string name="dashboard_section_messages">Messages</string>
     <string name="dashboard_messages_queued">Queued</string>
     <string name="dashboard_messages_failed">Failed</string>

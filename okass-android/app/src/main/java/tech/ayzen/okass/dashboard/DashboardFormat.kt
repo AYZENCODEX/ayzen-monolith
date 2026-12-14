@@ -1,5 +1,7 @@
 package tech.ayzen.okass.dashboard
 
+import java.time.LocalDate
+
 /**
  * How the overview writes numbers. Every function returns null for null, so a figure the server did not send reaches the
  * tile as null and is shown as "—". Nothing here turns a missing figure into 0. Digits are Latin and grouping follows the
@@ -19,6 +21,11 @@ internal object DashboardFormat {
     fun takaSpoken(value: Long?): String? = value?.let { "${grouped(it)} taka" }
 
     fun percent(value: Int?): String? = value?.let { "$it%" }
+
+    private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+    /** 5 Dec. Written here, not by the phone's locale, so it reads the same on every device. The year is left out on purpose. */
+    fun shortDate(day: LocalDate): String = "${day.dayOfMonth} ${MONTHS[day.monthValue - 1]}"
 
     /** Last three digits, then pairs: 1234567 becomes 12,34,567. */
     fun grouped(value: Long): String {

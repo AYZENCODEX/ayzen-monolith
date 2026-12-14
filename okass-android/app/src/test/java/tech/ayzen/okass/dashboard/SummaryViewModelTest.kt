@@ -83,17 +83,128 @@ class SummaryViewModelTest {
     }
 
     @Test
-    fun reloadAsksAgainButNotWhileRunning() {
-        viewModel.start()
-        viewModel.reload()
-        io.runAll()
+    fun reloadAfterFailureShowsLoadingAgainButNotWhileRunning() {
         answer = { SummaryResult.Unreachable(UnreachableCause.NETWORK) }
+        viewModel.start()
+        io.runAll()
+        assertEquals(unavailable(SummaryProblem.NETWORK), viewModel.state)
+        answer = { SummaryResult.Loaded(sample) }
         viewModel.reload()
         viewModel.reload()
         assertEquals(SummaryUiState.Loading, viewModel.state)
         io.runAll()
         assertEquals(2, asked.size)
-        assertEquals(unavailable(SummaryProblem.NETWORK), viewModel.state)
+        assertEquals(SummaryUiState.Loaded(sample), viewModel.state)
+    }
+
+    @Test
+    fun refreshingKeepsTheFiguresOnScreenAndIgnoresAPullWhileRunning() {
+        viewModel.start()
+        io.runAll()
+        viewModel.reload()
+        viewModel.reload()
+        assertEquals(SummaryUiState.Loaded(sample), viewModel.state)
+        assertTrue(viewModel.refreshing)
+        io.runAll()
+        assertFalse(viewModel.refreshing)
+        assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun aFailedRefreshKeepsTheEarlierFiguresAndSaysSo() {
+        viewModel.start()
+        io.runAll()
+        answer = { SummaryResult.Unreachable(UnreachableCause.NETWORK) }
+        viewModel.reload()
+        io.runAll()
+        assertEquals(SummaryUiState.Loaded(sample), viewModel.state)
+        assertEquals(SummaryProblem.NETWORK, viewModel.refreshProblem)
+        assertFalse(viewModel.refreshing)
+        // The next attempt clears the notice, and success clears it for good.
+        answer = { SummaryResult.Loaded(sample) }
+        viewModel.reload()
+        assertEquals(null, viewModel.refreshProblem)
+        io.runAll()
+        assertEquals(null, viewModel.refreshProblem)
+    }
+
+    @Test
+    fun losingAccessDropsTheEarlierFigures() {
+        viewModel.start()
+        io.runAll()
+        for (result in listOf(SummaryResult.Forbidden, SummaryResult.NotOwner, SummaryResult.SignedOut)) {
+            answer = { result }
+            viewModel.reload()
+            io.runAll()
+            assertTrue("$result", viewModel.state is SummaryUiState.Unavailable)
+            assertEquals(null, viewModel.refreshProblem)
+            answer = { SummaryResult.Loaded(sample) }
+            viewModel.reload()
+            io.runAll()
+        }
+    }
+
+    @Test
+    fun theChosenPeriodIsSentAndKeptWhenTheAnswerArrives() {
+        viewModel.start()
+        io.runAll()
+        viewModel.selectRange(DashboardRange.MONTH)
+        assertEquals(DashboardRange.MONTH, viewModel.range)
+        io.runAll()
+        assertEquals(listOf(14, 30), asked)
+        assertEquals(DashboardRange.MONTH, viewModel.range)
+        // A refresh asks for the period on screen, not the default.
+        viewModel.reload()
+        io.runAll()
+        assertEquals(listOf(14, 30, 30), asked)
+    }
+
+    @Test
+    fun choosingThePeriodAlreadyShownSendsNothing() {
+        viewModel.start()
+        io.runAll()
+        viewModel.selectRange(DashboardRange.DEFAULT)
+        io.runAll()
+        assertEquals(1, asked.size)
+    }
+
+    @Test
+    fun aFailedPeriodChangeGoesBackToThePeriodStillOnScreen() {
+        viewModel.start()
+        io.runAll()
+        answer = { SummaryResult.Unreachable(UnreachableCause.SERVER) }
+        viewModel.selectRange(DashboardRange.TWO_MONTHS)
+        io.runAll()
+        assertEquals(DashboardRange.DEFAULT, viewModel.range)
+        assertEquals(SummaryUiState.Loaded(sample), viewModel.state)
+        assertEquals(SummaryProblem.SERVER, viewModel.refreshProblem)
+    }
+
+    @Test
+    fun theLatestPeriodChoiceWinsOverAnEarlierSlowOne() {
+        val other = sample.copy(workspaceName = "Other")
+        viewModel.start()
+        io.runAll()
+        answer = { SummaryResult.Loaded(other) }
+        viewModel.selectRange(DashboardRange.WEEK)
+        viewModel.selectRange(DashboardRange.MONTH)
+        io.runAll()
+        assertEquals(DashboardRange.MONTH, viewModel.range)
+        assertEquals(listOf(14, 7, 30), asked)
+        assertFalse(viewModel.refreshing)
+    }
+
+    @Test
+    fun signOutResetsThePeriodAndTheNotices() {
+        viewModel.start()
+        io.runAll()
+        viewModel.selectRange(DashboardRange.WEEK)
+        io.runAll()
+        holder.signOut()
+        assertEquals(DashboardRange.DEFAULT, viewModel.range)
+        assertEquals(null, viewModel.refreshProblem)
+        assertFalse(viewModel.refreshing)
+        assertEquals(SummaryUiState.Loading, viewModel.state)
     }
 
     @Test
@@ -126,6 +237,8 @@ class SummaryViewModelTest {
         io.runAll()
         holder.signOut()
         assertEquals(SummaryUiState.Loading, viewModel.state)
+        // A new session starts a request, and signing out while it runs must discard its answer.
+        holder.onSignedIn(AuthTokens("A2", "R2", null, 5_000_000L, "openid")) {}
         viewModel.start()
         holder.signOut()
         io.runAll()

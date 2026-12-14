@@ -861,3 +861,46 @@ Next: 5B (Dashboard screen), after the Phase 4 gate and this part's tests run gr
 - The workspace "Check again" button no longer shows for owners (the Home tab is the dashboard); a workspace re-check happens on the next sign-in. Retry for the overview itself exists.
 
 Next: 5C (date range, refresh, states): only after 4D, 5A and 5B pass in CI and on a device.
+
+## Part 5C — Period, refresh and states (2026-12-14)
+
+**Status: PARTIAL.** Code and tests are written. Gradle, the Compose tests, lint, CI and a look on a device have **not** happened here (no Android SDK). The pure logic (view model, trend maths, ranges, dates) was compiled and run in a scratch harness: 33 JVM tests pass. The CI result for Parts 4D to 5B is still unread, so those parts are unproven too.
+
+**What the Home tab adds for a confirmed owner**
+- **Period.** A "Trend" section with 7, 14, 30 and 60 day chips (the server accepts 7 to 60, so no other value can be chosen). The server uses `days` only for the daily series, so the period changes the trend and nothing else. Choosing a period asks the server; a newer choice replaces one still running, so only the last choice is answered.
+- **Trend charts.** Collected per day and attendance per day, drawn as bars with the Canvas (no chart library). A day the server sent no figure for gets a thin tick, never a zero-height bar. Nothing is added up or averaged: the only derived figure is the highest day, which is picked, not calculated. Each chart is read by a screen reader as one sentence (title, date span, highest day). Dates are written "5 Dec" without the phone's locale.
+- **Pull to refresh.** Pulling asks again for the period on screen. The earlier figures stay visible while it runs.
+- **Failed refresh.** The earlier figures stay, with a banner ("Could not refresh... Showing the earlier figures") and a Try again button. A failed period change goes back to the period that is still on screen, so the chips never disagree with the figures.
+- **Access lost.** If the refresh answer is "not allowed" or the session ended, the earlier figures are dropped, not kept.
+- **Retry is bounded.** There is no automatic retry anywhere. Only the owner's own tap or pull sends a request, one at a time (a second tap or pull while one runs is ignored; the button reads "Trying again…" and is disabled). Reason: the API is on a free instance that has been restarting under memory pressure, and a loop of automatic retries would add load to it.
+- **Empty states.** Nothing to chart in the period: one "No trend yet" message instead of flat charts. Only one metric missing: a plain note for it ("No payments were collected in this period.") and the other is drawn. A period with only zero collections counts as no collections; attendance of 0% counts as a figure (a class was held and nobody came).
+
+**Tests**
+| File | Tests |
+|---|---|
+| `app/src/test/.../dashboard/SummaryViewModelTest.kt` | 9 new: refresh keeps figures, ignores a second pull, failed refresh keeps figures with a notice, lost access drops them, period sent and reused by refresh, same period sends nothing, failed change reverts, latest choice wins, sign-out resets. 1 changed (below) |
+| `.../TrendMathTest.kt` | 7: scaling, fixed 100% maximum, capping, gaps, ties, no data |
+| `.../DashboardRangeTest.kt` | 2: every option is inside 7 to 60, default is the server default |
+| `.../DashboardFormatTest.kt` | +1: dates without the locale |
+| `app/src/androidTest/.../DashboardScreenTest.kt` | +7 Compose: chips and selection, no chips without a handler, chart sentence, empty period, one metric missing, failed refresh with retry, controls disabled while refreshing. **Not run** |
+| Previews | trend (light, dark), no data, refresh failed. Sample figures are preview-only |
+
+**Bug found in an earlier test.** `signOutDropsTheFiguresAndALateAnswer` (Part 5A) failed when run: its second half signed out a session that was already signed out, so nothing changed and nothing was reset. The code was right and the test was wrong. The test now signs in again before checking that a late answer is discarded. It had never run before because Gradle is unavailable here.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `SummaryViewModelTest` (18), `TrendMathTest` (7), `DashboardRangeTest` (2), `DashboardFormatTest` (6), Kotlin 2.0.21 with stand-ins for Compose state, ViewModel, Hilt and javax.inject | 33 pass |
+| Every `R.string` / `R.plurals` used exists; no unused dashboard string | yes |
+| Lines over 140 characters; `git diff --check` | none; clean |
+| Kotlin syntax scan of the screen, previews, route and Compose tests | no syntax errors (the rest are unresolved-type cascades) |
+| ktlint | **NOT RUN** (tool not available here; imports and line length checked by hand) |
+| Gradle build, JUnit via Gradle, Compose tests, lint, CI, device with TalkBack | **NOT RUN** |
+
+**Known risks**
+- `PullToRefreshBox` and `FilterChip` are used from the Material 3 version the BOM selects; if that version differs from what was read, the build will say so first.
+- Chart bar width, the chip row at 360dp (it scrolls sideways if too narrow) and contrast of the tick colour are to be judged on a device.
+- Trend order is the order the server sends (oldest first, as in the SQL). If the server ever changes it, the date caption would be wrong.
+- Day boundaries follow the database time zone (unchanged from Part 5A).
+
+Next: Part 5D (tests across layers), after the CI result for the Android parts is read.

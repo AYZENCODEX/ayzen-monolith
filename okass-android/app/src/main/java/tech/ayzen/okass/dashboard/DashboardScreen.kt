@@ -1,5 +1,7 @@
 package tech.ayzen.okass.dashboard
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,38 +16,82 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import tech.ayzen.okass.R
 import tech.ayzen.okass.core.designsystem.OkassDesign
 import tech.ayzen.okass.core.designsystem.component.MetricTile
+import tech.ayzen.okass.core.designsystem.state.EmptyState
 import tech.ayzen.okass.core.designsystem.state.ErrorState
 import tech.ayzen.okass.core.designsystem.state.LoadingState
+import tech.ayzen.okass.core.designsystem.state.OfflineBanner
 import tech.ayzen.okass.core.workspace.summary.AttendanceSummary
 import tech.ayzen.okass.core.workspace.summary.ConsoleSummary
+import tech.ayzen.okass.core.workspace.summary.DayPoint
 import tech.ayzen.okass.core.workspace.summary.MessageStatus
 import tech.ayzen.okass.core.workspace.summary.TestSummary
+import java.time.LocalDate
 
 private val ContentMaxWidth = 840.dp
+
+/**
+ * What the owner can do to the figures. Everything defaults to "not offered", so a screen that passes nothing shows the
+ * overview without range chips or pull-to-refresh.
+ */
+class DashboardControls(
+    val range: DashboardRange = DashboardRange.DEFAULT,
+    val refreshing: Boolean = false,
+    /** Set when a refresh failed and the earlier figures are still shown. */
+    val refreshProblem: SummaryProblem? = null,
+    val onRangeSelected: ((DashboardRange) -> Unit)? = null,
+    val onRefresh: (() -> Unit)? = null,
+)
 
 /**
  * The owner's overview, shown only for figures the server sent. A figure it did not send reads "—". Whole sections the
  * server left out (tests, messages) are not drawn at all. [notices] holds the paused-workspace and subscription warnings.
  */
 @Composable
-fun DashboardScreen(state: SummaryUiState, onRetry: () -> Unit, modifier: Modifier = Modifier, notices: @Composable () -> Unit = {}) {
+fun DashboardScreen(
+    state: SummaryUiState,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    notices: @Composable () -> Unit = {},
+    controls: DashboardControls = DashboardControls(),
+) {
     when (state) {
         SummaryUiState.Loading -> LoadingState(modifier.fillMaxSize(), message = stringResource(R.string.dashboard_loading))
-        is SummaryUiState.Loaded -> DashboardContent(state.summary, notices, modifier)
+        is SummaryUiState.Loaded -> Loaded(state.summary, notices, controls, modifier)
         is SummaryUiState.Unavailable -> Unavailable(state.problem, onRetry, modifier)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Loaded(summary: ConsoleSummary, notices: @Composable () -> Unit, controls: DashboardControls, modifier: Modifier) {
+    val onRefresh = controls.onRefresh
+    if (onRefresh == null) {
+        DashboardContent(summary, notices, controls, modifier)
+    } else {
+        PullToRefreshBox(isRefreshing = controls.refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
+            DashboardContent(summary, notices, controls, Modifier)
+        }
     }
 }
 
@@ -82,7 +128,12 @@ private fun Unavailable(problem: SummaryProblem, onRetry: () -> Unit, modifier: 
 }
 
 @Composable
-private fun DashboardContent(summary: ConsoleSummary, notices: @Composable () -> Unit, modifier: Modifier) {
+private fun DashboardContent(
+    summary: ConsoleSummary,
+    notices: @Composable () -> Unit,
+    controls: DashboardControls,
+    modifier: Modifier,
+) {
     val spacing = OkassDesign.spacing
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -93,6 +144,7 @@ private fun DashboardContent(summary: ConsoleSummary, notices: @Composable () ->
                 .padding(horizontal = spacing.screenPadding, vertical = spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
+            RefreshFailed(controls)
             Text(summary.workspaceName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             notices()
             People(summary)
@@ -100,6 +152,7 @@ private fun DashboardContent(summary: ConsoleSummary, notices: @Composable () ->
             Attendance(summary.attendance)
             Tests(summary.tests)
             Messages(summary.messages)
+            Trend(summary.series, controls)
             Spacer(Modifier.height(spacing.lg))
         }
     }
@@ -215,4 +268,143 @@ private fun Messages(messages: MessageStatus) {
         tile(R.string.dashboard_messages_sent, DashboardFormat.count(messages.sentLast7Days)),
         tile(R.string.dashboard_messages_skipped, DashboardFormat.count(messages.skipped)),
     )
+}
+
+/** A failed refresh keeps the figures on screen and says so. Retrying is the owner's choice, never automatic. */
+@Composable
+private fun RefreshFailed(controls: DashboardControls) {
+    val problem = controls.refreshProblem ?: return
+    val message = if (problem == SummaryProblem.NETWORK) {
+        R.string.dashboard_refresh_failed_network
+    } else {
+        R.string.dashboard_refresh_failed_server
+    }
+    OfflineBanner(message = stringResource(message), onRetry = controls.onRefresh, retrying = controls.refreshing)
+}
+
+@Composable
+private fun Trend(series: List<DayPoint>, controls: DashboardControls) {
+    SectionTitle(stringResource(R.string.dashboard_section_trend))
+    controls.onRangeSelected?.let { RangeChips(controls.range, enabled = !controls.refreshing, onSelected = it) }
+    val hasCollections = TrendMath.hasCollections(series)
+    val hasAttendance = TrendMath.hasAttendance(series)
+    if (!hasCollections && !hasAttendance) {
+        // Nothing to draw: say what the empty chart means instead of drawing two flat charts.
+        EmptyState(
+            title = stringResource(R.string.dashboard_trend_empty_title),
+            message = stringResource(R.string.dashboard_trend_empty_body),
+        )
+        return
+    }
+    val days = series.map { it.day }
+    if (hasCollections) {
+        val peak = TrendMath.peak(series) { it.collected }
+        TrendChart(
+            title = stringResource(R.string.dashboard_trend_collected),
+            values = series.map { it.collected },
+            days = days,
+            fixedMax = null,
+            peak = peak?.let { stringResource(R.string.dashboard_trend_peak, DashboardFormat.taka(it.value).orEmpty(), shortDate(it)) },
+            peakSpoken = peak?.let {
+                stringResource(R.string.dashboard_trend_peak, DashboardFormat.takaSpoken(it.value).orEmpty(), shortDate(it))
+            },
+        )
+    } else {
+        TrendNote(stringResource(R.string.dashboard_trend_collected), stringResource(R.string.dashboard_trend_no_payments))
+    }
+    if (hasAttendance) {
+        TrendChart(
+            title = stringResource(R.string.dashboard_trend_attendance),
+            values = series.map { it.attendancePercent?.toLong() },
+            days = days,
+            fixedMax = 100L,
+            peak = null,
+            peakSpoken = null,
+        )
+    } else {
+        TrendNote(stringResource(R.string.dashboard_trend_attendance), stringResource(R.string.dashboard_trend_no_attendance))
+    }
+}
+
+@Composable
+private fun RangeChips(selected: DashboardRange, enabled: Boolean, onSelected: (DashboardRange) -> Unit) {
+    val spacing = OkassDesign.spacing
+    Text(
+        stringResource(R.string.dashboard_range_label),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        for (option in DashboardRange.entries) {
+            FilterChip(
+                selected = option == selected,
+                onClick = { onSelected(option) },
+                enabled = enabled,
+                label = { Text(pluralStringResource(R.plurals.dashboard_range_days, option.days, option.days)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrendNote(title: String, message: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(OkassDesign.spacing.xs)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun shortDate(peak: Peak) = DashboardFormat.shortDate(peak.day)
+
+private val ChartHeight = 96.dp
+private val EmptyTick = 2.dp
+
+/** Bars for the days the server sent. A day with no figure gets a thin tick, not a bar, so it is not mistaken for 0. */
+@Composable
+private fun TrendChart(
+    title: String,
+    values: List<Long?>,
+    days: List<LocalDate>,
+    fixedMax: Long?,
+    peak: String?,
+    peakSpoken: String?,
+) {
+    val spacing = OkassDesign.spacing
+    val fractions = TrendMath.barFractions(values, fixedMax)
+    val bar = MaterialTheme.colorScheme.primary
+    val tick = MaterialTheme.colorScheme.outline
+    val dates = days.firstOrNull()?.let { first ->
+        stringResource(R.string.dashboard_trend_dates, DashboardFormat.shortDate(first), DashboardFormat.shortDate(days.last()))
+    }
+    val description = listOfNotNull(title, dates, peakSpoken).joinToString(". ")
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        // The picture is read as one sentence; the bars themselves carry no meaning for a screen reader.
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(ChartHeight)
+                .clearAndSetSemantics { contentDescription = description },
+        ) {
+            val count = fractions.size
+            if (count == 0) return@Canvas
+            val slot = size.width / count
+            val barWidth = slot * 0.7f
+            val tickHeight = EmptyTick.toPx()
+            fractions.forEachIndexed { index, fraction ->
+                val x = index * slot + (slot - barWidth) / 2f
+                val height = if (fraction == null) tickHeight else maxOf(fraction * size.height, tickHeight)
+                drawRoundRect(
+                    color = if (fraction == null) tick else bar,
+                    topLeft = Offset(x, size.height - height),
+                    size = Size(barWidth, height),
+                    cornerRadius = CornerRadius(2.dp.toPx()),
+                )
+            }
+        }
+        if (dates != null) {
+            Text(dates, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (peak != null) Text(peak, style = MaterialTheme.typography.bodySmall)
+    }
 }

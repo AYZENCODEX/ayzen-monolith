@@ -3,6 +3,7 @@ package tech.ayzen.okass.dashboard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDate
 
 class DashboardFormatTest {
     @Test
@@ -57,5 +58,12 @@ class DashboardFormatTest {
     fun percentIsAWholeNumber() {
         assertEquals("85%", DashboardFormat.percent(85))
         assertEquals("104%", DashboardFormat.percent(104))
+    }
+
+    @Test
+    fun datesAreWrittenWithoutTheLocale() {
+        assertEquals("1 Jan", DashboardFormat.shortDate(LocalDate.of(2026, 1, 1)))
+        assertEquals("5 Dec", DashboardFormat.shortDate(LocalDate.of(2026, 12, 5)))
+        assertEquals("29 Feb", DashboardFormat.shortDate(LocalDate.of(2028, 2, 29)))
     }
 }
