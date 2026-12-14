@@ -10,7 +10,7 @@
 | 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3D code written; Gradle build, device run and live sign-in **UNVERIFIED** (Phase 3 gate NOT passed) (see below) |
 | 4 | Design system, navigation and app shell | **IN PROGRESS** — Part 4A code written, build/previews **UNVERIFIED** (see below) |
 | 5 | Dashboard | **IN PROGRESS** — Parts 5A–5D code written (see below) |
-| 6 | Students and guardian directory | **IN PROGRESS** — Parts 6A, 6B-1, 6B-2 and 6B-3 code written; device checks **NOT RUN** (see below) |
+| 6 | Students and guardian directory | **IN PROGRESS** — Parts 6A, 6B-1 to 6B-4 code written (6B complete in code); device checks **NOT RUN** (see below) |
 | 7–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -1062,3 +1062,38 @@ Next: read the CI result, then Part 6B-3 (detail screen, profile section).
 | Compose code, Compose tests, Gradle, Android lint, device | **NOT RUN** here (no Android SDK) |
 
 Next: read the CI result, then Part 6B-4 (academic and money sections).
+
+## Part 6B-4 — Student detail, academic and money sections (2026-12-15)
+
+**Status: PARTIAL** until GitHub Actions is green (see "CI" below).
+
+**Route:** unchanged, `GET /api/coaching/students/:id/full`. The data layer from 6B-1 already parsed every field used here, so no DTO, parser, mapper or repository changed.
+
+**Added**
+- `StudentDetailSections.kt`: Attendance, Tests, and Fees and payments sections (read-only).
+- `StudentDetailFormat.kt`: pure helpers for dates, marks, percentages and the recent-days window.
+- `StudentDetailScreen.kt`: the three sections are added after Batches; `SectionTitle` and `Field` became `internal`; `Field` takes an optional spoken value (amounts are read as "48,500 taka").
+- 48 strings, previews filled with sample data, `StudentDetailFormatTest` (12 tests) and 9 new Compose tests in `StudentDetailScreenTest`.
+
+**Behaviour**
+- **Attendance:** the server's counts and absence rate, and the days with a marked session, newest first. The first 14 are shown, with "Show all N days" and "Show recent days only". The 120-day window and the list's size are the server's.
+- **Tests:** test performance, then each test with its date and "marks / maximum". An unmarked paper (null) is a dash, never 0.
+- **Money:** the amount due and its state, every invoice (amount, status, due date; paid date on a paid invoice) and every payment (method, amount, status, invoice period, dates). A line under the amount due says it counts the newest 50 invoices only, so it is not presented as the figure in the students list (the 6B-1 finding).
+- A null section is a dash with "Not available" for a screen reader; an empty list says "No … recorded", which is not the same thing.
+- Dates: a plain date or an ISO timestamp is written "2 Jan 2026". A timestamp is read in Asia/Dhaka (the server's zone), not the phone's. Text that is neither is shown as sent.
+- Status words are mapped only for the server's known values (invoice pending/claimed/paid/rejected/void; payment claimed/verified/rejected; dues due/none/paid, where the route never sends "paid"). Any other value is shown as the server sent it.
+- Nothing is computed from other fields: no totals, no balance, no percentage.
+- No mutation, no navigation, no network call added. Guardians stay with 6C; syllabus **progress** (`progress` in the response, parsed in 6B-1) is not shown, because it is not in this part's "done when" line. It is open for a later part if wanted.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `StudentDetailFormat` plus `StudentDetailFormatTest`, compiled with Kotlin 2.0.21 (the project pins 2.4.21) and a stand-in for JUnit | 12 tests pass |
+| Mutation checks: timestamp read in UTC, missing marks as 0, days not newest-first, rounding down | each makes a test fail (rounding needed two added cases) |
+| `StudentDetailSections.kt` type-checked against stand-ins for the Compose APIs (not the real library) | compiles |
+| ktlint 1.8.0 on all `students/` Kotlin in `app` (main, test, androidTest) | clean |
+| Gradle build, Android lint, Compose tests, device | **NOT RUN** here (no Android SDK; Google Maven is not reachable) |
+
+**Not verified:** how the screen looks and scrolls on a device or emulator, TalkBack reading, and the Compose tests (they are written, not run).
+
+Next: read the CI result for this part, then Part 6C-1 (guardian list data).

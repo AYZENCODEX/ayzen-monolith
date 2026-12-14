@@ -33,8 +33,8 @@ import java.time.format.DateTimeParseException
 import tech.ayzen.okass.core.designsystem.R as DesignR
 
 /**
- * One student: profile and batches. Only what the server sent is shown, and a missing value is a dash. Guardians are
- * Part 6C; attendance, tests and money are Part 6B-4.
+ * One student: profile, batches, attendance, tests and money. Only what the server sent is shown, and a missing value is
+ * a dash. Guardians are Part 6C.
  */
 @Composable
 fun StudentDetailScreen(state: StudentDetailUiState, onBack: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
@@ -104,11 +104,14 @@ private fun Profile(student: StudentDetail) {
         Field(stringResource(R.string.student_detail_residential_address), profile.residentialAddress)
         SectionTitle(stringResource(R.string.student_detail_section_batches))
         Batches(student.enrollments)
+        AttendanceSection(student.metrics, student.attendance)
+        TestsSection(student.metrics, student.tests)
+        MoneySection(student.dues, student.invoices, student.payments)
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     val spacing = OkassDesign.spacing
     HorizontalDivider(Modifier.padding(top = spacing.md))
     Text(
@@ -118,8 +121,9 @@ private fun SectionTitle(text: String) {
     )
 }
 
+/** [spoken] replaces [value] for a screen reader (an amount is "48,500 taka"); a null value is always "Not available". */
 @Composable
-private fun Field(label: String, value: String?) {
+internal fun Field(label: String, value: String?, spoken: String? = null) {
     val spacing = OkassDesign.spacing
     val missing = stringResource(DesignR.string.okass_value_missing_description)
     Column(
@@ -130,7 +134,11 @@ private fun Field(label: String, value: String?) {
             value ?: stringResource(DesignR.string.okass_value_missing),
             style = MaterialTheme.typography.bodyLarge,
             // A screen reader would skip a bare dash.
-            modifier = if (value == null) Modifier.semantics { contentDescription = missing } else Modifier,
+            modifier = when {
+                value == null -> Modifier.semantics { contentDescription = missing }
+                spoken != null -> Modifier.semantics { contentDescription = spoken }
+                else -> Modifier
+            },
         )
     }
 }
