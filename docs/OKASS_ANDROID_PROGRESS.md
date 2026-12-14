@@ -10,7 +10,7 @@
 | 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3D code written; Gradle build, device run and live sign-in **UNVERIFIED** (Phase 3 gate NOT passed) (see below) |
 | 4 | Design system, navigation and app shell | **IN PROGRESS** — Part 4A code written, build/previews **UNVERIFIED** (see below) |
 | 5 | Dashboard | **IN PROGRESS** — Parts 5A–5D code written (see below) |
-| 6 | Students and guardian directory | **IN PROGRESS** — Part 6A code written; Gradle, Compose tests and device run **NOT RUN** (see below) |
+| 6 | Students and guardian directory | **IN PROGRESS** — Parts 6A and 6B-1 code written; Gradle run for 6B-1 and device checks **NOT RUN** (see below) |
 | 7–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -994,3 +994,30 @@ Mutation check: removing the stale-answer guard, the de-duplication, or the rule
 - Day boundaries and due amounts come from the server as sent.
 
 Next: Part 6B (student detail and profile), after the CI result for 4D to 6A is read.
+
+## Part 6B-1 — Student detail data layer (2026-12-15)
+
+**Status: PARTIAL** until GitHub Actions is green. 6B-1 is the first piece of 6B in the owner's split roadmap: data only, no ViewModel, screen or DI binding (6B-2 adds those).
+
+**Route (read from `coaching-ops.ts`, not called):** `GET /api/coaching/students/:id/full` (`students.view`). `days` is left at the server default, 120.
+
+**Added** in `core/workspace/.../students/`: `StudentDetail.kt` (domain, result, repository interface), `StudentDetailDto.kt`, `StudentDetailParser.kt`, `StudentDetailMapper.kt`, `HttpStudentDetailRepository.kt`, and `HttpStudentDetailRepositoryTest.kt` (16 tests).
+
+**Server shapes that matter**
+- `tests[].marks` is a `numeric` column and arrives as a string.
+- `metrics` percentages are decimals, null when there is nothing to measure.
+- `payment.paidBdt` is always 0 on this route (no payments are passed to `quickView`), so it is not read.
+- `payment.dueBdt` is computed from the newest 50 invoices only. The list's `dueBdt` is computed over all of them, so the two can differ. 6B-4 should not present them as the same figure.
+- `student` and `guardians` are raw database rows. Guardian phones are not parsed (Part 6C).
+
+**Behaviour:** a missing section is null and an empty one is an empty list; no figure defaults to 0; an answer for a different student id is refused; only the route's own "Student not found" 404 becomes `NotFound`.
+
+**Checks**
+| Check | Result |
+|---|---|
+| Workspace module and its tests, compiled with Gradle's bundled Kotlin 2.0.21, kotlinx.serialization 1.6.2 and JUnit 4.13.2 (the project pins Kotlin 2.4.21 and serialization 1.13.0) | 81 tests pass |
+| Mutation checks: id check removed, empty days kept, string marks ignored, zero default | each makes a test fail |
+| ktlint 1.8.0 on the new files | clean |
+| Gradle build, Android lint, CI | **NOT RUN** (no Android SDK; Google Maven blocked) |
+
+Next: read the CI result, then Part 6B-2 (student detail ViewModel).
