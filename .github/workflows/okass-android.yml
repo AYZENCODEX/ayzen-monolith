@@ -63,7 +63,14 @@ jobs:
       # Download and compile before the emulator boots, so build errors show up early.
       - name: Build the test APKs
         working-directory: okass-android
-        run: ./gradlew assembleDevDebug assembleDevDebugAndroidTest --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDevDebug assembleDevDebugAndroidTest --no-daemon --stacktrace --continue 2>&1 | tee build.log || {
+            # Put the compiler errors on the run as one annotation, so they can be read without the full log.
+            msg=$(grep -E '^e: |^\* What went wrong|^> ' build.log | head -n 40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error::$msg"
+            exit 1
+          }
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
