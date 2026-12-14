@@ -924,12 +924,12 @@ Next: Part 5D (tests across layers), after the CI result for the Android parts i
 
 **Server cross-check (by reading `coaching-console.ts`, not by calling it).** Every key the parser reads is sent by the handler: `workspace{name,role,planKey}`, `counts`, `money`, `attendance{...presentPct}`, `messages`, `tests{thisMonth,averagePct}`, `series[{day,collected,attendancePct}]`, `absences[{id,name,nickname,absences,marked}]`. Facts confirmed in the SQL: `collected` is `coalesce(..., 0)`, so a day with no payments is a real 0 (this is why a zero-only period is treated as "no payments"); `attendancePct` is null on a day with no class; `presentPct` counts present plus late; `day` is ISO `YYYY-MM-DD`. Two things worth knowing: the absence list covers the last 30 days and at most 6 students whatever `days` is, and `averagePct` can exceed 100.
 
-**First run of earlier tests.** The Part 3C, 5A tests for the parser, mapper and repository (49 in `core/workspace`) had never run. They were compiled with a small stand-in for the part of `kotlinx.serialization.json` the app uses and all pass. The stand-in is written to follow the library's rules (a quoted number has `isString`, `longOrNull` is null for fractions and for null), but it is not the library, so this is evidence, not proof; Gradle must still run them.
+**First run of earlier tests.** The Part 3C and 5A tests for the parser, mapper and repositories (50 in `core/workspace`) had never run. They were compiled with a small stand-in for the part of `kotlinx.serialization.json` the app uses and all pass. The stand-in is written to follow the library's rules (a quoted number has `isString`, `longOrNull` is null for fractions and for null), but it is not the library, so this is evidence, not proof; Gradle must still run them.
 
 **Checks**
 | Check | Result |
 |---|---|
-| `core/workspace` tests (parser 9, mapper 12, summary repository 14, workspace repository 14) with the JSON stand-in | 50 pass |
+| `core/workspace` tests (all four test classes in the module) with the JSON stand-in | 50 pass |
 | `SummaryPipelineTest` with the same stand-in | 9 pass |
 | Earlier Phase 5 app tests (`SummaryViewModelTest`, `TrendMathTest`, `DashboardRangeTest`, `DashboardFormatTest`) | 33 pass (Part 5C) |
 | Lines over 140 characters; `git diff --check` | none; clean |
