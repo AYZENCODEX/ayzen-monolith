@@ -56,6 +56,7 @@ class OkassShellAccessibilityTest {
 
     private fun checkDestinations() {
         destination(R.string.nav_home).assertIsSelected().assertTouchHeightIsAtLeast(48.dp).assertTouchWidthIsAtLeast(48.dp)
+        destination(R.string.nav_students).assertIsNotSelected().assertTouchHeightIsAtLeast(48.dp).assertTouchWidthIsAtLeast(48.dp)
         destination(R.string.nav_account).assertIsNotSelected().assertTouchHeightIsAtLeast(48.dp).assertTouchWidthIsAtLeast(48.dp)
     }
 
@@ -93,6 +94,7 @@ class OkassShellAccessibilityTest {
         // The label already names each destination, so its icon must not add a second spoken name.
         val noDescription = SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription)
         destination(R.string.nav_home).assert(noDescription)
+        destination(R.string.nav_students).assert(noDescription)
         destination(R.string.nav_account).assert(noDescription)
     }
 }

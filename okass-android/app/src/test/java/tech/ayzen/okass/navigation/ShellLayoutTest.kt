@@ -17,6 +17,7 @@ class ShellLayoutTest {
     @Test
     fun onlyTabRoutesSelectATab() {
         assertEquals(TopDestination.HOME, TopDestination.fromRoute("home"))
+        assertEquals(TopDestination.STUDENTS, TopDestination.fromRoute("students"))
         assertEquals(TopDestination.ACCOUNT, TopDestination.fromRoute("account"))
         assertNull(TopDestination.fromRoute("signin"))
         assertNull(TopDestination.fromRoute("diagnostics"))

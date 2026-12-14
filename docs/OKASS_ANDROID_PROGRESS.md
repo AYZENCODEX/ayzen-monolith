@@ -9,7 +9,9 @@
 | 2 | Native Android foundation | **COMPLETE** — 2A COMPLETE (2026-12-13); 2A–2D COMPLETE (CI, 2026-12-13); Phase 2 gate passed |
 | 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3D code written; Gradle build, device run and live sign-in **UNVERIFIED** (Phase 3 gate NOT passed) (see below) |
 | 4 | Design system, navigation and app shell | **IN PROGRESS** — Part 4A code written, build/previews **UNVERIFIED** (see below) |
-| 5–14 | See roadmap | NOT STARTED |
+| 5 | Dashboard | **IN PROGRESS** — Parts 5A–5D code written (see below) |
+| 6 | Students and guardian directory | **IN PROGRESS** — Part 6A code written; Gradle, Compose tests and device run **NOT RUN** (see below) |
+| 7–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
 
@@ -941,3 +943,54 @@ Next: Part 5D (tests across layers), after the CI result for the Android parts i
 - The room for a layer test that includes the real kotlinx parser exists only in Gradle.
 
 Next: read the CI result for the Android parts (4B to 5D), run the app on an emulator for the Phase 4 and 5 gates, then Phase 6 if the owner starts it.
+
+## Fix to Part 4D — missing import in a Compose test (2026-12-15)
+
+`ComponentSemanticsTest` (`core/designsystem/src/androidTest/.../component/`) called `node.config.getOrNull(SemanticsProperties.ContentDescription)` without `import androidx.compose.ui.semantics.getOrNull`. `getOrNull` is an extension function on `SemanticsConfiguration`, so the androidTest sources did not compile and no test APK could be built. The import is added (after `SemanticsProperties`, in ktlint's order). Every other Kotlin test file was scanned for the same kind of gap (compose-test functions, JUnit asserts, `mutableStateOf`, `dp`, `SemanticsMatcher`); none found. Not compiled with Gradle here, so the androidTest build still needs one real run.
+
+## Part 6A — Student list, search and paging (2026-12-15)
+
+**Status: PARTIAL.** Code and tests are written. The data layer and the view model were compiled with kotlinc and their 31 JUnit tests run in a scratch harness (stand-ins for `kotlinx.serialization.json`, Compose state, ViewModel, JUnit; the same approach as Part 5D). Gradle, the Compose screen, the Compose tests, ktlint, lint, CI and a device are **NOT RUN** (no Android SDK here).
+
+**What the server offers (read from `coaching-students.ts`, not called).** `GET /api/coaching/students` takes `search` (trimmed, 80 characters; matches name, nickname or a guardian phone), `batchId`, `enrolled=active|any` (default `active`), `limit` (1 to 100, default 50) and `offset`. It answers `{total, limit, offset, students[]}`, sorted by lower-case name then id, so offset paging is stable. The search parameter is `search`, **not** `q` (`q` belongs to the payments history).
+
+| Piece | Where | What it does |
+|---|---|---|
+| Domain and repository interface | `core/workspace/.../students/StudentList.kt` | `StudentRow`, `StudentPage` (`hasMore`, `nextOffset`), `StudentQuery`, `StudentListResult` |
+| Parser, mapper | `StudentListParser.kt`, `StudentListMapper.kt`, `StudentListDto.kt` | Wrong types become null, never 0. A row without id or name is left out but still counted for paging. No `total` means the whole answer is refused |
+| `HttpStudentRepository` | same package | Builds the query with every value bounded (limit 1 to 100, offset at least 0, search at most 80 characters, UTF-8 encoded, no half surrogate pair, `batchId` only if positive). 401 handling is the shared `AuthorizedGet` |
+| `StudentListViewModel` | `app/.../students/` | First page, "Show more", search on the keyboard's search key (not per keystroke), filter, a cap of 300 rows in memory, one entry per student across page edges, stale answers ignored, everything dropped on sign-out |
+| `StudentListScreen`, route, previews | `app/.../students/` | Search box, "Enrolled / All students" chips, rows, footer ("Showing 30 of 120" with Show more, or "N students"), loading, empty, no match, error, load-more failure |
+| Navigation | `TopDestination.STUDENTS`, `ic_nav_students.xml`, `OkassApp`, `MainActivity`, `WorkspaceModule` | A Students tab between Home and Account, started only after the server confirmed the owner |
+
+**Decisions**
+- **Bounded:** 30 rows per request, and loading stops at 300 rows with "Search to narrow the list". Nothing loads by itself; the owner taps Show more.
+- **Filter:** only `enrolled` (Enrolled / All students). `batchId` is supported and tested in the repository but has no control yet, because the batch list arrives in a later phase.
+- **No guardian phone:** the list response carries `guardianPhone`. It is not parsed, so it is never held, shown or logged. Part 6C decides masking. Typing a phone number in the search box still works, because the server matches it.
+- **No invented zeros:** dues show only when the server sent a positive amount. A missing or 0 amount shows nothing.
+- **Rows are not tappable.** Detail is Part 6B.
+
+**Tests**
+| Test | Count | Run |
+|---|---|---|
+| `HttpStudentRepositoryTest` (query shape, encoding, bounds, paging counts, null figures, refusals, 401 renewal, sign-out, no phone kept) | 15 | pass in the scratch harness |
+| `StudentListViewModelTest` (paging, cap, dedupe, search, filter, stale answers, retry, load-more failure, sign-out) | 16 | pass in the scratch harness |
+| `ShellLayoutTest` (+ students route) | 1 changed | not run |
+| `StudentListScreenTest` (Compose) | 17 | **NOT RUN** |
+| `OkassShellAccessibilityTest` (+ Students tab) | 2 lines | **NOT RUN** |
+
+Mutation check: removing the stale-answer guard, the de-duplication, or the rule that `received` counts unreadable rows each makes at least one test fail.
+
+**Checks**
+| Check | Result |
+|---|---|
+| Every `R.string`, `R.plurals`, `R.drawable` used exists; no unused students string | yes |
+| Kotlin lines over 140 characters | none in the new Kotlin |
+| ktlint, Gradle, Compose tests, lint, CI, device with TalkBack | **NOT RUN** |
+
+**Known risks**
+- `Modifier.clearAndSetSemantics` on the dues column replaces the two visible lines by one spoken sentence; judge with TalkBack.
+- "Values match the web search" (the Part 6A gate) needs one real call with an owner token compared with the web console. Not done here.
+- Day boundaries and due amounts come from the server as sent.
+
+Next: Part 6B (student detail and profile), after the CI result for 4D to 6A is read.

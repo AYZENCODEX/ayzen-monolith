@@ -39,6 +39,7 @@ const val DRAWER_TAG = "shell_drawer"
 private val TopDestination.label: Int
     get() = when (this) {
         TopDestination.HOME -> R.string.nav_home
+        TopDestination.STUDENTS -> R.string.nav_students
         TopDestination.ACCOUNT -> R.string.nav_account
     }
 
@@ -46,6 +47,7 @@ private val TopDestination.label: Int
 private val TopDestination.icon: Int
     get() = when (this) {
         TopDestination.HOME -> R.drawable.ic_nav_home
+        TopDestination.STUDENTS -> R.drawable.ic_nav_students
         TopDestination.ACCOUNT -> R.drawable.ic_nav_account
     }
 

@@ -26,6 +26,8 @@ import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInRoute
 import tech.ayzen.okass.signin.SignInViewModel
 import tech.ayzen.okass.signin.signedOutNotice
+import tech.ayzen.okass.students.StudentListRoute
+import tech.ayzen.okass.students.StudentListViewModel
 import tech.ayzen.okass.workspace.WorkspaceViewModel
 
 /** Routes exist only for screens that are implemented. Tab routes are listed in [TopDestination]. */
@@ -37,6 +39,7 @@ fun OkassApp(
     sessionViewModel: SessionViewModel,
     workspaceViewModel: WorkspaceViewModel,
     summaryViewModel: SummaryViewModel,
+    studentListViewModel: StudentListViewModel,
 ) {
     val session = sessionViewModel.state
     if (session == SessionState.NotRestored) {
@@ -45,7 +48,7 @@ fun OkassApp(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
     } else {
-        AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel, summaryViewModel)
+        AppNavigation(session, signInViewModel, workspaceViewModel, sessionViewModel, summaryViewModel, studentListViewModel)
     }
 }
 
@@ -57,6 +60,7 @@ private fun AppNavigation(
     workspaceViewModel: WorkspaceViewModel,
     sessionViewModel: SessionViewModel,
     summaryViewModel: SummaryViewModel,
+    studentListViewModel: StudentListViewModel,
 ) {
     val navController = rememberNavController()
     val signedIn = session == SessionState.SignedIn
@@ -78,8 +82,13 @@ private fun AppNavigation(
     }
     val entry by navController.currentBackStackEntryAsState()
     val isOwner = signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null
-    // The overview is asked for only after the server has said "owner", never for any other role.
-    LaunchedEffect(isOwner) { if (isOwner) summaryViewModel.start() }
+    // The overview and the student list are asked for only after the server has said "owner", never for any other role.
+    LaunchedEffect(isOwner) {
+        if (isOwner) {
+            summaryViewModel.start()
+            studentListViewModel.start()
+        }
+    }
     // Navigation appears only on a tab, and only once the server has answered "owner".
     val selected = TopDestination.fromRoute(entry?.destination?.route).takeIf { isOwner }
 
@@ -104,6 +113,13 @@ private fun AppNavigation(
                 val owner = workspaceViewModel.state.ownerOrNull()
                 if (signedIn && owner != null) {
                     DashboardRoute(viewModel = summaryViewModel, owner = owner)
+                } else {
+                    status()
+                }
+            }
+            composable(TopDestination.STUDENTS.route) {
+                if (signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null) {
+                    StudentListRoute(viewModel = studentListViewModel)
                 } else {
                     status()
                 }

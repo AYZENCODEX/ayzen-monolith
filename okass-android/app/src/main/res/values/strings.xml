@@ -3,6 +3,7 @@
     <string name="app_name">OKASS</string>
     <string name="brand_name">okass</string>
     <string name="nav_home">Home</string>
+    <string name="nav_students">Students</string>
     <string name="nav_account">Account</string>
     <string name="account_role_owner">Signed in as the owner</string>
     <string name="home_body">Owner access confirmed. Business screens arrive in a later part.</string>
@@ -90,4 +91,28 @@
     <string name="dashboard_messages_failed">Failed</string>
     <string name="dashboard_messages_sent">Sent in last 7 days</string>
     <string name="dashboard_messages_skipped">Skipped</string>
+    <string name="students_search_label">Search students</string>
+    <string name="students_filter_enrolled">Enrolled</string>
+    <string name="students_filter_all">All students</string>
+    <string name="students_loading">Loading students…</string>
+    <string name="students_empty_title">No students</string>
+    <string name="students_empty_body">Students appear here once they are enrolled. Try All students to include those without an active batch.</string>
+    <string name="students_no_match_title">No match</string>
+    <string name="students_no_match_body">No student matches this search. Check the spelling, try a phone number, or switch to All students.</string>
+    <string name="students_unavailable_title">Students not available</string>
+    <string name="students_unavailable_body">This account is not allowed to see the student list. Contact support if you think this is a mistake.</string>
+    <string name="students_name_with_nickname">%1$s (%2$s)</string>
+    <string name="students_no_batch">No active batch</string>
+    <string name="students_due">%1$s due</string>
+    <string name="students_overdue">%1$s overdue</string>
+    <string name="students_showing">Showing %1$s of %2$s</string>
+    <plurals name="students_count">
+        <item quantity="one">%1$s student</item>
+        <item quantity="other">%1$s students</item>
+    </plurals>
+    <string name="students_show_more">Show more</string>
+    <string name="students_loading_more">Loading…</string>
+    <string name="students_capped">Showing the first %1$s. Search to narrow the list.</string>
+    <string name="students_load_more_failed_network">Could not load more: no connection.</string>
+    <string name="students_load_more_failed_server">Could not load more: OKASS had a problem.</string>
 </resources>

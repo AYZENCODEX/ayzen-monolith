@@ -16,6 +16,7 @@ fun navLayoutFor(widthDp: Float): NavLayout = when {
 /** Top-level destinations of the owner shell. Add one only together with its real screen. The first is the root. */
 enum class TopDestination(val route: String) {
     HOME("home"),
+    STUDENTS("students"),
     ACCOUNT("account"),
     ;
 
