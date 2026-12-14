@@ -12,8 +12,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTouchHeightIsAtLeast
-import androidx.compose.ui.test.assertTouchWidthIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -29,6 +27,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import tech.ayzen.okass.R
+import tech.ayzen.okass.assertTouchHeightIsAtLeast
+import tech.ayzen.okass.assertTouchWidthIsAtLeast
 import tech.ayzen.okass.core.designsystem.OkassTheme
 
 /** Accessibility of the owner shell at the three layouts: every destination is named, selectable and large enough. */

@@ -15,8 +15,6 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTouchHeightIsAtLeast
-import androidx.compose.ui.test.assertTouchWidthIsAtLeast
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,6 +28,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import tech.ayzen.okass.core.designsystem.OkassTheme
+import tech.ayzen.okass.core.designsystem.assertTouchHeightIsAtLeast
+import tech.ayzen.okass.core.designsystem.assertTouchWidthIsAtLeast
 import java.time.LocalDate
 
 /** Semantics, touch targets and the "no invented values" rule for the shared components. Sample text is test-only. */

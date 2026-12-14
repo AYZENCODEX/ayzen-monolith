@@ -7,7 +7,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTouchHeightIsAtLeast
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -19,6 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import tech.ayzen.okass.core.designsystem.OkassTheme
+import tech.ayzen.okass.core.designsystem.assertTouchHeightIsAtLeast
 
 /** Loading, error, empty and offline states: announced to screen readers, retry only when it can help. */
 @RunWith(AndroidJUnit4::class)
