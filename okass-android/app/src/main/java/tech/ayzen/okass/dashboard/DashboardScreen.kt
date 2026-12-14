@@ -128,12 +128,7 @@ private fun Unavailable(problem: SummaryProblem, onRetry: () -> Unit, modifier: 
 }
 
 @Composable
-private fun DashboardContent(
-    summary: ConsoleSummary,
-    notices: @Composable () -> Unit,
-    controls: DashboardControls,
-    modifier: Modifier,
-) {
+private fun DashboardContent(summary: ConsoleSummary, notices: @Composable () -> Unit, controls: DashboardControls, modifier: Modifier) {
     val spacing = OkassDesign.spacing
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -361,14 +356,7 @@ private val EmptyTick = 2.dp
 
 /** Bars for the days the server sent. A day with no figure gets a thin tick, not a bar, so it is not mistaken for 0. */
 @Composable
-private fun TrendChart(
-    title: String,
-    values: List<Long?>,
-    days: List<LocalDate>,
-    fixedMax: Long?,
-    peak: String?,
-    peakSpoken: String?,
-) {
+private fun TrendChart(title: String, values: List<Long?>, days: List<LocalDate>, fixedMax: Long?, peak: String?, peakSpoken: String?) {
     val spacing = OkassDesign.spacing
     val fractions = TrendMath.barFractions(values, fixedMax)
     val bar = MaterialTheme.colorScheme.primary
