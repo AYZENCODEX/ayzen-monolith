@@ -10,7 +10,7 @@
 | 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3D code written; Gradle build, device run and live sign-in **UNVERIFIED** (Phase 3 gate NOT passed) (see below) |
 | 4 | Design system, navigation and app shell | **IN PROGRESS** — Part 4A code written, build/previews **UNVERIFIED** (see below) |
 | 5 | Dashboard | **IN PROGRESS** — Parts 5A–5D code written (see below) |
-| 6 | Students and guardian directory | **IN PROGRESS** — Parts 6A and 6B-1 code written; Gradle run for 6B-1 and device checks **NOT RUN** (see below) |
+| 6 | Students and guardian directory | **IN PROGRESS** — Parts 6A, 6B-1 and 6B-2 code written; device checks **NOT RUN** (see below) |
 | 7–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -1021,3 +1021,21 @@ Next: Part 6B (student detail and profile), after the CI result for 4D to 6A is 
 | Gradle build, Android lint, CI | **NOT RUN** (no Android SDK; Google Maven blocked) |
 
 Next: read the CI result, then Part 6B-2 (student detail ViewModel).
+
+## Part 6B-2 — Student detail ViewModel (2026-12-15)
+
+**Status: PARTIAL** until GitHub Actions is green.
+
+**Added:** `app/.../students/StudentDetailViewModel.kt` (states Loading, Loaded, Unavailable; problems NETWORK, SERVER, NOT_FOUND, NOT_ALLOWED, SIGNED_OUT), the `StudentDetailRepository` binding in `WorkspaceModule`, and `StudentDetailViewModelTest` (10 tests). No screen or navigation yet.
+
+**For 6B-3:** call `open(id)` when the screen appears and `close()` when it is left for good (not on recreation). The student is held until then.
+
+**Checks**
+| Check | Result |
+|---|---|
+| ViewModel tests (detail 10, list 16), compiled with Gradle's bundled Kotlin 2.0.21 and small stand-ins for Compose state, ViewModel and the Hilt/inject annotations | 26 pass |
+| Mutation checks: stale-answer guard, open de-duplication, sign-out drop, retry condition | each makes a test fail |
+| ktlint 1.8.0 on the changed Kotlin files | clean |
+| Gradle, Hilt graph, Android lint | **NOT RUN** here |
+
+Next: read the CI result, then Part 6B-3 (detail screen, profile section).
