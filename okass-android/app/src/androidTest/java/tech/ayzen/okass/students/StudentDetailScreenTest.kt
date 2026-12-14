@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -191,10 +192,11 @@ class StudentDetailScreenTest {
     @Test
     fun showAllRevealsEveryDayAndCanBeUndone() {
         show(StudentDetailUiState.Loaded(full(dayCount = 20)))
-        compose.onNodeWithText("Show all 20 days").performClick()
+        // The button is far down the scrolling column, and a click does not scroll to its target.
+        compose.onNodeWithText("Show all 20 days").performScrollTo().performClick()
         compose.onNodeWithText("1 Jan 2026 \u00B7 Present").assertExists()
         compose.onNodeWithText("Showing the latest 14 of 20 days with sessions").assertDoesNotExist()
-        compose.onNodeWithText("Show recent days only").performClick()
+        compose.onNodeWithText("Show recent days only").performScrollTo().performClick()
         compose.onNodeWithText("1 Jan 2026 \u00B7 Present").assertDoesNotExist()
     }
 
