@@ -22,8 +22,7 @@ import java.io.IOException
 private const val BASE = "/api/coaching/students?enrolled=active&limit=30&offset=0"
 
 /** Sample people, test only. The phone number is here to prove it is never read. */
-private fun body(total: Long = 2, rows: String = DEFAULT_ROWS) =
-    """{"total":$total,"limit":30,"offset":0,"students":[$rows]}"""
+private fun body(total: Long = 2, rows: String = DEFAULT_ROWS) = """{"total":$total,"limit":30,"offset":0,"students":[$rows]}"""
 
 private const val DEFAULT_ROWS =
     """{"id":7,"fullName":"Sample One","nickname":"S1","schoolCollege":"Sample School","guardianPhone":"01700000000",""" +

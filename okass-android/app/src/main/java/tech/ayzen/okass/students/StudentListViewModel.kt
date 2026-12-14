@@ -44,12 +44,7 @@ sealed interface StudentListUiState {
      * [capped] means more exist but the app stops at [StudentListViewModel.MAX_LOADED] rows and asks the owner to narrow
      * the search instead.
      */
-    data class Loaded(
-        val students: List<StudentRow>,
-        val total: Long,
-        val canLoadMore: Boolean,
-        val capped: Boolean,
-    ) : StudentListUiState
+    data class Loaded(val students: List<StudentRow>, val total: Long, val canLoadMore: Boolean, val capped: Boolean) : StudentListUiState
 
     data class Unavailable(val problem: StudentsProblem) : StudentListUiState
 }
