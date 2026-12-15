@@ -1142,7 +1142,7 @@ Next: Part 6C-2 (guardian list screen and ViewModel), which must show only `mask
 
 ## Part 6C-2 — Guardian list screen (2026-12-15)
 
-**Status: PARTIAL until CI is green on this commit.**
+**Status: COMPLETE** (CI "OKASS Android" on `a4c76e3`: `build` and `launch` both success; the first push, `80af345`, failed on one wrong import and was fixed). Not done: a look on a phone or emulator by a person, and a call against a live server.
 
 **Added (app module, `guardians/`)**: `GuardianListViewModel` (loads once per session, bounded, dropped on sign-out, late answers ignored), `GuardianListScreen` (loading, empty, error, list, "Showing N of M", students without a guardian), `GuardianListRoute`, previews (light, dark, offline, sample text only).
 - A **Guardians tab** (between Students and Account) with its own icon, wired for owners only; the list is requested only after the server has said "owner".
