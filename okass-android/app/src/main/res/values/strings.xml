@@ -10,6 +10,7 @@
     <string name="guardian_not_found_title">Guardian not found</string>
     <string name="guardian_not_found_body">This guardian is no longer in the workspace. Go back and refresh the list.</string>
     <string name="guardian_whatsapp_on">WhatsApp on</string>
+    <string name="guardian_amount_missing">Amount not sent</string>
     <string name="guardian_total_due">Total due</string>
     <string name="guardian_avg_test">Average test score</string>
     <string name="guardian_students_title">Students</string>

@@ -154,7 +154,7 @@ private fun StudentItem(student: GuardianStudent, onClick: () -> Unit) {
 private fun PaymentItem(payment: GuardianPayment) {
     val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
     ListRow(
-        title = DashboardFormat.taka(payment.amountBdt) ?: stringResource(R.string.okass_value_missing),
+        title = DashboardFormat.taka(payment.amountBdt) ?: stringResource(R.string.guardian_amount_missing),
         supporting = listOfNotNull(
             payment.status,
             payment.method,
