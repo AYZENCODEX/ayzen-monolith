@@ -5,12 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import tech.ayzen.okass.core.auth.SessionState
 import tech.ayzen.okass.core.workspace.UnreachableCause
 import tech.ayzen.okass.core.workspace.guardians.GuardianDirectory
 import tech.ayzen.okass.core.workspace.guardians.GuardianDirectoryRepository
 import tech.ayzen.okass.core.workspace.guardians.GuardianDirectoryResult
 import tech.ayzen.okass.session.SessionHolder
-import tech.ayzen.okass.session.SessionState
 import tech.ayzen.okass.students.StudentsProblem
 import tech.ayzen.okass.workspace.WorkspaceExecutors
 import javax.inject.Inject
