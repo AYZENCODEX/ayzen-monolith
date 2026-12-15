@@ -1233,3 +1233,15 @@ Next: Part 6D-2 is not needed (decision is skip); Part 6D-3 (cross-workspace neg
 **Checks**: `CrossWorkspacePipelineTest` 5/5 pass in a scratch harness with a JSON stand-in (not Gradle). With the id check removed from a throwaway copy of `HttpStudentDetailRepository`, the wrong-record test fails, so it does bite. Not run: Gradle, ktlint, lint, emulator.
 
 Next: V1 (CI result), then V2 and V3. Phase 7 should not start until the Phase 6 gate passes or the owner accepts the blockers.
+
+## Part V1 — CI result for the PR #86 head (2026-12-15)
+
+**Status: COMPLETE.** The OKASS Android workflow (run 49527690813) is green on `f3e237b`: job `build` (spotless format check, lint, unit tests) and job `launch` (test APKs and instrumented tests on an emulator). This covers Parts 4A to 6D-3, which are all on this branch.
+
+- No Android code was changed in V1. Failures seen on the way: `d185d6e` failed `spotlessKotlinCheck` (fixed in `bae58ca`, 6D-3); the run on `f3e237b` failed once in `Build the test APKs` with `UnknownPluginException: org.jetbrains.kotlin.plugin.compose 2.4.21 not found` after 17 seconds. The only change since the green `bae58ca` was a docs file, so this was treated as a plugin-resolution failure of the runner, and the failed job was re-run unchanged. It passed.
+- The separate AYZEN CI and AYZEN Security workflows are red on this branch. They were not examined and are not part of V1's Android scope; whether they fail because of this branch is **unknown**.
+- This is CI only. Nothing here was seen on a real device or server.
+
+**V2 (live owner sign-in): BLOCKED.** Needs a real owner account and the Phase 1 server changes deployed; this session cannot reach the server (network settings refuse `ayzen.tech` and `okass.ayzen.tech`). **V3 (compare dashboard and student search with the web console): BLOCKED** for the same reason.
+
+Next: V2 and V3 are for the owner to run (sign in on an emulator or device with the app built from this branch); the exact steps are in the 3D diagnostics notes. Phase 7 should wait for the Phase 6 gate.
