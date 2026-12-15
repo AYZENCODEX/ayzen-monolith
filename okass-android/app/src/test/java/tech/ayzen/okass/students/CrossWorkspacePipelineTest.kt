@@ -56,10 +56,12 @@ private class OneWorkspaceServer : ApiTransport {
         if (clientNotAllowed) return ApiResponse(403, CLIENT_REFUSED)
         return when {
             path == "/api/coaching/students/7/full" -> ApiResponse(200, OWN_STUDENT)
+
             path.matches(Regex("/api/coaching/students/\\d+/full")) ->
                 if (misleading) ApiResponse(200, OWN_STUDENT) else ApiResponse(404, """{"error":"Student not found"}""")
 
             path == "/api/coaching/guardians/link/51" -> ApiResponse(200, guardianPage(51, "Sample Guardian"))
+
             path.matches(Regex("/api/coaching/guardians/link/\\d+")) ->
                 if (misleading) ApiResponse(200, guardianPage(51, "Sample Guardian")) else ApiResponse(404, GUARDIAN_MISSING)
 
