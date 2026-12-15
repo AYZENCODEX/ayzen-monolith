@@ -1167,3 +1167,43 @@ Next: Part 6C-3 (guardian detail by `linkId`, never by phone).
 **Tests**: `HttpGuardianDetailRepositoryTest` (7), `GuardianDetailViewModelTest` (5), `GuardianDetailScreenTest` (3, emulator).
 
 Next: Part 6D-1 (review student create/edit routes and permissions, report only).
+
+## Part 6D-1 — Student create/edit route review and decision (2026-12-15)
+
+**Status: COMPLETE.** Report only: no Android, server or contract file changed; no UI. Source read: `artifacts/api-server/src/routes/coaching-students.ts` (routes below), `lib/coaching-enroll.ts`, `lib/coaching-access.ts`, `lib/coaching-client-policy.ts`, `packages/coaching-core/src/student.mjs` and `roles.mjs`. Nothing was called on a server.
+
+### Routes
+
+| Route | Permission | Body | Success | Errors the server sends |
+|---|---|---|---|---|
+| `POST /api/coaching/students` (l.144) | `students.enroll` (owner and assistant) | profile fields, `guardianPhone`, `guardianName`, `guardianRelation`, `batchId`, `feeOverride?` | 201 `{student, enrollmentId}` | 400 `errors{field}`; 402 `SUBSCRIPTION_LAPSED`; 403 `FORBIDDEN` (a fee override needs `batches.manage`, owner only); 404 `BATCH_NOT_FOUND`; 409 `PLAN_LIMIT_REACHED`, `DUPLICATE_STUDENT` (with `studentId`), `ALREADY_ENROLLED`, `BATCH_FULL`, `BATCH_ARCHIVED` |
+| `PATCH /api/coaching/students/:id` (l.235) | `students.enroll` | the **full** form, including `guardianPhone` | 200 `{student}` | 400 `errors{field}`; 404 |
+| `POST /api/coaching/students/:id/enrollments` (l.270) | `students.enroll` | `batchId`, `feeOverride?` | 201 `{enrollmentId}` | as create; 404 |
+| `PATCH /api/coaching/enrollments/:id` (l.299) | `batches.manage` (owner only) | `feeOverride?` and/or `status:"dropped"` | 200 | 400, 404 |
+
+All four go through `requireAuth` and `requireCoachingPermission` (workspace taken from the signed-in user, every query scoped by it), run in a transaction where they write more than one row, and write an audit entry (`student.created`, `student.updated`, `enrollment.created`, `enrollment.updated`). None of them is in `docs/contracts/okass-android-api.v1.json`, which lists reads only. Validation lives in `@ayzen/coaching-core` (`validateStudentInput`: name required up to 120, optional fields trimmed, Bangladesh mobile number normalised to `+8801XXXXXXXXX`, relation father/mother/other).
+
+### Findings that decide it
+
+1. **Edit needs a phone number the app does not hold.** `PATCH` is a full replace: it requires `guardianPhone`, and any optional field left out is written as null. The app's student detail (6B) and guardian screens (6C) deliberately never parse or keep the full phone (finding F4), so an edit form would have to either refetch and hold the phone, or send an old one. Sending less would blank the fields.
+2. **A changed phone resets the guardian's WhatsApp consent** (`whatsappOptIn=false`). That is a consent change with a message consequence, not a typo fix.
+3. **Create needs a batch the owner picks.** The app has no batch data until Part 7A, and the server then enrols and counts against the plan.
+4. **Create has money and plan consequences.** Past the plan's student limit the server still admits the student and bills the overflow as extra; a lapsed subscription stops admission (402). A custom fee is owner-only. These belong with the subscription screens (Phase 11), which do not exist yet.
+5. **No idempotency key.** A second tap is only caught by the server's same-name-and-phone duplicate check (409), not by a key.
+6. Assistant accounts can call create and edit (`students.enroll`), but this app is owner-only, so that does not change the picture.
+
+### Decision
+
+**SKIP** both create and edit for the first release. Ship nothing for them in 6D-2. Reasons: findings 1 and 2 conflict with the app's PII rules, and 3 and 4 depend on batch and subscription screens that come later. The roadmap rule is that a feature is not shipped just to close a part; a recorded skip completes the decision part.
+
+To reopen later (not in scope now): a server change to accept a partial `PATCH` without the phone, or an Android edit that does not touch the guardian; batch picker (7A) and plan/limit messaging (Phase 11) first; a duplicate-submit guard that follows the money-action rules.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| Routes, permissions and errors read from source | Done (above) |
+| Existing server tests for these four routes | Not run. `coaching-route-gates.test.ts` only checks that `students.enroll` is the assistant's mutation set; the audit coverage test lists them. No call was made to any server |
+| Gradle, CI, device | Not applicable: no code changed. The CI result for the 6C-3 commit was not read here |
+
+Next: Part 6D-2 is not needed (decision is skip); Part 6D-3 (cross-workspace negative tests, remaining states, Phase 6 gate). V1 to V3 are still open.
