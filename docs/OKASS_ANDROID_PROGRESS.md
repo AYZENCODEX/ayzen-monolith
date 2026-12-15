@@ -1210,7 +1210,7 @@ Next: Part 6D-2 is not needed (decision is skip); Part 6D-3 (cross-workspace neg
 
 ## Part 6D-3 — Cross-workspace tests and Phase 6 gate (2026-12-15)
 
-**Status: PARTIAL until CI is green on this commit and the web comparison (V3) is done.** Test and review part: no production code changed.
+**Status: COMPLETE for this part; the Phase 6 gate is NOT PASSED (see below).** Test and review part: no production code changed. The OKASS Android workflow is green on `bae58ca` (jobs `build`: format check, lint and unit tests; and `launch`: instrumented tests). The first run on `d185d6e` failed only on `spotlessKotlinCheck` (blank lines between `when` branches in the new test); fixed in `bae58ca`.
 
 **Added**: `CrossWorkspacePipelineTest` (5 tests). Real `HttpStudentDetailRepository` and `HttpGuardianDetailRepository` and the real ViewModels, with only the network replaced by a server that owns one workspace (student 7, guardian link 51, sample people) and answers 404 with the server's own JSON error for any other id, as `coaching-ops.ts` does.
 - An id of another workspace shows "not found" and nothing of the record shown before (student and guardian).
@@ -1228,7 +1228,7 @@ Next: Part 6D-2 is not needed (decision is skip); Part 6D-3 (cross-workspace neg
 | Unsupported fields/actions are not fabricated | Met: `absenceRatePct` is not read (server sends 0 for "none yet"), null shows a dash, syllabus progress is not shown. |
 | Any mutation has validation, confirmation, server errors | Nothing shipped: create/edit student were skipped (6D-1). |
 
-**Gate verdict: NOT PASSED.** Blockers: (1) V3 web comparison; (2) CI result for this commit and for 6C-3 and earlier is not confirmed here; (3) nothing has been seen on a device (V2).
+**Gate verdict: NOT PASSED.** Blockers: (1) V3 web comparison; (2) nothing has been seen on a real device or against a real server (V2). The Android CI workflow is green on `bae58ca`; the separate AYZEN CI and Security workflows are red on this branch and were not examined here.
 
 **Checks**: `CrossWorkspacePipelineTest` 5/5 pass in a scratch harness with a JSON stand-in (not Gradle). With the id check removed from a throwaway copy of `HttpStudentDetailRepository`, the wrong-record test fails, so it does bite. Not run: Gradle, ktlint, lint, emulator.
 
