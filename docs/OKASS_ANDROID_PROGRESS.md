@@ -1207,3 +1207,29 @@ To reopen later (not in scope now): a server change to accept a partial `PATCH` 
 | Gradle, CI, device | Not applicable: no code changed. The CI result for the 6C-3 commit was not read here |
 
 Next: Part 6D-2 is not needed (decision is skip); Part 6D-3 (cross-workspace negative tests, remaining states, Phase 6 gate). V1 to V3 are still open.
+
+## Part 6D-3 — Cross-workspace tests and Phase 6 gate (2026-12-15)
+
+**Status: PARTIAL until CI is green on this commit and the web comparison (V3) is done.** Test and review part: no production code changed.
+
+**Added**: `CrossWorkspacePipelineTest` (5 tests). Real `HttpStudentDetailRepository` and `HttpGuardianDetailRepository` and the real ViewModels, with only the network replaced by a server that owns one workspace (student 7, guardian link 51, sample people) and answers 404 with the server's own JSON error for any other id, as `coaching-ops.ts` does.
+- An id of another workspace shows "not found" and nothing of the record shown before (student and guardian).
+- A server that answers with the wrong record is never shown under the asked id (student: id check; guardian: link check).
+- `CLIENT_NOT_ALLOWED` shows "not allowed", is not retryable, and is asked once.
+- Only ids are sent: no phone number, no workspace, no query string.
+
+### Phase 6 gate
+
+| Gate line | Result |
+|---|---|
+| Search/filter results match the web console | **NOT VERIFIED.** Needs a real owner account and workspace (V3). |
+| Detail views use server-owned data | Met in code: only the id is sent, the server picks the workspace, a record under another id is refused (tests above and in 6B-1, 6C-3). |
+| No guardian/student PII is logged | Source scan of `app/src/main` and `core/*/src/main`: no `Log.`, `println`, `Timber`, `Logger` or `printStackTrace`. Guardian models hold `maskedPhone` only; no address contains a phone. Not a runtime log check. |
+| Unsupported fields/actions are not fabricated | Met: `absenceRatePct` is not read (server sends 0 for "none yet"), null shows a dash, syllabus progress is not shown. |
+| Any mutation has validation, confirmation, server errors | Nothing shipped: create/edit student were skipped (6D-1). |
+
+**Gate verdict: NOT PASSED.** Blockers: (1) V3 web comparison; (2) CI result for this commit and for 6C-3 and earlier is not confirmed here; (3) nothing has been seen on a device (V2).
+
+**Checks**: `CrossWorkspacePipelineTest` 5/5 pass in a scratch harness with a JSON stand-in (not Gradle). With the id check removed from a throwaway copy of `HttpStudentDetailRepository`, the wrong-record test fails, so it does bite. Not run: Gradle, ktlint, lint, emulator.
+
+Next: V1 (CI result), then V2 and V3. Phase 7 should not start until the Phase 6 gate passes or the owner accepts the blockers.
