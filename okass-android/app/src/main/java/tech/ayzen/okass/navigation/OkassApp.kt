@@ -19,6 +19,8 @@ import tech.ayzen.okass.dashboard.DashboardRoute
 import tech.ayzen.okass.dashboard.SummaryViewModel
 import tech.ayzen.okass.diagnostics.diagnosticsDestination
 import tech.ayzen.okass.diagnostics.diagnosticsLink
+import tech.ayzen.okass.guardians.GuardianDetailRoute
+import tech.ayzen.okass.guardians.GuardianDetailViewModel
 import tech.ayzen.okass.guardians.GuardianListRoute
 import tech.ayzen.okass.guardians.GuardianListViewModel
 import tech.ayzen.okass.home.AccountScreen
@@ -37,6 +39,8 @@ import tech.ayzen.okass.workspace.WorkspaceViewModel
 
 /** Routes exist only for screens that are implemented. Tab routes are listed in [TopDestination]. */
 private const val SIGN_IN_ROUTE = "signin"
+private const val GUARDIAN_ID_ARG = "linkId"
+private const val GUARDIAN_DETAIL_ROUTE = "guardians/{$GUARDIAN_ID_ARG}"
 private const val STUDENT_ID_ARG = "studentId"
 private const val STUDENT_DETAIL_ROUTE = "students/{$STUDENT_ID_ARG}"
 
@@ -49,6 +53,7 @@ fun OkassApp(
     studentListViewModel: StudentListViewModel,
     studentDetailViewModel: StudentDetailViewModel,
     guardianListViewModel: GuardianListViewModel,
+    guardianDetailViewModel: GuardianDetailViewModel,
 ) {
     val session = sessionViewModel.state
     if (session == SessionState.NotRestored) {
@@ -66,6 +71,7 @@ fun OkassApp(
             studentListViewModel,
             studentDetailViewModel,
             guardianListViewModel,
+            guardianDetailViewModel,
         )
     }
 }
@@ -81,6 +87,7 @@ private fun AppNavigation(
     studentListViewModel: StudentListViewModel,
     studentDetailViewModel: StudentDetailViewModel,
     guardianListViewModel: GuardianListViewModel,
+    guardianDetailViewModel: GuardianDetailViewModel,
 ) {
     val navController = rememberNavController()
     val signedIn = session == SessionState.SignedIn
@@ -150,7 +157,28 @@ private fun AppNavigation(
             }
             composable(TopDestination.GUARDIANS.route) {
                 if (signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null) {
-                    GuardianListRoute(viewModel = guardianListViewModel)
+                    GuardianListRoute(
+                        viewModel = guardianListViewModel,
+                        onOpenGuardian = { id -> navController.navigate("guardians/$id") { launchSingleTop = true } },
+                    )
+                } else {
+                    status()
+                }
+            }
+            composable(GUARDIAN_DETAIL_ROUTE) { detail ->
+                // Disposed after the exit transition, so a recreated activity or a newly opened guardian keeps its page.
+                DisposableEffect(Unit) {
+                    onDispose {
+                        if (navController.currentDestination?.route != GUARDIAN_DETAIL_ROUTE) guardianDetailViewModel.close()
+                    }
+                }
+                if (signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null) {
+                    GuardianDetailRoute(
+                        viewModel = guardianDetailViewModel,
+                        linkId = detail.arguments?.getString(GUARDIAN_ID_ARG)?.toLongOrNull() ?: 0L,
+                        onBack = { navController.popBackStack() },
+                        onOpenStudent = { id -> navController.navigate("students/$id") { launchSingleTop = true } },
+                    )
                 } else {
                     status()
                 }

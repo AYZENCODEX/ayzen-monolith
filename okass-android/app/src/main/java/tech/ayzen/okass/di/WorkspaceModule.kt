@@ -11,7 +11,9 @@ import tech.ayzen.okass.core.auth.SessionManager
 import tech.ayzen.okass.core.workspace.HttpApiTransport
 import tech.ayzen.okass.core.workspace.HttpWorkspaceRepository
 import tech.ayzen.okass.core.workspace.WorkspaceRepository
+import tech.ayzen.okass.core.workspace.guardians.GuardianDetailRepository
 import tech.ayzen.okass.core.workspace.guardians.GuardianDirectoryRepository
+import tech.ayzen.okass.core.workspace.guardians.HttpGuardianDetailRepository
 import tech.ayzen.okass.core.workspace.guardians.HttpGuardianDirectoryRepository
 import tech.ayzen.okass.core.workspace.students.HttpStudentDetailRepository
 import tech.ayzen.okass.core.workspace.students.HttpStudentRepository
@@ -46,6 +48,11 @@ object WorkspaceModule {
     @Singleton
     fun provideGuardianDirectoryRepository(session: SessionManager): GuardianDirectoryRepository =
         HttpGuardianDirectoryRepository(session, HttpApiTransport(BuildConfig.API_BASE_URL))
+
+    @Provides
+    @Singleton
+    fun provideGuardianDetailRepository(session: SessionManager): GuardianDetailRepository =
+        HttpGuardianDetailRepository(session, HttpApiTransport(BuildConfig.API_BASE_URL))
 
     @Provides
     @Singleton

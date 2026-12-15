@@ -5,6 +5,16 @@
     <string name="nav_home">Home</string>
     <string name="nav_students">Students</string>
     <string name="nav_guardians">Guardians</string>
+    <string name="guardian_detail_back">Back to guardians</string>
+    <string name="guardian_detail_loading">Loading guardian…</string>
+    <string name="guardian_not_found_title">Guardian not found</string>
+    <string name="guardian_not_found_body">This guardian is no longer in the workspace. Go back and refresh the list.</string>
+    <string name="guardian_whatsapp_on">WhatsApp on</string>
+    <string name="guardian_total_due">Total due</string>
+    <string name="guardian_avg_test">Average test score</string>
+    <string name="guardian_students_title">Students</string>
+    <string name="guardian_payments_title">Latest payments (%1$d)</string>
+    <string name="guardian_test_pct">Tests %1$d%%</string>
     <string name="guardians_loading">Loading guardians…</string>
     <string name="guardians_empty_title">No guardians</string>
     <string name="guardians_empty_body">Guardians appear here once a guardian is added to a student.</string>

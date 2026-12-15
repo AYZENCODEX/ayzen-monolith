@@ -1153,3 +1153,17 @@ Next: Part 6C-2 (guardian list screen and ViewModel), which must show only `mask
 **Tests**: `GuardianListViewModelTest` (6), `GuardianListScreenTest` (4, emulator), tab route added to `ShellLayoutTest`.
 
 Next: Part 6C-3 (guardian detail by `linkId`, never by phone).
+
+## Part 6C-3 — Guardian detail by link id (2026-12-15)
+
+**Status: PARTIAL until CI is green on this commit.**
+
+**Added**: `core/workspace/guardians`: `GuardianDetail` models, `GuardianDetailParser`, `HttpGuardianDetailRepository` (path `/api/coaching/guardians/link/{linkId}`, the id is the only thing in the address). App: `GuardianDetailViewModel`, `GuardianDetailScreen`, `GuardianDetailRoute`, route `guardians/{linkId}`; a row on the Guardians tab opens it, a child opens the existing student screen by student id.
+- The phone is masked when the body is read. A page whose `guardian.links` does not contain the requested id is refused (one guardian is never shown under another's id).
+- **`absenceRatePct` is not read.** The server sends 0 for both "never absent" and "no attendance yet", so showing it would invent a figure. `testPct` is shown only when sent.
+- Payments are the server's 10 latest non-rejected ones; the screen says "Latest payments (N)". Dates are calendar days.
+- The page and its ViewModel state are dropped on leaving the screen and on sign-out; nothing is cached or logged.
+
+**Tests**: `HttpGuardianDetailRepositoryTest` (7), `GuardianDetailViewModelTest` (5), `GuardianDetailScreenTest` (3, emulator).
+
+Next: Part 6D-1 (review student create/edit routes and permissions, report only).
