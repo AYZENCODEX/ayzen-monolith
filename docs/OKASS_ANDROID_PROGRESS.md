@@ -1065,7 +1065,7 @@ Next: read the CI result, then Part 6B-4 (academic and money sections).
 
 ## Part 6B-4 — Student detail, academic and money sections (2026-12-15)
 
-**Status: PARTIAL** until GitHub Actions is green (see "CI" below).
+**Status: COMPLETE** (code, unit tests and the OKASS Android CI run, including the emulator tests, are green; not looked at on a device).
 
 **Route:** unchanged, `GET /api/coaching/students/:id/full`. The data layer from 6B-1 already parsed every field used here, so no DTO, parser, mapper or repository changed.
 
@@ -1092,8 +1092,14 @@ Next: read the CI result, then Part 6B-4 (academic and money sections).
 | Mutation checks: timestamp read in UTC, missing marks as 0, days not newest-first, rounding down | each makes a test fail (rounding needed two added cases) |
 | `StudentDetailSections.kt` type-checked against stand-ins for the Compose APIs (not the real library) | compiles |
 | ktlint 1.8.0 on all `students/` Kotlin in `app` (main, test, androidTest) | clean |
-| Gradle build, Android lint, Compose tests, device | **NOT RUN** here (no Android SDK; Google Maven is not reachable) |
+| Gradle build, Android lint, Compose tests | not run locally (no Android SDK; Google Maven is not reachable); run by CI, see below |
+| Device or emulator, by eye | **NOT DONE** |
 
-**Not verified:** how the screen looks and scrolls on a device or emulator, TalkBack reading, and the Compose tests (they are written, not run).
+**CI** (workflow "OKASS Android", branch `feat/okass-android-phase-02-foundation`, PR #86)
+- `c8bf18b` (the part): `build` success; `launch` failed on one test, `showAllRevealsEveryDayAndCanBeUndone`. The screen was right; the test clicked a button that was scrolled off screen, because a click does not scroll to its target. The other 8 new Compose tests passed.
+- `a832231` (test fix: scroll to the button first): run 49413975603, `build` success, `launch` success.
+- "AYZEN CI" (module validation scripts) and "AYZEN Security" (dependency audit) failed on both commits. They also fail on `main` at `05415ff`, and this part changed only `okass-android/` and this file, so they are not caused by it. Not investigated further.
 
-Next: read the CI result for this part, then Part 6C-1 (guardian list data).
+**Not verified:** how the screen looks and scrolls on a device or emulator by eye, and TalkBack reading.
+
+Next: Part 6C-1 (guardian list data).
