@@ -1245,3 +1245,31 @@ Next: V1 (CI result), then V2 and V3. Phase 7 should not start until the Phase 6
 **V2 (live owner sign-in): BLOCKED.** Needs a real owner account and the Phase 1 server changes deployed; this session cannot reach the server (network settings refuse `ayzen.tech` and `okass.ayzen.tech`). **V3 (compare dashboard and student search with the web console): BLOCKED** for the same reason.
 
 Next: V2 and V3 are for the owner to run (sign in on an emulator or device with the app built from this branch); the exact steps are in the 3D diagnostics notes. Phase 7 should wait for the Phase 6 gate.
+
+## Part 7A-1 — Batch data layer (2026-12-15)
+
+**Status: COMPLETE for the part (data layer, unit tests); CI result is recorded with 7A-2.** No UI.
+
+**Routes read from source** (`coaching-batches.ts`, `coaching-ops.ts`; nothing was called on a server):
+
+| Use | Route | Permission | Answer |
+|---|---|---|---|
+| List | `GET /api/coaching/dashboard/batches` | `batches.view` | `{today, batches[]}`: id, name, subject, classLevel, teacherName, status, classDays, startTime, endTime, location, monthlyFee, capacity, studentCount, dueBdt, nextSessionDate |
+| Detail | `GET /api/coaching/batches/:id` | `batches.view` | `{batch}`: the fields above plus enrolled, institution and curriculum lists, archivedAt |
+| Roster | `GET /api/coaching/batches/:id/roster` | `students.view` | `{batch, students[]}`: enrollmentId, studentId, fullName, nickname, joinedAt, feeOverride, dueBdt, testPct |
+
+Errors: 404 `{"error":"Batch not found"}` (also for another workspace's batch), 404 `needsSetup`, 403 `CLIENT_NOT_ALLOWED`, 403.
+
+**Decisions and findings**
+- **The list uses `/dashboard/batches`, not `/batches`,** because that is what the web list calls (`okas-api.ts`). It carries teacher, student count, due and next class, which `/batches` does not.
+- **The server ignores `?status=` on that route.** The web sends `status=...`, but the handler reads only `q`, so it always returns every batch, archived too. The app sends no filter and the next part filters on each batch's own `status`. Server behaviour, not changed.
+- The list is not paginated: at most 200 cards are kept (`BatchList.MAX_ROWS`), `received` says how many the server sent. A roster is bounded by the server's capacity limit (500); at most 500 students are kept.
+- `absenceRatePct` is not read (the server sends 0 for "no attendance yet"). Guardian entries and phone numbers of the roster are never read. Cards or students without a positive id or a name are left out; negative money or counts, capacity under 1 and an unknown status become null.
+- A record under another id than the one asked for is refused. `BatchResult` is one shared result type for the three calls (`NotFound`, `NoWorkspace`, `AppNotAllowed`, `Forbidden`, `Unreachable`, `SignedOut`).
+
+**Checks**
+| Check | Result |
+|---|---|
+| `core/workspace` unit tests with the JSON stand-in (139 in total: 19 new, 10 parser/mapper and 9 repository) | 139 pass |
+| Lines over 140 characters | none |
+| Gradle, ktlint, CI, device, comparison with the web list | NOT RUN here |
