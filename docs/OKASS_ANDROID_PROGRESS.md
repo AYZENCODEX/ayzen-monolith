@@ -1139,3 +1139,17 @@ Next: Part 6C-1 (guardian list data).
 **Not verified:** the response of a real server (the parser is checked against the shape in the route source, not against a live answer), and anything on a device.
 
 Next: Part 6C-2 (guardian list screen and ViewModel), which must show only `maskedPhone`, bound its rendering, and open detail by `linkId`.
+
+## Part 6C-2 — Guardian list screen (2026-12-15)
+
+**Status: PARTIAL until CI is green on this commit.**
+
+**Added (app module, `guardians/`)**: `GuardianListViewModel` (loads once per session, bounded, dropped on sign-out, late answers ignored), `GuardianListScreen` (loading, empty, error, list, "Showing N of M", students without a guardian), `GuardianListRoute`, previews (light, dark, offline, sample text only).
+- A **Guardians tab** (between Students and Account) with its own icon, wired for owners only; the list is requested only after the server has said "owner".
+- Only `maskedPhone` is ever shown; the app holds no full number. Children are named up to 3 per row, then counted. "WhatsApp off" shows only when the server sent `false`. A missing name shows "Unnamed guardian"; a missing due shows nothing.
+- **Rows are not tappable yet.** `onOpenGuardian(linkId)` exists but the route passes none, because the detail screen is Part 6C-3 and routes exist only for finished screens.
+- Reuses `StudentsProblem` for failures. No cache, file or log in the package.
+
+**Tests**: `GuardianListViewModelTest` (6), `GuardianListScreenTest` (4, emulator), tab route added to `ShellLayoutTest`.
+
+Next: Part 6C-3 (guardian detail by `linkId`, never by phone).

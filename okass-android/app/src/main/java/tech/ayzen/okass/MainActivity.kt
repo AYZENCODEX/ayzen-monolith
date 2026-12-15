@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import tech.ayzen.okass.core.designsystem.OkassTheme
 import tech.ayzen.okass.dashboard.SummaryViewModel
+import tech.ayzen.okass.guardians.GuardianListViewModel
 import tech.ayzen.okass.navigation.OkassApp
 import tech.ayzen.okass.session.SessionViewModel
 import tech.ayzen.okass.signin.SignInViewModel
@@ -23,6 +24,7 @@ class MainActivity : ComponentActivity() {
     private val summaryViewModel: SummaryViewModel by viewModels()
     private val studentListViewModel: StudentListViewModel by viewModels()
     private val studentDetailViewModel: StudentDetailViewModel by viewModels()
+    private val guardianListViewModel: GuardianListViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
                     summaryViewModel,
                     studentListViewModel,
                     studentDetailViewModel,
+                    guardianListViewModel,
                 )
             }
         }

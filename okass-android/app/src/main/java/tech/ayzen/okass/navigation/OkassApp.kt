@@ -19,6 +19,8 @@ import tech.ayzen.okass.dashboard.DashboardRoute
 import tech.ayzen.okass.dashboard.SummaryViewModel
 import tech.ayzen.okass.diagnostics.diagnosticsDestination
 import tech.ayzen.okass.diagnostics.diagnosticsLink
+import tech.ayzen.okass.guardians.GuardianListRoute
+import tech.ayzen.okass.guardians.GuardianListViewModel
 import tech.ayzen.okass.home.AccountScreen
 import tech.ayzen.okass.home.HomeScreen
 import tech.ayzen.okass.home.ownerOrNull
@@ -46,6 +48,7 @@ fun OkassApp(
     summaryViewModel: SummaryViewModel,
     studentListViewModel: StudentListViewModel,
     studentDetailViewModel: StudentDetailViewModel,
+    guardianListViewModel: GuardianListViewModel,
 ) {
     val session = sessionViewModel.state
     if (session == SessionState.NotRestored) {
@@ -62,6 +65,7 @@ fun OkassApp(
             summaryViewModel,
             studentListViewModel,
             studentDetailViewModel,
+            guardianListViewModel,
         )
     }
 }
@@ -76,6 +80,7 @@ private fun AppNavigation(
     summaryViewModel: SummaryViewModel,
     studentListViewModel: StudentListViewModel,
     studentDetailViewModel: StudentDetailViewModel,
+    guardianListViewModel: GuardianListViewModel,
 ) {
     val navController = rememberNavController()
     val signedIn = session == SessionState.SignedIn
@@ -97,11 +102,12 @@ private fun AppNavigation(
     }
     val entry by navController.currentBackStackEntryAsState()
     val isOwner = signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null
-    // The overview and the student list are asked for only after the server has said "owner", never for any other role.
+    // The overview, the student list and the guardian list are asked for only after the server has said "owner", never for any other role.
     LaunchedEffect(isOwner) {
         if (isOwner) {
             summaryViewModel.start()
             studentListViewModel.start()
+            guardianListViewModel.start()
         }
     }
     // Navigation appears only on a tab, and only once the server has answered "owner".
@@ -138,6 +144,13 @@ private fun AppNavigation(
                         viewModel = studentListViewModel,
                         onOpenStudent = { id -> navController.navigate("students/$id") { launchSingleTop = true } },
                     )
+                } else {
+                    status()
+                }
+            }
+            composable(TopDestination.GUARDIANS.route) {
+                if (signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null) {
+                    GuardianListRoute(viewModel = guardianListViewModel)
                 } else {
                     status()
                 }
