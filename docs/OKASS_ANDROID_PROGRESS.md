@@ -10,7 +10,7 @@
 | 3 | AYZEN authentication, owner guard, workspace bootstrap | **IN PROGRESS** — Parts 3A–3D code written; Gradle build, device run and live sign-in **UNVERIFIED** (Phase 3 gate NOT passed) (see below) |
 | 4 | Design system, navigation and app shell | **IN PROGRESS** — Part 4A code written, build/previews **UNVERIFIED** (see below) |
 | 5 | Dashboard | **IN PROGRESS** — Parts 5A–5D code written (see below) |
-| 6 | Students and guardian directory | **IN PROGRESS** — Parts 6A, 6B-1 to 6B-4 code written (6B complete in code); device checks **NOT RUN** (see below) |
+| 6 | Students and guardian directory | **IN PROGRESS** — Parts 6A, 6B-1 to 6B-4 and 6C-1 code written; device checks **NOT RUN** (see below) |
 | 7–14 | See roadmap | NOT STARTED |
 
 ## Phase 1 split (one session each)
@@ -1103,3 +1103,39 @@ Next: read the CI result, then Part 6B-4 (academic and money sections).
 **Not verified:** how the screen looks and scrolls on a device or emulator by eye, and TalkBack reading.
 
 Next: Part 6C-1 (guardian list data).
+
+## Part 6C-1 — Guardian list data (2026-12-15)
+
+**Status: COMPLETE** (data layer only, no screen: that is 6C-2). The OKASS Android CI run is green; nothing here is visible on a device yet.
+
+**Route:** `GET /api/coaching/guardians` (permission `guardian.view`), read from `coaching-ops.ts:589`. No query, no paging, no search: the server sends everything for the workspace in one answer.
+
+**Added** (`core/workspace`, package `guardians`)
+- `PhoneMask`: keeps at most half of the digits and never more than six (the first ones and the last ones), hides the rest with a bullet, drops spaces and dashes, keeps a leading `+`. No digits in the text means null, so other text in the phone column is not passed on.
+- `GuardianDirectoryParser`: reads the body and masks each `phone` on the spot. The DTOs only have `maskedPhone`, so no object in the app holds a full number, not even in `toString()`.
+- `GuardianDirectoryMapper`: leaves out a row with no `linkId` and a repeat of an id already seen; a row with other fields missing is kept. An absent `guardians` list is refused; an empty one is a real answer.
+- `HttpGuardianDirectoryRepository` / `GuardianDirectoryRepository` / `GuardianDirectoryResult` (Loaded, NoWorkspace, AppNotAllowed, Forbidden, Unreachable, SignedOut): the same shape as the student detail repository. The only thing sent is the path and the bearer token.
+- Models: `GuardianDirectory`, `GuardianSummary` (identified by `linkId`), `GuardianChild`, `GuardianBatch`, `StudentWithoutGuardian`, `GuardianTotals`.
+- Not wired into the app container yet: nothing uses it until 6C-2.
+
+**Bounds and findings**
+- The list is cut at `GuardianDirectory.MAX_GUARDIANS` (500) and `truncated` says so. `totals.guardians` is still the server's real count, so a screen can say "Showing 500 of N".
+- **The server cuts `withoutGuardian` at 50 without saying so**: `totals.withoutGuardian` is the length of that cut list, not a true count. `withoutGuardianMayBeMore` is true when exactly 50 arrive. A screen must not present that figure as a total.
+- **`dueBdt` here is not the student detail's figure.** The list sums all of a child's unpaid, non-void invoices; the student detail counts only the newest 50. Both are the server's own numbers and neither is recomputed.
+- **The transport reads a whole response with no size limit** (`HttpApiTransport`, `readBytes()`). With an unpaged list that is a memory risk for a very large workspace. Not changed here: Phase 5's API client is meant to replace that class. Raise it there.
+- Nothing is cached, written to a file or logged in `guardians/`; a search of the package for logging, printing and file use finds nothing.
+- Guardian detail (6C-3) must use `linkId`: the by-phone route puts a phone number in the address and is for the web only (finding F4).
+
+**Checks**
+| Check | Result |
+|---|---|
+| 32 new unit tests (`PhoneMaskTest` 9, `GuardianDirectoryParserTest` 6, `HttpGuardianDirectoryRepositoryTest` 17) run locally, with the real `SessionManager` and a small stand-in for kotlinx JSON and JUnit | all pass |
+| 8 mutation checks (phone not masked, mask shows every digit, no cap, no duplicate-id guard, unlinked-limit flag off, numbers read from strings, 403 always "app not allowed", missing list read as empty) | each makes at least one test fail |
+| ktlint 1.8.0 on the new files | clean |
+| CI "OKASS Android" on `95770b0`: `build` (format, lint, unit tests with the real libraries, APKs) and `launch` (emulator tests) | both success |
+| "AYZEN CI" and "AYZEN Security" on `95770b0` | failed, as on `main` (`05415ff`) and on the earlier parts; unrelated, not investigated |
+| Live call against a real server, device | **NOT DONE** |
+
+**Not verified:** the response of a real server (the parser is checked against the shape in the route source, not against a live answer), and anything on a device.
+
+Next: Part 6C-2 (guardian list screen and ViewModel), which must show only `maskedPhone`, bound its rendering, and open detail by `linkId`.
