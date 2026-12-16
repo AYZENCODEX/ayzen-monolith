@@ -1276,7 +1276,7 @@ Errors: 404 `{"error":"Batch not found"}` (also for another workspace's batch), 
 
 ## Part 7A-2: Batch list screen and ViewModel (status filter, sorting)
 
-**Status: PARTIAL.** Code and unit tests are done; the CI result is recorded below once read, and "matches the web batch list" is NOT verified (no web comparison was possible here).
+**Status: PARTIAL.** Code, unit tests and CI are done (CI green on `cd4907f`), but "matches the web batch list" is NOT verified (no web comparison was possible here).
 
 **What was added** (`app/.../batches/`): `BatchListViewModel` (state, filter, sort, refresh, notice), `visibleBatches` (pure filter + sort), `BatchListRoute`, `BatchListScreen` (status chips, sort chips, pull to refresh, offline notice, empty and unavailable states), `BatchFormat`, previews with sample data only. A Batches tab (owner only) is in the shell; `BatchRepository` is provided in `WorkspaceModule`.
 
@@ -1297,5 +1297,5 @@ Errors: 404 `{"error":"Batch not found"}` (also for another workspace's batch), 
 | `BatchListViewModelTest` (11) + `BatchFormatTest` (4) with the Kotlin 2.0.21 compiler and stand-ins | 15 pass |
 | Mutation: nulls-first instead of nulls-last in the figure sort | caught (1 test fails) |
 | Lines over 140; `git diff --check` | none; clean |
-| `ShellLayoutTest`, Compose screen, DI wiring, spotless, lint | CI run on `f86adac`: build failed (a missing string, then one spotless line in the 7A-1 repository); both fixed, result below |
+| `ShellLayoutTest`, Compose screen, DI wiring, spotless, lint | CI run on `f86adac`: build failed (a missing string, then one spotless line in the 7A-1 repository); both fixed. `cd4907f`: `build` (spotless, lint, unit tests) green; `launch` failed once on a Gradle download timeout (runner), green on rerun, code unchanged |
 | Device, web comparison | NOT RUN |
