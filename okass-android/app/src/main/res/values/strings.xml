@@ -225,6 +225,8 @@
         <item quantity="one">%1$s batch</item>
         <item quantity="other">%1$s batches</item>
     </plurals>
+    <string name="batches_refresh_failed_network">Could not refresh: no connection. Showing the earlier batches.</string>
+    <string name="batches_refresh_failed_server">Could not refresh: OKASS had a problem. Showing the earlier batches.</string>
     <string name="batches_showing">Showing %1$s of %2$s batches</string>
     <string name="batches_empty_title">No batches yet</string>
     <string name="batches_empty_body">Batches appear here once they are created in OKASS.</string>

@@ -71,7 +71,11 @@ private fun Loaded(state: BatchListUiState.Loaded, controls: BatchListControls) 
     Column(Modifier.fillMaxSize()) {
         Controls(controls)
         controls.notice?.let { problem ->
-            val message = if (problem == StudentsProblem.NETWORK) R.string.students_notice_network else R.string.students_notice_server
+            val message = if (problem == StudentsProblem.NETWORK) {
+                R.string.batches_refresh_failed_network
+            } else {
+                R.string.batches_refresh_failed_server
+            }
             OfflineBanner(message = stringResource(message), onRetry = controls.onRefresh, retrying = controls.refreshing)
         }
         PullToRefreshBox(isRefreshing = controls.refreshing, onRefresh = controls.onRefresh, modifier = Modifier.fillMaxSize()) {
