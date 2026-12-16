@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Okass" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/okass_window</item>
+        <item name="android:windowSplashScreenBackground">@color/okass_ink</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

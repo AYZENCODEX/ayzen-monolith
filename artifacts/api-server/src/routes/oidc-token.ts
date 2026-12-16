@@ -89,7 +89,7 @@ import {
 import { verifyPkce } from "../lib/oidc-pkce";
 import { issueOidcAccessToken } from "../lib/oidc-access-token";
 import { issueOidcIdToken } from "../lib/oidc-id-token";
-import { generateRefreshToken, persistRefreshToken } from "../lib/oidc-refresh-tokens";
+import { generateRefreshToken, persistRefreshToken, rotateRefreshToken, revokeRefreshTokensForClient } from "../lib/oidc-refresh-tokens";
 import { recordOidcLoginAttempt } from "../lib/oidc-login-attempts";
 import { logger } from "../lib/logger";
 
@@ -97,6 +97,8 @@ const router: IRouter = Router();
 
 /** The only grant type this provider ever plans to support (Phase 3e's refresh-token baseline adds `"refresh_token"` on top later — not yet). */
 const SUPPORTED_GRANT_TYPE = "authorization_code";
+/** Phase 1D-Y (F3): RFC 6749 §6 refresh-token grant, with rotation on every use. */
+const REFRESH_GRANT_TYPE = "refresh_token";
 
 /** 3c-g, rendered: every failure branch below funnels through this one function, same discipline `respondToAuthorizeFailure()` (3a-g) established. See file header for why every code renders as 400. */
 function respondTokenError(res: Response, error: OidcTokenErrorCode): void {
@@ -132,6 +134,72 @@ function recordTokenFailure(appId: string | undefined, errorCode: OidcTokenError
 }
 
 /**
+ * Phase 1D-Y (F3) — `grant_type=refresh_token` (RFC 6749 §6).
+ *   1. the client authenticates exactly as for the code grant (a public PKCE client sends no secret);
+ *   2. the refresh token is redeemed atomically and consumed (rotation);
+ *   3. reuse of an already-consumed token revokes every live refresh token of that client and user (theft response);
+ *   4. a new access token and a NEW refresh token are issued; the scope may only narrow, never widen.
+ * Every failure is `invalid_grant` (or `invalid_scope`), never a hint about which check failed.
+ */
+async function refreshTokenGrant(raw: ReturnType<typeof parseOidcTokenRequest>, res: Response): Promise<void> {
+  if (!raw.refreshToken) {
+    logger.warn({ clientId: raw.clientId }, "oidc.token.failed");
+    recordTokenFailure(raw.clientId, "invalid_request");
+    respondTokenError(res, "invalid_request");
+    return;
+  }
+  const clientAuth = await authenticateOidcTokenClient(raw.clientId, raw.clientSecret);
+  if (!clientAuth.ok) {
+    logger.warn({ clientId: raw.clientId }, "oidc.token.failed");
+    recordTokenFailure(raw.clientId, clientAuth.error);
+    respondTokenError(res, clientAuth.error);
+    return;
+  }
+  const clientId = clientAuth.client.clientId;
+
+  const rotated = await rotateRefreshToken(raw.refreshToken, clientId);
+  if (!rotated.ok) {
+    if (rotated.reason === "reused" && rotated.userId !== undefined) {
+      const revoked = await revokeRefreshTokensForClient(clientId, rotated.userId);
+      logger.warn({ clientId, userId: rotated.userId, revoked }, "oidc.refresh.reuse_detected");
+    } else {
+      logger.warn({ clientId, reason: rotated.reason }, "oidc.token.failed");
+    }
+    recordTokenFailure(clientId, "invalid_grant");
+    respondTokenError(res, "invalid_grant");
+    return;
+  }
+
+  // Scope may only narrow (RFC 6749 §6).
+  let scopes = rotated.token.scopes;
+  if (raw.scope) {
+    const asked = raw.scope.split(" ").filter(Boolean);
+    if (!asked.every((x) => rotated.token.scopes.includes(x))) {
+      // The old token is already consumed, so burn nothing else: the client must sign in again.
+      logger.warn({ clientId }, "oidc.token.failed");
+      recordTokenFailure(clientId, "invalid_scope");
+      respondTokenError(res, "invalid_scope");
+      return;
+    }
+    scopes = asked;
+  }
+
+  const issued = issueOidcAccessToken({ userId: rotated.token.userId, clientId, scopes });
+  const rawRefreshToken = generateRefreshToken();
+  const persisted = await persistRefreshToken(rawRefreshToken, { clientId, userId: rotated.token.userId, scopes: rotated.token.scopes });
+  if (!persisted) logger.warn({ clientId }, "oidc.token.refresh_token_persist_failed");
+
+  logger.info({ clientId }, "oidc.refresh.rotated");
+  res.status(200).json({
+    access_token: issued.accessToken,
+    token_type: issued.tokenType,
+    expires_in: issued.expiresIn,
+    scope: issued.scope,
+    ...(persisted ? { refresh_token: rawRefreshToken } : {}),
+  });
+}
+
+/**
  * The actual handler logic, exported separately from the router wiring —
  * same reasoning as `authorizeHandler` (3a) and every earlier route in this
  * roadmap: unit-testable with a minimal req/res double instead of a live
@@ -152,6 +220,10 @@ export async function tokenHandler(req: Request, res: Response): Promise<void> {
     logger.warn({ clientId: raw.clientId }, "oidc.token.failed");
     recordTokenFailure(raw.clientId, "invalid_request");
     respondTokenError(res, "invalid_request");
+    return;
+  }
+  if (raw.grantType === REFRESH_GRANT_TYPE) {
+    await refreshTokenGrant(raw, res);
     return;
   }
   if (raw.grantType !== SUPPORTED_GRANT_TYPE) {

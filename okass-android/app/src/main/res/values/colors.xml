@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="okass_ink">#0C1B16</color>
+    <color name="okass_cream">#F7F5EF</color>
+    <color name="okass_window">@color/okass_cream</color>
+</resources>

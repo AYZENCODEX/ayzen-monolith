@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { and, desc, eq, ilike, type SQL } from "drizzle-orm";
 import { db, coachingNotesTable } from "@workspace/db";
+import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { writeAudit, clientIp } from "../lib/coaching-audit";
 import { assertNoteRefsOwnedByWorkspace } from "../lib/coaching-note-refs";
@@ -28,7 +29,7 @@ function optionalId(v: unknown): number | null {
 }
 
 // GET /coaching/notes?studentId=&batchId=&q=
-router.get("/coaching/notes", async (req, res) => {
+router.get("/coaching/notes", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "notes.manage");
   if (!m) return;
 
@@ -49,7 +50,7 @@ router.get("/coaching/notes", async (req, res) => {
 });
 
 // POST /coaching/notes { body, batchId?, studentId?, pinned? }
-router.post("/coaching/notes", async (req, res) => {
+router.post("/coaching/notes", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "notes.manage", { write: true });
   if (!m) return;
 
@@ -88,7 +89,7 @@ router.post("/coaching/notes", async (req, res) => {
 });
 
 // PATCH /coaching/notes/:id { body?, pinned? }
-router.patch("/coaching/notes/:id", async (req, res) => {
+router.patch("/coaching/notes/:id", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "notes.manage", { write: true });
   if (!m) return;
 
@@ -125,7 +126,7 @@ router.patch("/coaching/notes/:id", async (req, res) => {
 });
 
 // DELETE /coaching/notes/:id
-router.delete("/coaching/notes/:id", async (req, res) => {
+router.delete("/coaching/notes/:id", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "notes.manage", { write: true });
   if (!m) return;
 

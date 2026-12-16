@@ -2,6 +2,7 @@ import { Router } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { summarizeMessages } from "@ayzen/coaching-core";
+import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { handleInboundMessage } from "../lib/coaching-inbound";
 import { messageSummary, runMessageSweep } from "../lib/coaching-messaging";
@@ -39,7 +40,7 @@ type MessageRow = {
 };
 
 /** GET /coaching/messages — the log, newest first, with status filters and a search box. */
-router.get("/messages", async (req, res) => {
+router.get("/messages", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "guardian.view");
   if (!m) return;
 
@@ -91,7 +92,7 @@ router.get("/messages", async (req, res) => {
 });
 
 /** POST /coaching/messages/:id/retry — requeue one failed/skipped message now. */
-router.post("/messages/:id/retry", async (req, res) => {
+router.post("/messages/:id/retry", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "messaging.send", { write: true });
   if (!m) return;
 
@@ -109,7 +110,7 @@ router.post("/messages/:id/retry", async (req, res) => {
 });
 
 /** POST /coaching/messages/run — run one sweep + drain by hand (owner only, useful right after setup). */
-router.post("/messages/run", async (req, res) => {
+router.post("/messages/run", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "messaging.send", { write: true });
   if (!m) return;
   if (!whatsappConfigured()) {

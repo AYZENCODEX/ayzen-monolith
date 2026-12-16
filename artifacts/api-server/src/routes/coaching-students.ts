@@ -8,6 +8,7 @@ import { can, canEnrollOnPlan, effectiveFee, isLapsed, parseFeeOverride, resolve
 import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { enrollInBatch, HttpError } from "../lib/coaching-enroll";
+import { writeAudit, clientIp } from "../lib/coaching-audit";
 
 const router = Router();
 const S = coachingStudentsTable;
@@ -222,6 +223,7 @@ router.post("/coaching/students", requireAuth, async (req, res): Promise<void> =
       });
       return { student, enrollment };
     });
+    await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "student.created", entity: "coaching_student", entityId: result.student.id, meta: { batchId, enrollmentId: result.enrollment.id }, ip: clientIp(req) });
     res.status(201).json({ student: studentDto(result.student), enrollmentId: result.enrollment.id });
   } catch (e) {
     if (sendHttpError(res, e)) return;
@@ -260,6 +262,7 @@ router.patch("/coaching/students/:id", requireAuth, async (req, res): Promise<vo
     return s;
   });
   if (!updated) { res.status(404).json({ error: "Student not found" }); return; }
+  await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "student.updated", entity: "coaching_student", entityId: id, ip: clientIp(req) });
   res.json({ student: studentDto(updated) });
 });
 
@@ -284,6 +287,7 @@ router.post("/coaching/students/:id/enrollments", requireAuth, async (req, res):
   try {
     const { enrollment } = await db.transaction((tx) =>
       enrollInBatch(tx, { workspaceId: m.workspaceId, batchId, studentId: id, feeOverride: fee.value, userId: m.userId }));
+    await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "enrollment.created", entity: "coaching_enrollment", entityId: enrollment.id, meta: { studentId: id, batchId }, ip: clientIp(req) });
     res.status(201).json({ enrollmentId: enrollment.id });
   } catch (e) {
     if (sendHttpError(res, e)) return;
@@ -315,6 +319,7 @@ router.patch("/coaching/enrollments/:id", requireAuth, async (req, res): Promise
   const [row] = await db.update(E).set(set)
     .where(and(eq(E.id, id), eq(E.workspaceId, m.workspaceId), eq(E.status, "active"))).returning();
   if (!row) { res.status(404).json({ error: "Active enrollment not found" }); return; }
+  await writeAudit({ workspaceId: m.workspaceId, actorUserId: m.userId, action: "enrollment.updated", entity: "coaching_enrollment", entityId: row.id, meta: { status: row.status }, ip: clientIp(req) });
   res.json({ enrollment: { id: row.id, status: row.status, feeOverride: row.feeOverride } });
 });
 

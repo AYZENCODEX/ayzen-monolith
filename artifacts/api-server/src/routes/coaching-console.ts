@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 
 /**
@@ -12,7 +13,7 @@ import { requireCoachingPermission } from "../lib/coaching-access";
 const router = Router();
 
 /** GET /coaching/console/summary?days=14 */
-router.get("/console/summary", async (req, res) => {
+router.get("/console/summary", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "console.view");
   if (!m) return;
 

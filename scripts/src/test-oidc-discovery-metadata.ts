@@ -68,10 +68,10 @@ test("registration_endpoint is derived from issuer (W1-P3: routes/oidc-register.
   assert.equal(buildOidcDiscoveryMetadata("https://ayzen.tech///").registration_endpoint, "https://ayzen.tech/oidc/register");
 });
 
-test("W1-P3 capability lists tell the truth: S256 only, authorization_code only, public subjects, query responses", () => {
+test("W1-P3 capability lists tell the truth: S256 only, authorization_code + refresh_token, public subjects, query responses", () => {
   const m = buildOidcDiscoveryMetadata("https://ayzen.tech");
   assert.deepEqual(m.code_challenge_methods_supported, ["S256"]);
-  assert.deepEqual(m.grant_types_supported, ["authorization_code"]);
+  assert.deepEqual(m.grant_types_supported, ["authorization_code", "refresh_token"]);
   assert.deepEqual(m.token_endpoint_auth_methods_supported, ["none", "client_secret_post"]);
   assert.deepEqual(m.subject_types_supported, ["public"]);
   assert.deepEqual(m.response_modes_supported, ["query"]);
@@ -113,7 +113,7 @@ test("returned arrays are fresh copies, not shared mutable state across calls", 
   a.scopes_supported.push("mutated");
   assert.deepEqual(b.scopes_supported, ["openid", "profile", "email"]); // b unaffected by a's mutation
   a.grant_types_supported.push("implicit");
-  assert.deepEqual(b.grant_types_supported, ["authorization_code"]);
+  assert.deepEqual(b.grant_types_supported, ["authorization_code", "refresh_token"]);
 });
 
 console.log("resolveIssuer()");

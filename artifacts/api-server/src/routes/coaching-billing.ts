@@ -6,6 +6,7 @@ import {
 } from "@ayzen/coaching-core";
 import { messageUsage } from "../lib/coaching-messaging";
 import { loadWorkspacePlans, pickPlan } from "../lib/coaching-plans";
+import { requireAuth } from "../middlewares/auth";
 import { requireCoachingPermission } from "../lib/coaching-access";
 import { writeAudit, clientIp } from "../lib/coaching-audit";
 
@@ -53,7 +54,7 @@ async function currentSubscription(workspaceId: number) {
 }
 
 // GET /coaching/subscription — the whole subscription screen in one call: plans, usage, quote, upgrade hint, bills.
-router.get("/coaching/subscription", async (req, res) => {
+router.get("/coaching/subscription", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "subscription.manage");
   if (!m) return;
 
@@ -98,7 +99,7 @@ router.get("/coaching/subscription", async (req, res) => {
 });
 
 // POST /coaching/subscription { planKey } — switch plan. One active row per workspace, idempotent per plan and period.
-router.post("/coaching/subscription", async (req, res) => {
+router.post("/coaching/subscription", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "subscription.manage", { write: true });
   if (!m) return;
 
@@ -155,7 +156,7 @@ router.post("/coaching/subscription", async (req, res) => {
 });
 
 // GET /coaching/bills — newest first.
-router.get("/coaching/bills", async (req, res) => {
+router.get("/coaching/bills", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "subscription.manage");
   if (!m) return;
   const bills = await db.select().from(coachingBillsTable)
@@ -165,7 +166,7 @@ router.get("/coaching/bills", async (req, res) => {
 });
 
 // POST /coaching/bills/generate — idempotent for the current month (unique ws+period).
-router.post("/coaching/bills/generate", async (req, res) => {
+router.post("/coaching/bills/generate", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "subscription.manage", { write: true });
   if (!m) return;
 
@@ -205,7 +206,7 @@ router.post("/coaching/bills/generate", async (req, res) => {
 });
 
 // POST /coaching/bills/:id/pay { note? } — teacher paid AYZEN out of band (bKash / bank). Paying twice is a no-op.
-router.post("/coaching/bills/:id/pay", async (req, res) => {
+router.post("/coaching/bills/:id/pay", requireAuth, async (req, res) => {
   const m = await requireCoachingPermission(req, res, "subscription.manage", { write: true });
   if (!m) return;
 

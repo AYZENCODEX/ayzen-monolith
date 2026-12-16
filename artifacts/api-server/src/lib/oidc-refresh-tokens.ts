@@ -317,3 +317,44 @@ export async function listActiveUserIdsForClient(clientId: string): Promise<numb
     return [];
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Phase 1D-Y (F3): refresh-token GRANT — redemption with rotation and reuse detection.
+ *
+ * `rotateRefreshToken()` is the one function that redeems a refresh token. Redeeming CONSUMES it: the claim is a single
+ * atomic `UPDATE ... SET revoked_at = NOW() WHERE token_hash = $1 AND client_id = $2 AND revoked_at IS NULL AND
+ * expires_at > NOW() RETURNING ...`, so of two concurrent redemptions of the same token at most one wins. The route then
+ * issues a NEW refresh token. No schema change: a rotated token is simply a revoked one.
+ *
+ * Reuse detection: presenting a token that exists, belongs to this client and is already revoked means either the
+ * legitimate client lost the response and retried, or a stolen copy is being replayed. This provider cannot tell which, so
+ * the caller treats it as theft and revokes every live refresh token of that client and user (`revokeRefreshTokensForClient`),
+ * which forces a fresh sign-in. (Cost: a user signed in on two phones with the same client loses both.)
+ */
+export type RotateRefreshTokenResult =
+  | { ok: true; token: StoredRefreshToken }
+  | { ok: false; reason: "not_found" | "client_mismatch" | "expired" | "reused" | "storage_error"; userId?: number };
+
+export async function rotateRefreshToken(rawToken: string, clientId: string): Promise<RotateRefreshTokenResult> {
+  const tokenHash = hashRefreshToken(rawToken);
+  try {
+    const claimed = await pool.query(
+      `UPDATE oidc_refresh_tokens SET revoked_at = NOW()
+       WHERE token_hash = $1 AND client_id = $2 AND revoked_at IS NULL AND expires_at > NOW()
+       RETURNING ${RETURNING_COLUMNS}`,
+      [tokenHash, clientId],
+    );
+    if (claimed.rows.length > 0) return { ok: true, token: mapRefreshTokenRow(claimed.rows[0] as StoredRefreshTokenDbRow) };
+
+    // Not claimable: work out why, so the route can answer and (for reuse) react.
+    const existing = await pool.query(`SELECT ${RETURNING_COLUMNS} FROM oidc_refresh_tokens WHERE token_hash = $1`, [tokenHash]);
+    if (existing.rows.length === 0) return { ok: false, reason: "not_found" };
+    const row = mapRefreshTokenRow(existing.rows[0] as StoredRefreshTokenDbRow);
+    if (row.clientId !== clientId) return { ok: false, reason: "client_mismatch" };
+    if (row.revokedAt !== null) return { ok: false, reason: "reused", userId: row.userId };
+    return { ok: false, reason: "expired" };
+  } catch (err) {
+    logger.warn({ err, clientId }, "[oidc-refresh-tokens] failed to rotate refresh token");
+    return { ok: false, reason: "storage_error" };
+  }
+}

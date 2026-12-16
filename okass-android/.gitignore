@@ -1,0 +1,21 @@
+# Gradle and Android build output
+.gradle/
+build/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+*.apk
+*.aab
+
+# Local configuration
+local.properties
+.idea/
+*.iml
+
+# Signing material and provider config: never commit
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+google-services.json
