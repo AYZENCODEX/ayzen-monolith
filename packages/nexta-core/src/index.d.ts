@@ -88,6 +88,7 @@ export declare function canReviewRole(reviewer: Role, subject: string): boolean;
 export declare function reviewableRoles(reviewer: Role): Role[];
 export declare function countsTowardExpectation(status: string): boolean;
 export declare const MAX_RANGE_DAYS: number;
+export declare function daysInRange(from: string, to: string): number;
 export declare function dayError(day: string, today: string): string | null;
 export declare function rangeError(from: string, to: string): string | null;
 export interface ExpectationProgress { kind: PowKind; expected: number; actual: number; ok: boolean }
@@ -138,3 +139,30 @@ export declare function validateSalaryRule(rule: SalaryRuleInput): string | null
 
 export declare function navFor(role: Role): NavEntry[];
 export declare function landingPathFor(role: Role): string;
+
+export interface NextaLimits {
+  maxInternsPerManager: number;
+  dailyMsgTarget: number;
+  defaultTargetPoints: number;
+}
+export declare const DEFAULT_LIMITS: Readonly<NextaLimits>;
+export declare function resolveLimits(
+  settings?: { maxInternsPerManager?: number | null; dailyMsgTarget?: number | null; defaultTargetPoints?: number | null } | null,
+): NextaLimits;
+export declare function canEditPerson(actorRole: Role, targetRole: string): boolean;
+
+export declare function leadPoints(lead: { status?: string; plan?: string | null }): number;
+export declare function pointsFor(leads: ReadonlyArray<{ status?: string; plan?: string | null }>): number;
+
+export declare const MAX_LEAD_IMPORT: number;
+export declare function normalizePhone(value: unknown): string;
+export interface LeadImportRow { name: string; phone: string; company: string | null; source: string }
+export interface LeadImportResult {
+  valid: LeadImportRow[];
+  rejected: Array<{ index: number; reason: string }>;
+  truncated: boolean;
+}
+export declare function normalizeLeadImport(
+  rows: unknown,
+  options?: { max?: number; existingPhones?: readonly string[] },
+): LeadImportResult;

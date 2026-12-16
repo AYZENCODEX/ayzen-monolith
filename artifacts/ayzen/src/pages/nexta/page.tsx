@@ -25,6 +25,24 @@ import {
   type TaskStatus,
 } from "@ayzen/nexta-core";
 import { FALLBACK_NAV, canonicalPath, viewKeyFor, visibleNav, type NextaViewKey } from "./views";
+import { groupNav, matchNavEntry } from "./nav";
+import { NextaSidebar } from "./Sidebar";
+import { Search } from "lucide-react";
+import { bdt, initialsOf, label, send, useApi, type ApiState } from "./api";
+import {
+  DecisionsView,
+  DeadlinesView,
+  DirectoryView,
+  InboxView,
+  InternsView,
+  LeadSourcesView,
+  MyLeadsView,
+  PowHistoryView,
+  PowStandardsView,
+  ProfileView,
+  TeamView,
+  WorkloadView,
+} from "./panels";
 import "./nexta.css";
 
 /**
@@ -41,7 +59,7 @@ import "./nexta.css";
 
 type NavEntry = { href: string; label: string; perm: string | null };
 
-type Me = {
+export type Me = {
   workspace: { id: number; name: string; module: string; order: number };
   person: { id: number; name: string; role: string; pool: string | null } | null;
   role: Role;
@@ -51,7 +69,7 @@ type Me = {
   limits: { maxInternsPerManager: number; dailyMsgTarget: number; defaultTargetPoints: number };
 };
 
-type Person = {
+export type Person = {
   id: number;
   name: string;
   role: string;
@@ -63,7 +81,7 @@ type Person = {
   joinedDay: string | null;
 };
 
-type Lead = {
+export type Lead = {
   id: number;
   name: string;
   company: string | null;
@@ -78,7 +96,7 @@ type Lead = {
 
 type Pipeline = { total: number; dots: number; sold: number; byStatus: Record<string, number>; conversionPct: number };
 
-type Task = {
+export type Task = {
   id: number;
   title: string;
   brief: string | null;
@@ -91,7 +109,7 @@ type Task = {
   dueDay: string | null;
 };
 
-type PowLog = {
+export type PowLog = {
   id: number;
   personId: number;
   kind: string;
@@ -102,9 +120,9 @@ type PowLog = {
   day: string;
 };
 
-type PowProgress = { person: { id: number; name: string; role: string }; items: Array<{ kind: string; expected: number; actual: number; ok: boolean }> };
+export type PowProgress = { person: { id: number; name: string; role: string }; items: Array<{ kind: string; expected: number; actual: number; ok: boolean }> };
 
-type Approval = {
+export type Approval = {
   id: number;
   kind: string;
   title: string;
@@ -121,7 +139,7 @@ type SalaryRow = {
   salary: { points: number; targetPoints: number; requirementMet: boolean; progressPct: number; base: number; pointsPay: number; total: number };
 };
 
-type TreeNode = { id: number; name: string; role: string; pool: string | null; status: string; children: TreeNode[] };
+export type TreeNode = { id: number; name: string; role: string; pool: string | null; status: string; children: TreeNode[] };
 
 type Analytics = { people: number; leads: number; sold: number; daily: Array<{ day: string; leads: number; sold: number }> };
 
@@ -133,113 +151,49 @@ type Settings = {
   powReviewRequired: boolean;
 } | null;
 
-function useApi<T>(path: string | null): { data: T | null; error: string | null; loading: boolean; reload: () => void } {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(Boolean(path));
-  const [tick, setTick] = useState(0);
-  const reload = useCallback(() => setTick((t) => t + 1), []);
-  useEffect(() => {
-    if (!path) {
-      setLoading(false);
-      return;
-    }
-    let alive = true;
-    setLoading(true);
-    fetch(path, { credentials: "include" })
-      .then(async (r) => {
-        const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-        if (!r.ok) throw new Error(typeof body.error === "string" ? body.error : `request failed (${r.status})`);
-        if (alive) {
-          setData(body as T);
-          setError(null);
-        }
-      })
-      .catch((e: unknown) => {
-        if (alive) setError(e instanceof Error ? e.message : "request failed");
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [path, tick]);
-  return { data, error, loading, reload };
-}
-
-async function send<T = unknown>(path: string, body: unknown, method: "POST" | "PATCH" = "POST"): Promise<T> {
-  const r = await fetch(path, {
-    method,
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!r.ok) throw new Error(typeof json.error === "string" ? json.error : `request failed (${r.status})`);
-  return json as T;
-}
-
-const label = (s: string): string => s.replace(/_/g, " ");
-const bdt = (n: number): string => `৳${Math.round(n).toLocaleString("en-US")}`;
-const initialsOf = (name: string): string =>
-  name
-    .split(" ")
-    .map((s) => s[0] ?? "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
+/**
+ * The fetch hook, the mutator and the three formatters live in ./api.ts so the
+ * role views in ./panels.tsx read the module API through exactly this code.
+ */
 export default function NextaPage() {
   const [location, setLocation] = useLocation();
   const path = canonicalPath(location);
   const viewKey = viewKeyFor(location);
   const { data: me, error: meError, loading: meLoading, reload: reloadMe } = useApi<Me>("/api/nexta/me");
   const nav = useMemo(() => visibleNav(me?.nav?.length ? me.nav : FALLBACK_NAV), [me]);
-  const current = nav.find((n) => path === n.href || path.startsWith(`${n.href}/`)) ?? nav[0];
+  const current = matchNavEntry(nav, path) ?? nav[0];
   const role = (me?.role ?? "ceo") as Role;
+  const groups = useMemo(() => groupNav(nav), [nav]);
+  const shelf = groups.find((g) => g.items.some((i) => i.href === current?.href));
+  const feed = useApi<{ notifications: Notification[]; unread: number }>("/api/nexta/notifications");
+  const who = me?.person?.name ?? (me ? label(me.role) : "Nexta");
+  const sub = me?.person ? `${label(me.person.role)}${me.portal ? ` · ${me.portal}` : ""}` : me ? label(me.role) : "loading";
 
   return (
     <div className="nx">
-      <aside className="nx-side">
-        <div className="nx-brand">
-          <div className="nx-mark">NX</div>
-          <div>
-            <small>AYZEN module 10</small>
-            <strong>Nexta</strong>
-          </div>
-        </div>
-        <div className="nx-nav-group">People ops</div>
-        {nav.map((item) => (
-          <a
-            key={item.href}
-            className="nx-nav-item"
-            data-active={path === item.href || path.startsWith(`${item.href}/`) ? "true" : undefined}
-            href={item.href}
-            onClick={(e) => {
-              e.preventDefault();
-              setLocation(item.href);
-            }}
-          >
-            <span>{item.label}</span>
-            {path === item.href ? <i className="nx-dot" /> : null}
-          </a>
-        ))}
-        <div className="nx-side-foot">
-          {me?.person ? `${me.person.name} · ${label(me.person.role)}` : me ? label(me.role) : "—"}
-          {me?.portal ? ` · ${me.portal}` : ""}
-        </div>
-      </aside>
+      <NextaSidebar
+        nav={nav}
+        path={path}
+        onNavigate={setLocation}
+        who={me?.person?.name ?? initialsOf(who)}
+        sub={sub}
+        unread={feed.data?.unread ?? 0}
+      />
 
       <div className="nx-main">
         <header className="nx-top">
           <h1>{current?.label ?? "Nexta"}</h1>
-          <span className="nx-crumb">{me?.workspace ? `${me.workspace.name} / nexta` : "nexta"}</span>
+          <span className="nx-crumb">
+            <b>{me?.workspace?.name ?? "nexta"}</b>
+            {shelf ? ` / ${shelf.label.toLowerCase()}` : " / nexta"}
+          </span>
           <div className="nx-top-right">
-            <NotificationsBell onNavigate={setLocation} />
-            <span className="nx-chip" data-tone="ok">
-              module 10
-            </span>
+            <label className="nx-top-search">
+              <Search size={13} strokeWidth={1.7} aria-hidden="true" />
+              <span>Search people, leads, tasks</span>
+              <kbd>⌘K</kbd>
+            </label>
+            <NotificationsBell feed={feed} onNavigate={setLocation} />
             <span className="nx-chip">{meLoading && !me ? "loading" : label(role)}</span>
             <span className="nx-avatar">{initialsOf(me?.person?.name ?? "NX")}</span>
           </div>
@@ -281,9 +235,15 @@ type Notification = {
  * from GET /api/nexta/notifications; the badge is the same payload's `unread`
  * count, so there is no second source of truth to drift.
  */
-function NotificationsBell({ onNavigate }: { onNavigate: (to: string) => void }) {
+function NotificationsBell({
+  feed,
+  onNavigate,
+}: {
+  // owned by the shell so the sidebar badge and the bell share one payload
+  feed: ApiState<{ notifications: Notification[]; unread: number }>;
+  onNavigate: (to: string) => void;
+}) {
   const [open, setOpen] = useState(false);
-  const feed = useApi<{ notifications: Notification[]; unread: number }>("/api/nexta/notifications");
   const rows = feed.data?.notifications ?? [];
   const unread = feed.data?.unread ?? 0;
 
@@ -389,6 +349,30 @@ function View({ view, me, role, onNavigate }: { view: NextaViewKey; me: Me | nul
       return <AnalyticsView />;
     case "settings":
       return <SettingsView limits={me?.limits} role={role} />;
+    case "team":
+      return <TeamView me={me} />;
+    case "directory":
+      return <DirectoryView />;
+    case "interns":
+      return <InternsView me={me} />;
+    case "workload":
+      return <WorkloadView />;
+    case "deadlines":
+      return <DeadlinesView />;
+    case "inbox":
+      return <InboxView onNavigate={onNavigate} />;
+    case "profile":
+      return <ProfileView me={me} />;
+    case "my-leads":
+      return <MyLeadsView me={me} />;
+    case "lead-sources":
+      return <LeadSourcesView />;
+    case "pow-history":
+      return <PowHistoryView />;
+    case "pow-standards":
+      return <PowStandardsView />;
+    case "decisions":
+      return <DecisionsView />;
     default:
       return <OverviewView me={me} onNavigate={onNavigate} />;
   }

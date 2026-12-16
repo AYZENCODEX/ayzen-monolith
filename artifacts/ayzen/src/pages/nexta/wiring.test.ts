@@ -47,7 +47,11 @@ function matches(called: string, route: string): boolean {
 }
 
 const routes = routerRoutes("../../../../api-server/src/routes/nexta.ts");
-const calls = calledPaths("./page.tsx");
+// The page and the role panels are two halves of the same screen; a path called
+// from either one has to be routed.
+const VIEW_FILES = ["./page.tsx", "./panels.tsx"];
+const calls = new Set<string>();
+for (const file of VIEW_FILES) for (const p of calledPaths(file)) calls.add(p);
 
 test("the router exposes the endpoints the page depends on", () => {
   for (const expected of [
@@ -91,9 +95,18 @@ test("every api path the page calls is routed", () => {
 });
 
 test("no static or seeded data is used where an endpoint exists", () => {
-  const src = readFileSync(here("./page.tsx"), "utf8");
-  for (const banned of ["SAMPLE_", "MOCK_", "PLACEHOLDER_", "fakeLeads", "demoData"]) {
-    assert.equal(src.includes(banned), false, `page still carries ${banned}`);
+  for (const file of VIEW_FILES) {
+    const src = readFileSync(here(file), "utf8");
+    for (const banned of ["SAMPLE_", "MOCK_", "PLACEHOLDER_", "fakeLeads", "demoData"]) {
+      assert.equal(src.includes(banned), false, `${file} still carries ${banned}`);
+    }
+  }
+});
+
+test("every registered href is a real route", () => {
+  const src = readFileSync(here("../../lib/route-config.tsx"), "utf8");
+  for (const href of Object.keys(KEY_BY_HREF)) {
+    assert.match(src, new RegExp(`path: "${href.replace(/\//g, "\\/")}",`), `${href} is in the registry but has no route`);
   }
 });
 
@@ -106,11 +119,13 @@ test("every registered view is rendered by the page switch", () => {
 });
 
 test("every view loads something from the module API", () => {
-  const src = readFileSync(here("./page.tsx"), "utf8");
-  const views = src.split(/\nfunction (?=[A-Z])/).slice(1);
-  for (const chunk of views) {
-    const name = chunk.slice(0, chunk.indexOf("("));
-    if (!name.endsWith("View") || name === "View") continue;
-    assert.match(chunk, /useApi<|send\(/, `${name} does not call the nexta API`);
+  for (const file of VIEW_FILES) {
+    const src = readFileSync(here(file), "utf8");
+    const views = src.split(/\n(?:export )?function (?=[A-Z])/).slice(1);
+    for (const chunk of views) {
+      const name = chunk.slice(0, chunk.indexOf("("));
+      if (!name.endsWith("View") || name === "View") continue;
+      assert.match(chunk, /useApi<|send\(/, `${name} does not call the nexta API`);
+    }
   }
 });

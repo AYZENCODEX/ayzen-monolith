@@ -423,6 +423,21 @@ export const NAV = Object.freeze([
   { href: "/nexta/salary", label: "Salary", icon: "Wallet", perm: null },
   { href: "/nexta/analytics", label: "Analytics", icon: "BarChart3", perm: "analytics:read" },
   { href: "/nexta/settings", label: "Settings", icon: "Settings", perm: "settings:edit" },
+  // Role views over the same module API: each one is a different cut of data the
+  // viewer is already allowed to read, so the perm here is the read perm the API
+  // enforces, not a new privilege.
+  { href: "/nexta/team", label: "My team", icon: "UsersRound", perm: "user:read" },
+  { href: "/nexta/directory", label: "Directory", icon: "Contact", perm: "profile:read" },
+  { href: "/nexta/interns", label: "Interns", icon: "GraduationCap", perm: "team:manage" },
+  { href: "/nexta/workload", label: "Workload", icon: "Gauge", perm: null },
+  { href: "/nexta/deadlines", label: "Deadlines", icon: "CalendarClock", perm: null },
+  { href: "/nexta/inbox", label: "Inbox", icon: "Bell", perm: null },
+  { href: "/nexta/profile", label: "My profile", icon: "IdCard", perm: null },
+  { href: "/nexta/my-leads", label: "My leads", icon: "Hand", perm: "lead:work" },
+  { href: "/nexta/lead-sources", label: "Lead sources", icon: "Radio", perm: "lead:read" },
+  { href: "/nexta/pow-history", label: "Work log", icon: "History", perm: "pow:log" },
+  { href: "/nexta/pow-standards", label: "Standards", icon: "Ruler", perm: "pow:review" },
+  { href: "/nexta/decisions", label: "Decisions", icon: "GitBranch", perm: "approval:read_all" },
 ]);
 
 /** Nav entries a role may see (null perm = everyone). */
@@ -432,4 +447,94 @@ export function navFor(role) {
 
 export function landingPathFor(role) {
   return "/nexta";
+}
+
+// ── workspace limits (nexta_settings → enforced numbers) ────────────────────
+// The settings endpoint writes a row; before the audit the API kept answering
+// with the constants below and ignored it, so a CEO could "raise the intern cap
+// to 8" and still be refused at 5. One resolver, used by /me, people-create and
+// the SPA's standards screen.
+export const DEFAULT_LIMITS = Object.freeze({
+  maxInternsPerManager: MAX_INTERNS_PER_MANAGER,
+  dailyMsgTarget: DAILY_MSG_TARGET,
+  defaultTargetPoints: DEFAULT_TARGET_POINTS,
+});
+
+const limitInt = (value, fallback, max) =>
+  Number.isInteger(value) && value > 0 ? Math.min(value, max) : fallback;
+
+export function resolveLimits(settings) {
+  const s = settings ?? {};
+  return {
+    maxInternsPerManager: limitInt(s.maxInternsPerManager, DEFAULT_LIMITS.maxInternsPerManager, 50),
+    dailyMsgTarget: limitInt(s.dailyMsgTarget, DEFAULT_LIMITS.dailyMsgTarget, 500),
+    defaultTargetPoints: limitInt(s.defaultTargetPoints, DEFAULT_LIMITS.defaultTargetPoints, 500),
+  };
+}
+
+/** May `actorRole` edit / offboard / reassign a person who holds `targetRole`? */
+export function canEditPerson(actorRole, targetRole) {
+  if (!can(actorRole, "user:update")) return false;
+  if (!isRole(targetRole)) return false;
+  return actorRole === "ceo" || creatableRoles(actorRole).includes(targetRole);
+}
+
+// ── lead points (one formula for the pipeline card and payroll) ─────────────
+/** Dot value of one lead; a 6-month sale is worth two extra dots. */
+export function leadPoints(lead) {
+  const status = LEAD_STATUSES.includes(lead?.status) ? lead.status : "new";
+  const bonus = status === "sold" && lead?.plan === "6m" ? 2 : 0;
+  return DOT[status] + bonus;
+}
+
+export function pointsFor(leads) {
+  return leads.reduce((sum, lead) => sum + leadPoints(lead), 0);
+}
+
+// ── lead import ────────────────────────────────────────────────────────────
+export const MAX_LEAD_IMPORT = 500;
+
+/** Bangladeshi numbers land in one shape: digits only, local 0XXXXXXXXXX. */
+export function normalizePhone(value) {
+  if (value == null) return "";
+  let digits = String(value).replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.length === 13 && digits.startsWith("880")) digits = `0${digits.slice(3)}`;
+  if (digits.length < 6 || digits.length > 20) return "";
+  return digits;
+}
+
+/**
+ * Turn a pasted CSV/JSON batch into insert-ready leads.
+ * Rejects, never silently drops: the caller reports `rejected` back to the user.
+ * A phone is required here (that is what makes an import de-duplicable) and a
+ * phone already in the workspace or earlier in the same file is a duplicate.
+ */
+export function normalizeLeadImport(rows, options = {}) {
+  const max = options.max ?? MAX_LEAD_IMPORT;
+  const seen = new Set((options.existingPhones ?? []).map(normalizePhone).filter(Boolean));
+  const valid = [];
+  const rejected = [];
+  if (!Array.isArray(rows)) return { valid, rejected: [{ index: -1, reason: "rows must be an array" }], truncated: false };
+  rows.slice(0, max).forEach((raw, index) => {
+    const name = String(raw?.name ?? "").trim();
+    if (name.length < 2 || name.length > 160) {
+      rejected.push({ index, reason: "name must be 2-160 characters" });
+      return;
+    }
+    const phone = normalizePhone(raw?.phone);
+    if (!phone) {
+      rejected.push({ index, reason: "a phone number is required to import a lead" });
+      return;
+    }
+    if (seen.has(phone)) {
+      rejected.push({ index, reason: `duplicate phone ${phone}` });
+      return;
+    }
+    seen.add(phone);
+    const company = raw?.company == null ? null : String(raw.company).trim().slice(0, 160) || null;
+    const source = raw?.source == null ? "import" : String(raw.source).trim().slice(0, 40) || "import";
+    valid.push({ name, phone, company, source });
+  });
+  return { valid, rejected, truncated: rows.length > max };
 }

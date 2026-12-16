@@ -559,6 +559,18 @@ export const USER_ROUTES: RouteConfig[] = [
   { path: "/nexta/salary", component: NextaPage },
   { path: "/nexta/analytics", component: NextaPage },
   { path: "/nexta/settings", component: NextaPage },
+  { path: "/nexta/team", component: NextaPage },
+  { path: "/nexta/directory", component: NextaPage },
+  { path: "/nexta/interns", component: NextaPage },
+  { path: "/nexta/workload", component: NextaPage },
+  { path: "/nexta/deadlines", component: NextaPage },
+  { path: "/nexta/inbox", component: NextaPage },
+  { path: "/nexta/profile", component: NextaPage },
+  { path: "/nexta/my-leads", component: NextaPage },
+  { path: "/nexta/lead-sources", component: NextaPage },
+  { path: "/nexta/pow-history", component: NextaPage },
+  { path: "/nexta/pow-standards", component: NextaPage },
+  { path: "/nexta/decisions", component: NextaPage },
 
   // OKAS (coaching)
   // Okass student portal (a student sees only their own record)

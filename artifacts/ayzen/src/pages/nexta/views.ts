@@ -24,8 +24,25 @@ export type NextaViewKey =
   | "approvals"
   | "salary"
   | "analytics"
-  | "settings";
+  | "settings"
+  | "team"
+  | "directory"
+  | "interns"
+  | "workload"
+  | "deadlines"
+  | "inbox"
+  | "profile"
+  | "my-leads"
+  | "lead-sources"
+  | "pow-history"
+  | "pow-standards"
+  | "decisions";
 
+/**
+ * The second wave: role views over the same module API. Each href is a real
+ * screen in ./panels.tsx and a nav entry in NAV, gated by a perm the API already
+ * enforces — not a renamed copy of a sibling view.
+ */
 export const KEY_BY_HREF: Record<string, NextaViewKey> = {
   "/nexta": "overview",
   "/nexta/people": "people",
@@ -38,6 +55,18 @@ export const KEY_BY_HREF: Record<string, NextaViewKey> = {
   "/nexta/salary": "salary",
   "/nexta/analytics": "analytics",
   "/nexta/settings": "settings",
+  "/nexta/team": "team",
+  "/nexta/directory": "directory",
+  "/nexta/interns": "interns",
+  "/nexta/workload": "workload",
+  "/nexta/deadlines": "deadlines",
+  "/nexta/inbox": "inbox",
+  "/nexta/profile": "profile",
+  "/nexta/my-leads": "my-leads",
+  "/nexta/lead-sources": "lead-sources",
+  "/nexta/pow-history": "pow-history",
+  "/nexta/pow-standards": "pow-standards",
+  "/nexta/decisions": "decisions",
 };
 
 /** hrefs that were bookmarked before the merge but now point at another view. */
