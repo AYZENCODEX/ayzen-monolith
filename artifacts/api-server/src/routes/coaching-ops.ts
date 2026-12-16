@@ -215,7 +215,7 @@ async function studentFacts(workspaceId: number, studentId: number) {
     .limit(1);
   if (!student) return null;
 
-  const [attendance, tests, invoices, guardians, enrollments] = await Promise.all([
+  const [attendance, tests, invoices, dueRows, guardians, enrollments] = await Promise.all([
     db
       .select({ status: A.status, n: sql<number>`count(*)::int` })
       .from(A)
@@ -237,6 +237,12 @@ async function studentFacts(workspaceId: number, studentId: number) {
       .where(and(eq(I.workspaceId, workspaceId), eq(I.studentId, studentId)))
       .orderBy(desc(I.createdAt))
       .limit(50),
+    // The amount owed is summed over ALL of the student's invoices, not the newest 50 listed above: a student with
+    // more than 50 invoices would otherwise be shown owing less than the guardian list and the students list say.
+    db
+      .select({ n: sql<number>`coalesce(sum(${I.amount}), 0)::int` })
+      .from(I)
+      .where(and(eq(I.workspaceId, workspaceId), eq(I.studentId, studentId), sql`${I.status} NOT IN ('paid', 'void')`)),
     db
       .select()
       .from(G)
@@ -256,9 +262,7 @@ async function studentFacts(workspaceId: number, studentId: number) {
 
   // Invoice status vocabulary is the stored one: pending/claimed/paid/rejected/void.
   // Everything except paid and void is still owed; "overdue" is derived from dueAt, not stored.
-  const dueBdt = invoices
-    .filter((i) => i.status !== "paid" && i.status !== "void")
-    .reduce((n, i) => n + i.amount, 0);
+  const dueBdt = dueRows[0]?.n ?? 0;
 
   const quality = quickView({
     attendance: { present, absent, late: sum("late"), expected },
@@ -632,12 +636,13 @@ router.get("/coaching/guardians", requireAuth, async (req, res): Promise<void> =
   }
   const guardians = [...byPhone.values()].sort((a, b) => (a.name ?? a.phone).localeCompare(b.name ?? b.phone));
 
-  const missing = await db
-    .select({ id: S.id, fullName: S.fullName })
-    .from(S)
-    .where(and(eq(S.workspaceId, m.workspaceId), sql`NOT EXISTS (SELECT 1 FROM coaching_guardians g WHERE g.student_id = ${S.id})`))
-    .orderBy(asc(S.fullName))
-    .limit(50);
+  // The list below is the first 50 only, so the count is taken separately: `totals.withoutGuardian` must be the real
+  // number of students to fix, not the length of the cut list.
+  const noGuardian = and(eq(S.workspaceId, m.workspaceId), sql`NOT EXISTS (SELECT 1 FROM coaching_guardians g WHERE g.student_id = ${S.id})`);
+  const [missing, missingCount] = await Promise.all([
+    db.select({ id: S.id, fullName: S.fullName }).from(S).where(noGuardian).orderBy(asc(S.fullName)).limit(50),
+    db.select({ n: sql<number>`count(*)::int` }).from(S).where(noGuardian),
+  ]);
 
   res.json({
     guardians,
@@ -646,7 +651,7 @@ router.get("/coaching/guardians", requireAuth, async (req, res): Promise<void> =
       guardians: guardians.length,
       withDue: guardians.filter((g) => g.dueBdt > 0).length,
       whatsappOff: guardians.filter((g) => !g.whatsappOptIn).length,
-      withoutGuardian: missing.length,
+      withoutGuardian: missingCount[0]?.n ?? missing.length,
     },
   });
 });
