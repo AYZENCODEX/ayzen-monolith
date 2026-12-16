@@ -19,8 +19,7 @@ import tech.ayzen.okass.core.workspace.WorkspaceResult
 class HttpBatchRepository(session: SessionManager, transport: ApiTransport) : BatchRepository {
     private val api = AuthorizedGet(session, transport)
 
-    override fun list(): BatchResult<BatchList> =
-        get(LIST_PATH) { body -> BatchParser.parseList(body)?.let(BatchMapper::toList) }
+    override fun list(): BatchResult<BatchList> = get(LIST_PATH) { body -> BatchParser.parseList(body)?.let(BatchMapper::toList) }
 
     override fun detail(batchId: Long): BatchResult<BatchDetail> {
         if (batchId <= 0) return BatchResult.NotFound
