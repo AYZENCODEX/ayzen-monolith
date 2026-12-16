@@ -4,6 +4,7 @@
     <string name="brand_name">okass</string>
     <string name="nav_home">Home</string>
     <string name="nav_students">Students</string>
+    <string name="nav_batches">Batches</string>
     <string name="nav_guardians">Guardians</string>
     <string name="guardian_detail_back">Back to guardians</string>
     <string name="guardian_detail_loading">Loading guardian…</string>
@@ -205,4 +206,32 @@
     <string name="student_detail_payment_rejected">Rejected</string>
     <string name="student_detail_method_cash">Cash</string>
     <string name="student_detail_method_gateway">Online payment</string>
+    <string name="batches_loading">Loading batches…</string>
+    <string name="batches_filter_active">Active</string>
+    <string name="batches_filter_archived">Archived</string>
+    <string name="batches_filter_all">All</string>
+    <string name="batches_sort_label">Sort by</string>
+    <string name="batches_sort_name">Name</string>
+    <string name="batches_sort_students">Most students</string>
+    <string name="batches_sort_due">Most due</string>
+    <string name="batches_archived">Archived</string>
+    <string name="batches_next_class">Next class %1$s</string>
+    <string name="batches_students_of">%1$s/%2$d students</string>
+    <plurals name="batches_students">
+        <item quantity="one">%1$s student</item>
+        <item quantity="other">%1$s students</item>
+    </plurals>
+    <plurals name="batches_count">
+        <item quantity="one">%1$s batch</item>
+        <item quantity="other">%1$s batches</item>
+    </plurals>
+    <string name="batches_showing">Showing %1$s of %2$s batches</string>
+    <string name="batches_empty_title">No batches yet</string>
+    <string name="batches_empty_body">Batches appear here once they are created in OKASS.</string>
+    <string name="batches_empty_active_title">No active batches</string>
+    <string name="batches_empty_active_body">Switch to Archived or All to see the other batches.</string>
+    <string name="batches_empty_archived_title">No archived batches</string>
+    <string name="batches_empty_archived_body">Batches you archive in OKASS appear here.</string>
+    <string name="batches_unavailable_title">Batches not available</string>
+    <string name="batches_unavailable_body">This account is not allowed to see batches. Contact support if you think this is a mistake.</string>
 </resources>

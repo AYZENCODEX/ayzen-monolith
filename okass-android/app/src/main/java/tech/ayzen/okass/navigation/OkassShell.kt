@@ -40,6 +40,7 @@ private val TopDestination.label: Int
     get() = when (this) {
         TopDestination.HOME -> R.string.nav_home
         TopDestination.STUDENTS -> R.string.nav_students
+        TopDestination.BATCHES -> R.string.nav_batches
         TopDestination.GUARDIANS -> R.string.nav_guardians
         TopDestination.ACCOUNT -> R.string.nav_account
     }
@@ -49,6 +50,7 @@ private val TopDestination.icon: Int
     get() = when (this) {
         TopDestination.HOME -> R.drawable.ic_nav_home
         TopDestination.STUDENTS -> R.drawable.ic_nav_students
+        TopDestination.BATCHES -> R.drawable.ic_nav_batches
         TopDestination.GUARDIANS -> R.drawable.ic_nav_guardians
         TopDestination.ACCOUNT -> R.drawable.ic_nav_account
     }

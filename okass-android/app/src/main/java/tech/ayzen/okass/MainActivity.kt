@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
+import tech.ayzen.okass.batches.BatchListViewModel
 import tech.ayzen.okass.core.designsystem.OkassTheme
 import tech.ayzen.okass.dashboard.SummaryViewModel
 import tech.ayzen.okass.guardians.GuardianDetailViewModel
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
     private val summaryViewModel: SummaryViewModel by viewModels()
     private val studentListViewModel: StudentListViewModel by viewModels()
     private val studentDetailViewModel: StudentDetailViewModel by viewModels()
+    private val batchListViewModel: BatchListViewModel by viewModels()
     private val guardianListViewModel: GuardianListViewModel by viewModels()
     private val guardianDetailViewModel: GuardianDetailViewModel by viewModels()
 
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
                     summaryViewModel,
                     studentListViewModel,
                     studentDetailViewModel,
+                    batchListViewModel,
                     guardianListViewModel,
                     guardianDetailViewModel,
                 )

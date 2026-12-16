@@ -1273,3 +1273,29 @@ Errors: 404 `{"error":"Batch not found"}` (also for another workspace's batch), 
 | `core/workspace` unit tests with the JSON stand-in (139 in total: 19 new, 10 parser/mapper and 9 repository) | 139 pass |
 | Lines over 140 characters | none |
 | Gradle, ktlint, CI, device, comparison with the web list | NOT RUN here |
+
+## Part 7A-2: Batch list screen and ViewModel (status filter, sorting)
+
+**Status: PARTIAL.** Code and unit tests are done; the CI result is recorded below once read, and "matches the web batch list" is NOT verified (no web comparison was possible here).
+
+**What was added** (`app/.../batches/`): `BatchListViewModel` (state, filter, sort, refresh, notice), `visibleBatches` (pure filter + sort), `BatchListRoute`, `BatchListScreen` (status chips, sort chips, pull to refresh, offline notice, empty and unavailable states), `BatchFormat`, previews with sample data only. A Batches tab (owner only) is in the shell; `BatchRepository` is provided in `WorkspaceModule`.
+
+**Behaviour**
+- One request per session; filter and sort change what is shown without a new request. A failed refresh keeps the earlier list with a notice; lost access drops it; sign-out resets everything and a late answer is ignored. No automatic retry; a second tap while a request runs is ignored.
+- Filter uses each batch's own `status`. A batch with no known status shows only under **All**; it is not guessed active or archived.
+- Sort: name (ignoring case, then id), most students, most due. Figures sort descending and a missing figure is last. Nothing is calculated (no seats-left figure); a missing figure is simply not shown ("—" rules: nothing invented).
+- Rows are not tappable yet (detail is 7A-3).
+
+**Deliberate differences from the web list (to confirm in V3)**
+- The server ignores `?status=` (see 7A-1), so the web's Active and Archived tabs show the same unfiltered list. The app filters locally, so its **Active tab hides archived batches** where the web's may not.
+- **All** is an extra filter beyond the web's two tabs.
+- The web search box is not ported.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `BatchListViewModelTest` (11) + `BatchFormatTest` (4) with the Kotlin 2.0.21 compiler and stand-ins | 15 pass |
+| Mutation: nulls-first instead of nulls-last in the figure sort | caught (1 test fails) |
+| Lines over 140; `git diff --check` | none; clean |
+| `ShellLayoutTest` (`fromRoute("batches")`), Compose screen, DI wiring, spotless, lint | NOT RUN here; left to CI |
+| Device, web comparison | NOT RUN |

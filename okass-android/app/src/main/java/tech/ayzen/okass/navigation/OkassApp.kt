@@ -14,6 +14,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import tech.ayzen.okass.batches.BatchListRoute
+import tech.ayzen.okass.batches.BatchListViewModel
 import tech.ayzen.okass.core.auth.SessionState
 import tech.ayzen.okass.dashboard.DashboardRoute
 import tech.ayzen.okass.dashboard.SummaryViewModel
@@ -52,6 +54,7 @@ fun OkassApp(
     summaryViewModel: SummaryViewModel,
     studentListViewModel: StudentListViewModel,
     studentDetailViewModel: StudentDetailViewModel,
+    batchListViewModel: BatchListViewModel,
     guardianListViewModel: GuardianListViewModel,
     guardianDetailViewModel: GuardianDetailViewModel,
 ) {
@@ -70,6 +73,7 @@ fun OkassApp(
             summaryViewModel,
             studentListViewModel,
             studentDetailViewModel,
+            batchListViewModel,
             guardianListViewModel,
             guardianDetailViewModel,
         )
@@ -86,6 +90,7 @@ private fun AppNavigation(
     summaryViewModel: SummaryViewModel,
     studentListViewModel: StudentListViewModel,
     studentDetailViewModel: StudentDetailViewModel,
+    batchListViewModel: BatchListViewModel,
     guardianListViewModel: GuardianListViewModel,
     guardianDetailViewModel: GuardianDetailViewModel,
 ) {
@@ -114,6 +119,7 @@ private fun AppNavigation(
         if (isOwner) {
             summaryViewModel.start()
             studentListViewModel.start()
+            batchListViewModel.start()
             guardianListViewModel.start()
         }
     }
@@ -151,6 +157,13 @@ private fun AppNavigation(
                         viewModel = studentListViewModel,
                         onOpenStudent = { id -> navController.navigate("students/$id") { launchSingleTop = true } },
                     )
+                } else {
+                    status()
+                }
+            }
+            composable(TopDestination.BATCHES.route) {
+                if (signedIn && workspaceViewModel.state.ownerWorkspaceOrNull() != null) {
+                    BatchListRoute(viewModel = batchListViewModel)
                 } else {
                     status()
                 }

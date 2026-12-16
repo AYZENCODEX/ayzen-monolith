@@ -17,6 +17,7 @@ fun navLayoutFor(widthDp: Float): NavLayout = when {
 enum class TopDestination(val route: String) {
     HOME("home"),
     STUDENTS("students"),
+    BATCHES("batches"),
     GUARDIANS("guardians"),
     ACCOUNT("account"),
     ;
